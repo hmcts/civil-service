@@ -441,6 +441,9 @@ public class RespondToDefenceCallbackHandler extends CallbackHandler implements 
     }
 
     public boolean notTransferredOnline(CaseData caseData) {
-        return caseData.getCaseManagementLocation().getBaseLocation().equals(ccmccEpimsId);
+        return caseData.getCaseManagementLocation() != null
+            && caseData.getCaseManagementLocation().getBaseLocation() != null
+            && caseData.getCaseManagementLocation().getBaseLocation().equals(ccmccEpimsId);
     }
+
 }
