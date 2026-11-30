@@ -129,6 +129,18 @@ def runCcdDefinitionSpecs() {
 
 withPipeline(type, product, component) {
   pipelineConf = config
+
+  nonDeployableApp()
+  before('sonarscan') {
+    sh 'git update-ref refs/remotes/origin/master 6285743065979766c4a44a30b069b41e95c42033'
+    withEnv(['CHANGE_ID=', 'CHANGE_TARGET=', 'CHANGE_BRANCH=', 'BRANCH_NAME=DTSCCI-7079-sonar-full']) {
+      withSonarQubeEnv('SonarQube') {
+        new uk.gov.hmcts.contino.GradleBuilder(this, product).gradle(
+          '-Dsonar.branch.name=DTSCCI-7079-sonar-full -Dsonar.branch.target=master sonarqube'
+        )
+      }
+    }
+  }
   disableLegacyDeployment()
   enableAksStagingDeployment()
   syncBranchesWithMaster(branchesToSync)
