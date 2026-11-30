@@ -40,11 +40,11 @@ public class EmailFooterUtils {
     public static String RAISE_QUERY_LIP_WELSH = "I gysylltu â’r llys, dewiswch "
         + "‘contact or apply to the court’ ar eich dangosfwrdd.";
 
-    public static final Set<CaseState> qmNotAllowedStates = EnumSet.of(PENDING_CASE_ISSUED, CLOSED,
+    private static final Set<CaseState> QUERY_NOT_ALLOWED_STATES = EnumSet.of(PENDING_CASE_ISSUED, CLOSED,
                                                                        PROCEEDS_IN_HERITAGE_SYSTEM, CASE_DISMISSED);
 
     private static boolean queryNotAllowedCaseStates(GeneralApplicationCaseData mainCaseData) {
-        return mainCaseData == null || qmNotAllowedStates.contains(mainCaseData.getCcdState());
+        return mainCaseData == null || QUERY_NOT_ALLOWED_STATES.contains(mainCaseData.getCcdState());
     }
 
     public static Map<String, String> addAllFooterItems(GeneralApplicationCaseData caseData, GeneralApplicationCaseData mainCaseData, Map<String, String> properties,
@@ -79,11 +79,7 @@ public class EmailFooterUtils {
                                                NotificationsSignatureConfiguration configuration,
                                                boolean isPublicQMEnabled) {
         log.info("add LR contact");
-        log.info("isPublicQMEnabled " + isPublicQMEnabled);
         log.info("!isLipCase(caseData) " + !isLipCase(caseData));
-        log.info("!queryNotAllowedCaseStates(caseData) " + !queryNotAllowedCaseStates(mainCaseData));
-        log.info("app rep " + caseData.getApplicant1Represented());
-        log.info("res rep " + caseData.getRespondent1Represented());
         if (!queryNotAllowedCaseStates(mainCaseData)
             && (!isLipCase(caseData) || (isPublicQMEnabled && isLipCase(caseData)))) {
             properties.put(SPEC_UNSPEC_CONTACT, RAISE_QUERY_LR);
@@ -96,11 +92,7 @@ public class EmailFooterUtils {
                                      NotificationsSignatureConfiguration configuration,
                                      boolean isPublicQMEnabled) {
         log.info("add lip contact");
-        log.info("isPublicQMEnabled " + isPublicQMEnabled);
-        log.info("!queryNotAllowedCaseStates(caseData) " + !queryNotAllowedCaseStates(mainCaseData));
         log.info("!isLipCase(caseData) " + !isLipCase(caseData));
-        log.info("res rep " + caseData.getRespondent1Represented());
-        log.info("app rep " + caseData.getApplicant1Represented());
         if (!queryNotAllowedCaseStates(mainCaseData)
             && isLipCase(caseData) && isPublicQMEnabled) {
             properties.put(SPEC_CONTACT, RAISE_QUERY_LIP);
@@ -113,11 +105,7 @@ public class EmailFooterUtils {
                                           NotificationsSignatureConfiguration configuration,
                                           boolean isPublicQMEnabled) {
         log.info("add welsh lip contact");
-        log.info("!queryNotAllowedCaseStates(caseData) " + !queryNotAllowedCaseStates(mainCaseData));
-        log.info("isPublicQMEnabled " + isPublicQMEnabled);
-        log.info("res rep " + caseData.getRespondent1Represented());
         log.info("isLipCase(caseData) " + isLipCase(caseData));
-        log.info("app rep " + caseData.getApplicant1Represented());
         if (!queryNotAllowedCaseStates(mainCaseData)
             && isLipCase(caseData) && isPublicQMEnabled) {
             properties.put(WELSH_CONTACT, RAISE_QUERY_LIP_WELSH);
