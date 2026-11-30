@@ -44,7 +44,7 @@ public class BreathingSpaceEnterRespSolOneEmailDTOGenerator extends RespSolOneEm
     @Override
     protected Map<String, String> addCustomProperties(Map<String, String> properties, CaseData caseData) {
         properties.put(CLAIM_DEFENDANT_LEGAL_ORG_NAME_SPEC, helper.getEnterOrganisationName(caseData.getRespondent1OrganisationPolicy(), null));
-        properties.put("defendantName", caseData.getRespondent1().getPartyName());
+        properties.put("defendantName", helper.defendantNameForEnter(caseData, caseData.getRespondent1()));
         return properties;
     }
 }

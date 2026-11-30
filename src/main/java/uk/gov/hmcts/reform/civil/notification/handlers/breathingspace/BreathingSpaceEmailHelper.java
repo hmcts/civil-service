@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.ccd.model.OrganisationPolicy;
 import uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.notify.NotificationsSignatureConfiguration;
 import uk.gov.hmcts.reform.civil.prd.model.Organisation;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -17,6 +18,7 @@ import java.util.function.Supplier;
 
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addAllFooterItems;
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.buildPartiesReferencesEmailSubject;
+import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType;
 
 @Component
 @RequiredArgsConstructor
@@ -44,6 +46,24 @@ public class BreathingSpaceEmailHelper implements NotificationData {
             .map(organisationService::findOrganisationById)
             .flatMap(organisation -> organisation.map(Organisation::getName));
         return fallback == null ? name.orElse(null) : name.orElseGet(fallback);
+    }
+
+    public String defendantNameForEnter(CaseData caseData, Party party) {
+        if (hasMultipleDefendants(caseData)) {
+            return "A defendant";
+        }
+        return party.getPartyName();
+    }
+
+    public String defendantNameForLift(CaseData caseData, Party party) {
+        if (hasMultipleDefendants(caseData)) {
+            return "the defendant";
+        }
+        return getPartyNameBasedOnType(party);
+    }
+
+    public boolean hasMultipleDefendants(CaseData caseData) {
+        return caseData.getRespondent2() != null || caseData.getRespondent2Copy() != null;
     }
 
     public String getLiftedOrganisationName(OrganisationPolicy policy, Supplier<String> fallback) {

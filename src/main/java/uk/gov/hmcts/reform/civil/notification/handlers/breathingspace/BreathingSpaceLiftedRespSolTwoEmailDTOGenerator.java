@@ -12,7 +12,6 @@ import java.util.Map;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.ONE_RESPONDENT_REPRESENTATIVE;
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.TWO_RESPONDENT_REPRESENTATIVES;
-import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType;
 
 @Component
 public class BreathingSpaceLiftedRespSolTwoEmailDTOGenerator extends RespSolTwoEmailDTOGenerator {
@@ -51,7 +50,7 @@ public class BreathingSpaceLiftedRespSolTwoEmailDTOGenerator extends RespSolTwoE
 
     @Override
     protected String getReferenceTemplate() {
-        return "breathing-space-lifted-notification-%s";
+        return "breathing-space-lifted-notification-%s-respondent-2";
     }
 
     @Override
@@ -62,7 +61,7 @@ public class BreathingSpaceLiftedRespSolTwoEmailDTOGenerator extends RespSolTwoE
     @Override
     protected Map<String, String> addCustomProperties(Map<String, String> properties, CaseData caseData) {
         properties.putAll(Map.of(
-            RESPONDENT_NAME, getPartyNameBasedOnType(caseData.getRespondent2()),
+            RESPONDENT_NAME, helper.defendantNameForLift(caseData, caseData.getRespondent2()),
             CLAIM_DEFENDANT_LEGAL_ORG_NAME_SPEC, helper.getLiftedOrganisationName(caseData.getRespondent2OrganisationPolicy(), null)
         ));
         return properties;

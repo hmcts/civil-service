@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.StatementOfTruth;
+import uk.gov.hmcts.reform.civil.notification.handlers.EmailDTO;
 import uk.gov.hmcts.reform.civil.notification.handlers.Notifier;
 import uk.gov.hmcts.reform.civil.notification.handlers.NotifierFactory;
 import uk.gov.hmcts.reform.civil.notify.NotificationService;
@@ -128,6 +129,86 @@ class BreathingSpaceNotifiersTest {
                        .getShouldNotify(data)).isEqualTo(respondent2);
         assertThat(new BreathingSpaceLiftedRespSolTwoEmailDTOGenerator(organisations, helper, templates, engine)
                        .getShouldNotify(data)).isEqualTo(respondent2);
+    }
+
+    @Test
+    void shouldUseGeneralWordingForEveryDefendantWhenBreathingSpaceIsEnteredOnAMultiPartyCase() {
+        when(organisations.findOrganisationById(any())).thenReturn(Optional.of(new Organisation().setName("Firm")));
+        CaseData data = caseData();
+        when(engine.evaluate(data)).thenReturn(flow);
+        when(flow.isFlagSet(TWO_RESPONDENT_REPRESENTATIVES)).thenReturn(true);
+
+        EmailDTO respondent1 = enterRespondentOne().buildEmailDTO(data, "BreathingSpaceEnterNotifyParties");
+        EmailDTO respondent2 = enterRespondentTwo().buildEmailDTO(data, "BreathingSpaceEnterNotifyParties");
+
+        assertThat(respondent1.getParameters()).containsEntry("defendantName", "A defendant");
+        assertThat(respondent2.getParameters()).containsEntry("defendantName", "A defendant");
+        assertThat(respondent1.getEmailTemplate()).isEqualTo(respondent2.getEmailTemplate());
+        assertThat(respondent1.getParameters().get("defendantName"))
+            .doesNotContain(data.getRespondent1().getPartyName())
+            .doesNotContain("Second Defendant");
+    }
+
+    @Test
+    void shouldUseGeneralWordingWhenBreathingSpaceIsLiftedOnAMultiPartyCase() {
+        when(organisations.findOrganisationById(any())).thenReturn(Optional.of(new Organisation().setName("Firm")));
+        CaseData data = caseData();
+        when(engine.evaluate(data)).thenReturn(flow);
+        when(flow.isFlagSet(TWO_RESPONDENT_REPRESENTATIVES)).thenReturn(true);
+
+        EmailDTO claimant = liftedApplicant().buildEmailDTO(data, "BreathingSpaceLiftedNotifyParties");
+        EmailDTO respondent1 = liftedRespondentOne().buildEmailDTO(data, "BreathingSpaceLiftedNotifyParties");
+        EmailDTO respondent2 = liftedRespondentTwo().buildEmailDTO(data, "BreathingSpaceLiftedNotifyParties");
+
+        assertThat(claimant.getParameters()).containsEntry("defendantName", "the defendant");
+        assertThat(respondent1.getParameters()).containsEntry("defendantName", "the defendant");
+        assertThat(respondent2.getParameters()).containsEntry("defendantName", "the defendant");
+        assertThat(respondent1.getEmailTemplate()).isEqualTo(respondent2.getEmailTemplate());
+        assertThat(claimant.getParameters().get("defendantName"))
+            .doesNotContain(data.getRespondent1().getPartyName())
+            .doesNotContain("Second Defendant");
+    }
+
+    @Test
+    void shouldKeepTheDefendantNameWhenThereIsOneDefendant() {
+        when(organisations.findOrganisationById(any())).thenReturn(Optional.of(new Organisation().setName("Firm")));
+        CaseData data = caseData().toBuilder()
+            .respondent2(null)
+            .respondent2Copy(null)
+            .addApplicant2(YesOrNo.YES)
+            .applicant2(new Party().setType(Party.Type.INDIVIDUAL)
+                            .setIndividualTitle("Mrs")
+                            .setIndividualFirstName("Ann")
+                            .setIndividualLastName("Claimant"))
+            .build();
+        String defendantName = data.getRespondent1().getPartyName();
+
+        assertThat(enterRespondentOne().buildEmailDTO(data, "BreathingSpaceEnterNotifyParties").getParameters())
+            .containsEntry("defendantName", defendantName);
+        assertThat(liftedApplicant().buildEmailDTO(data, "BreathingSpaceLiftedNotifyParties").getParameters())
+            .containsEntry("defendantName", defendantName);
+        assertThat(liftedRespondentOne().buildEmailDTO(data, "BreathingSpaceLiftedNotifyParties").getParameters())
+            .containsEntry("defendantName", defendantName);
+    }
+
+    private BreathingSpaceEnterRespSolOneEmailDTOGenerator enterRespondentOne() {
+        return new BreathingSpaceEnterRespSolOneEmailDTOGenerator(organisations, helper, templates);
+    }
+
+    private BreathingSpaceEnterRespSolTwoEmailDTOGenerator enterRespondentTwo() {
+        return new BreathingSpaceEnterRespSolTwoEmailDTOGenerator(organisations, helper, templates, engine);
+    }
+
+    private BreathingSpaceLiftedAppSolOneEmailDTOGenerator liftedApplicant() {
+        return new BreathingSpaceLiftedAppSolOneEmailDTOGenerator(organisations, helper, templates);
+    }
+
+    private BreathingSpaceLiftedRespSolOneEmailDTOGenerator liftedRespondentOne() {
+        return new BreathingSpaceLiftedRespSolOneEmailDTOGenerator(organisations, helper, templates);
+    }
+
+    private BreathingSpaceLiftedRespSolTwoEmailDTOGenerator liftedRespondentTwo() {
+        return new BreathingSpaceLiftedRespSolTwoEmailDTOGenerator(organisations, helper, templates, engine);
     }
 
     private void assertParity(CaseData data, boolean enter, boolean twoRepresentatives) {

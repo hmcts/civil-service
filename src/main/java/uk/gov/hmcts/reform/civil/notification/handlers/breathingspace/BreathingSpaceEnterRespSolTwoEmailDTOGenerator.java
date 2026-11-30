@@ -49,7 +49,7 @@ public class BreathingSpaceEnterRespSolTwoEmailDTOGenerator extends RespSolTwoEm
 
     @Override
     protected String getReferenceTemplate() {
-        return "claimant-confirms-not-to-proceed-respondent-notification-%s";
+        return "claimant-confirms-not-to-proceed-respondent-notification-%s-respondent-2";
     }
 
     @Override
@@ -60,7 +60,7 @@ public class BreathingSpaceEnterRespSolTwoEmailDTOGenerator extends RespSolTwoEm
     @Override
     protected Map<String, String> addCustomProperties(Map<String, String> properties, CaseData caseData) {
         properties.put(CLAIM_DEFENDANT_LEGAL_ORG_NAME_SPEC, helper.getEnterOrganisationName(caseData.getRespondent2OrganisationPolicy(), null));
-        properties.put("defendantName", caseData.getRespondent2().getPartyName());
+        properties.put("defendantName", helper.defendantNameForEnter(caseData, caseData.getRespondent2()));
         return properties;
     }
 }
