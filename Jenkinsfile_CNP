@@ -129,6 +129,7 @@ def runCcdDefinitionSpecs() {
 
 withPipeline(type, product, component) {
   pipelineConf = config
+  nonDeployableApp()
   disableLegacyDeployment()
   enableAksStagingDeployment()
   syncBranchesWithMaster(branchesToSync)
@@ -182,6 +183,11 @@ withPipeline(type, product, component) {
   // Every branch's before('build') steps go here. The library keeps one closure per hook, so a second
   // before('build'), for example inside onPR, would replace this one.
   before('build') {
+    stage('Read-only AAT Camunda TLS probe') {
+      sh 'bash bin/diagnostics/aat-camunda-tls-probe.sh'
+    }
+    currentBuild.result = 'ABORTED'
+    error('TLS probe complete; stopping before the application build and deployment')
     runCcdDefinitionSpecs()
     onPR {
       stage('Check chart size') {
