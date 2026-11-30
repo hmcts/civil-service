@@ -1,5 +1,6 @@
 import au.com.dius.pact.provider.gradle.Broker
 import au.com.dius.pact.provider.gradle.PactPublish
+import groovy.json.JsonSlurper
 import uk.gov.hmcts.rse.AuthMode
 import uk.gov.hmcts.rse.CftlibExec
 
@@ -913,6 +914,46 @@ pact {
   publish.tags = [System.getenv("PACT_BRANCH_NAME") ?: 'Dev']
   publish.consumerBranch = System.getenv("PACT_BRANCH_NAME") ?: 'Dev'
   publish.consumerVersion = project.pactVersion
+}
+
+// The plugin's canIDeploy checks both directions. Jenkins calls the lowercase task
+// to check only contracts published by civil_service and report every provider.
+tasks.register('canideploy') {
+  group = 'Pact'
+  description = 'Checks provider verification for the published civil_service consumer version.'
+  def consumer = 'civil_service'
+  def version = project.pactVersion
+  def excludedProviders = [
+    'rtl',                 // https://hmcts.atlassian.net/browse/DTSCCI-6196
+    'fis_hmc_api',         // https://hmcts.atlassian.net/browse/DTSCCI-6388
+    'send_letter',         // https://hmcts.atlassian.net/browse/DTSCCI-6334
+    'camunda_rest_engine', // https://hmcts.atlassian.net/browse/DTSCCI-1299 (accepted until an HMCTS provider exists)
+    'docmosis_render',     // https://hmcts.atlassian.net/browse/CME-914 (provider verification withdrawn)
+  ]
+  doLast {
+    logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
+    def query = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp&latest=true"
+    def url = new URI("${pactBrokerUrl}/matrix?${query}").toURL()
+    def response = new JsonSlurper().parse(url, [connectTimeout: 10000, readTimeout: 30000])
+    def contracts = response.matrix.findAll {
+      it.consumer.name == consumer && it.consumer.version?.number == version && !(it.provider.name in excludedProviders)
+    }
+    if (contracts.isEmpty()) {
+      throw new GradleException("No non-excluded consumer contracts found for ${consumer} ${version}")
+    }
+    def unverified = []
+    contracts.each { row ->
+      def success = row.verificationResult?.success
+      def status = success == true ? 'verified' : (success == false ? 'failed' : 'unknown')
+      logger.lifecycle("${row.provider.name}: ${status}")
+      if (success != true) {
+        unverified << row.provider.name
+      }
+    }
+    if (unverified) {
+      throw new GradleException("Cannot deploy ${consumer} ${version}. Missing or failed verification: ${unverified.join(', ')}")
+    }
+  }
 }
 
 tasks.register('contract', Test) {
