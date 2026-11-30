@@ -119,6 +119,9 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
     }
 
     public static boolean isFileEncrypted(String filePath) {
+        if (filePath == null) {
+            return false;
+        }
         try {
             // Read text as UTF-8 (your encrypt/decrypt use UTF-8)
             String content = Files.readString(Paths.get(filePath), StandardCharsets.UTF_8);
