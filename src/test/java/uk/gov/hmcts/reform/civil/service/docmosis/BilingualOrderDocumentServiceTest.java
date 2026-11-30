@@ -297,9 +297,6 @@ class BilingualOrderDocumentServiceTest {
                                                              eq(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT), anyString()))
             .thenReturn(stitched);
 
-        // clear to force null-collection branch after stitch returns — actually collection is non-null.
-        // Cover null destination by temporarily using a fresh case with docs then nulling after lookup...
-        // Instead: stitch uses existing collection; verify size grows.
         int before = caseData.getFinalOrderDocumentCollection().size();
         service.stitchFinalOrderIfRequired(caseData, "Bearer token");
         assertThat(caseData.getFinalOrderDocumentCollection()).hasSize(before + 1);

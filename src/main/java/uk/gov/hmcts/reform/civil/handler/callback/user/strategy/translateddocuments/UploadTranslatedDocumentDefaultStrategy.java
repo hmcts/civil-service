@@ -88,7 +88,7 @@ public class UploadTranslatedDocumentDefaultStrategy implements UploadTranslated
             callbackParams,
             aboutToStartOrSubmitCallbackResponseBuilder
         );
-        // Capture stitch flags and business-process event before collections/translated docs are mutated
+        // Capture stitch flags and business-process event before collections/translated docs are altered
         // (updateNoticeOfDiscontinuanceTranslatedDoc clears discontinuance docs from translatedDocuments).
         List<Element<TranslatedDocument>> translatedDocuments =
             Optional.ofNullable(caseData.getTranslatedDocuments()).orElse(Collections.emptyList());
