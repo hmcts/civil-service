@@ -63,6 +63,12 @@ ${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "
 ${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"455174"}' "JUDICIAL"
 ${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"455174"}' "JUDICIAL"
 
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"345663","region":"4","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"345663","region":"4","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+
 ${dir}/organisational-role-assignment.sh "4924246EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"214320"}' "JUDICIAL"
 ${dir}/organisational-role-assignment.sh "4924246EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"214320","workTypes":"hearing_work,decision_making_work,applications"}' "JUDICIAL"
 ${dir}/organisational-role-assignment.sh "4924246EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"214320"}' "JUDICIAL"
