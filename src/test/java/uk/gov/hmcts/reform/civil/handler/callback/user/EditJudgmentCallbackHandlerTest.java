@@ -1,8 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -48,6 +46,8 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.MID;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.EDIT_JUDGMENT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 @ExtendWith(MockitoExtension.class)
 class EditJudgmentCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -69,9 +69,8 @@ class EditJudgmentCallbackHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
+        objectMapper = objectMapper.rebuild().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
         defaultJudgmentOnlineMapper = new DefaultJudgmentOnlineMapper(time, interestCalculator, addressMapper);
         EditJudgmentOnlineMapper editJudgmentOnlineMapper = new EditJudgmentOnlineMapper(time);
         handler = new EditJudgmentCallbackHandler(objectMapper, editJudgmentOnlineMapper, interestCalculator);

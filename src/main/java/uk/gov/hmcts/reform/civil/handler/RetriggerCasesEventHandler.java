@@ -1,8 +1,8 @@
 package uk.gov.hmcts.reform.civil.handler;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.springframework.stereotype.Component;
@@ -123,7 +123,7 @@ public class RetriggerCasesEventHandler extends BaseExternalTaskHandler {
         CaseDocument document;
         try {
             document = mapper.readValue(documentJson, CaseDocument.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(String.format("Adding Final order document to case %s with error %s", caseId, e));
         }
 

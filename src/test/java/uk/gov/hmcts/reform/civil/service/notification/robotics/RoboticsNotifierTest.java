@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.notification.robotics;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.networknt.schema.Error;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +46,7 @@ class RoboticsNotifierTest {
     private RoboticsNotifier roboticsNotifier;
 
     @Test
-    void shouldSendNotifications_whenValidSpecClaim() throws JsonProcessingException {
+    void shouldSendNotifications_whenValidSpecClaim() throws JacksonException {
         RoboticsCaseDataSpec roboticsCaseDataSpec = new RoboticsCaseDataSpec();
         CaseData caseData = CaseDataBuilder.builder().legacyCaseReference(LEGACY_REFERENCE)
             .caseAccessCategory(CaseCategory.SPEC_CLAIM).build();
@@ -60,7 +60,7 @@ class RoboticsNotifierTest {
     }
 
     @Test
-    void shouldThrowJsonSchemaValidationException_whenInvalidSpecClaim() throws JsonProcessingException {
+    void shouldThrowJsonSchemaValidationException_whenInvalidSpecClaim() throws JacksonException {
         RoboticsCaseDataSpec roboticsCaseDataSpec = new RoboticsCaseDataSpec();
         CaseData caseData = CaseDataBuilder.builder().legacyCaseReference(LEGACY_REFERENCE)
             .caseAccessCategory(CaseCategory.SPEC_CLAIM).build();
@@ -74,7 +74,7 @@ class RoboticsNotifierTest {
     }
 
     @Test
-    void shouldSendNotifications_whenValidUnspecClaim() throws JsonProcessingException {
+    void shouldSendNotifications_whenValidUnspecClaim() throws JacksonException {
         CaseData caseData = CaseDataBuilder.builder().legacyCaseReference(LEGACY_REFERENCE)
             .caseAccessCategory(CaseCategory.UNSPEC_CLAIM).build();
         RoboticsCaseData roboticsCaseData = new RoboticsCaseData();
@@ -88,7 +88,7 @@ class RoboticsNotifierTest {
     }
 
     @Test
-    void shouldThrowJsonSchemaValidationException_whenInvalidUnspecClaim() throws JsonProcessingException {
+    void shouldThrowJsonSchemaValidationException_whenInvalidUnspecClaim() throws JacksonException {
         RoboticsCaseData roboticsCaseData = new RoboticsCaseData();
         CaseData caseData = CaseDataBuilder.builder().legacyCaseReference(LEGACY_REFERENCE)
             .caseAccessCategory(CaseCategory.UNSPEC_CLAIM).build();

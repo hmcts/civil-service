@@ -1,14 +1,12 @@
 package uk.gov.hmcts.reform.civil.model.robotics;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 public interface ToJsonString {
 
-    default String toJsonString() throws JsonProcessingException {
-        return new ObjectMapper()
-            .registerModule(new JavaTimeModule())
+    default String toJsonString() throws JacksonException {
+        return JsonMapper.builderWithJackson2Defaults().build()
             .writeValueAsString(this);
     }
 }

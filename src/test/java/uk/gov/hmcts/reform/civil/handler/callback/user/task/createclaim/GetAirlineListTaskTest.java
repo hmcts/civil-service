@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.task.createclaim;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class GetAirlineListTaskTest extends BaseCallbackHandlerTest {
@@ -35,7 +35,7 @@ class GetAirlineListTaskTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        getAirlineListTask = new GetAirlineListTask(featureToggleService, airlineEpimsDataLoader, new ObjectMapper());
+        getAirlineListTask = new GetAirlineListTask(featureToggleService, airlineEpimsDataLoader, JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Test

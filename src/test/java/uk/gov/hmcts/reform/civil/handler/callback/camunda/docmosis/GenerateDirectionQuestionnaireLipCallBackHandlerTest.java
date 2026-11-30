@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.docmosis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.DIRECTIONS_QUESTIONNAIRE;
 import static uk.gov.hmcts.reform.civil.service.docmosis.dq.builders.DQGeneratorFormBuilder.ERROR_FLOW_STATE_PAST_DEADLINE;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @ExtendWith(MockitoExtension.class)
@@ -69,7 +69,7 @@ class GenerateDirectionQuestionnaireLipCallBackHandlerTest extends BaseCallbackH
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new GenerateDirectionQuestionnaireLipCallBackHandler(
             mapper,
             directionQuestionnaireLipGeneratorFactory,
@@ -77,7 +77,6 @@ class GenerateDirectionQuestionnaireLipCallBackHandlerTest extends BaseCallbackH
             assignCategoryId,
             featureToggleService
         );
-        mapper.registerModule(new JavaTimeModule());
     }
 
     public static final CaseDocument FORM;

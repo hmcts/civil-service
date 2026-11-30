@@ -1,11 +1,12 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.docmosis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -45,12 +46,14 @@ import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.DI
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.SEALED_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.UNSPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = {
     GenerateDirectionsQuestionnaireCallbackHandler.class,
     DirectionsQuestionnairePreparer.class,
-    Jackson2AutoConfiguration.class,
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class,
     CaseDetailsConverter.class,
     AssignCategoryId.class
 })
@@ -81,7 +84,7 @@ class GenerateDirectionsQuestionnaireCallbackHandlerTest extends BaseCallbackHan
     private GenerateDirectionsQuestionnaireCallbackHandler handler;
 
     @Autowired
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Autowired
     private AssignCategoryId assignCategoryId;

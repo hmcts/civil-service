@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.tasks;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.assertj.core.util.Lists;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;

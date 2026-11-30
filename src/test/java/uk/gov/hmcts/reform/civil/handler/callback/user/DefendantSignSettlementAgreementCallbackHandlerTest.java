@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.DEFENDANT_SIGN_SETTLEMENT_AGREEMENT;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class DefendantSignSettlementAgreementCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -26,7 +26,7 @@ public class DefendantSignSettlementAgreementCallbackHandlerTest extends BaseCal
 
     @BeforeEach
     void setUp() {
-        handler = new DefendantSignSettlementAgreementCallbackHandler(new ObjectMapper());
+        handler = new DefendantSignSettlementAgreementCallbackHandler(JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Test

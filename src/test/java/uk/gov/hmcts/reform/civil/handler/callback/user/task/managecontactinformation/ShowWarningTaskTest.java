@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.task.managecontactinformation;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +34,7 @@ import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
 import static uk.gov.hmcts.reform.civil.utils.ManageContactInformationUtils.CLAIMANT_ONE_ID;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ShowWarningTaskTest {
@@ -53,9 +54,8 @@ class ShowWarningTaskTest {
 
     @BeforeEach
     void setup() {
-        mapper = new ObjectMapper();
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new ShowWarningTask(caseDetailsConverter, mapper, partyValidator, postcodeValidator);
-        mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
     }
 
     @Test

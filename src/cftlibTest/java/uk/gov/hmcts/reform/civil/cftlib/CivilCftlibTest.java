@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.cftlib;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -23,6 +23,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The local stack bootWithCCD runs civil on: CCD with civil's definitions, Camunda with civil's business processes,
@@ -48,7 +49,7 @@ class CivilCftlibTest extends CftlibTest {
     private SecuredDocumentManagementService documentManagementService;
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Test
     void solicitorStartsASpecClaimAgainstTheImportedDefinition() {
@@ -78,7 +79,7 @@ class CivilCftlibTest extends CftlibTest {
             HttpResponse.BodyHandlers.ofString());
 
         assertThat(jurisdictions.statusCode()).isEqualTo(200);
-        assertThat(mapper.readTree(jurisdictions.body()).findValuesAsText("id"))
+        assertThat(mapper.readTree(jurisdictions.body()).findValuesAsString("id"))
             .contains("CIVIL", "GENERALAPPLICATION");
     }
 

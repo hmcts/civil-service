@@ -8,12 +8,11 @@ import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.PROCEEDS_IN_HERITAGE_SYSTEM_SPEC;
+import tools.jackson.databind.json.JsonMapper;
 
 class ProceedOfflineForSpecHandlerTest extends BaseCallbackHandlerTest {
 
@@ -21,7 +20,7 @@ class ProceedOfflineForSpecHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        handler = new ProceedOfflineForSpecCallbackHandler(new ObjectMapper().registerModule(new JavaTimeModule()));
+        handler = new ProceedOfflineForSpecCallbackHandler(JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Test

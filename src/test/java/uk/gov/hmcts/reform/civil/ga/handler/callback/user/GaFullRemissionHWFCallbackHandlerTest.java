@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.FULL_REMISSION_HWF_GA;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class GaFullRemissionHWFCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -29,8 +30,7 @@ public class GaFullRemissionHWFCallbackHandlerTest extends GeneralApplicationBas
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
-        mapper.findAndRegisterModules();
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new GaFullRemissionHWFCallbackHandler(mapper);
     }
 

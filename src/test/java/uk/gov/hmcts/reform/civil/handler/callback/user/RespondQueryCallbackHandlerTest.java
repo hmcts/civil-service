@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -61,7 +60,6 @@ class RespondQueryCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @BeforeEach
         void setupTest() {
-            objectMapper.registerModule(new JavaTimeModule());
             handler = new RespondQueryCallbackHandler(objectMapper, assignCategoryId);
         }
 
@@ -104,7 +102,6 @@ class RespondQueryCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @BeforeEach
         void setupTest() {
-            objectMapper.registerModule(new JavaTimeModule());
             handler = new RespondQueryCallbackHandler(objectMapper, assignCategoryId);
         }
 

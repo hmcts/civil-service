@@ -1,12 +1,13 @@
 package uk.gov.hmcts.reform.civil.bulkupdate.csv;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 @Getter
 @Setter
@@ -19,8 +20,7 @@ public abstract class AbstractCaseReferenceWithRole<T> extends CaseReference imp
     protected boolean isRespondent1;
     protected boolean isRespondent2;
 
-    protected final ObjectMapper mapper = new ObjectMapper()
-        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    protected final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     protected AbstractCaseReferenceWithRole() {
         // required by Lombok @SuperBuilder

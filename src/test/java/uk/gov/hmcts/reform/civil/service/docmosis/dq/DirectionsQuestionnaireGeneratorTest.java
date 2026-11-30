@@ -6,7 +6,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -105,7 +106,8 @@ import static uk.gov.hmcts.reform.civil.utils.ElementUtils.unwrapElements;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {
     DirectionsQuestionnaireGenerator.class,
-    Jackson2AutoConfiguration.class,
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class,
     SimpleStateFlowEngine.class,
     SimpleStateFlowBuilder.class,
     TransitionsTestConfiguration.class,

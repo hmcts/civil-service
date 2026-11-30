@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.migration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 class AsyncCaseMigrationServiceTest {
 
@@ -47,7 +48,7 @@ class AsyncCaseMigrationServiceTest {
     @Mock
     private CaseDetailsConverter caseDetailsConverter;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private AsyncCaseMigrationService asyncCaseMigrationService;
 

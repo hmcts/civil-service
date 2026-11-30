@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.TRIGGER_GA_LANGUAGE_UPDATE;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class UpdateGaLanguagePreferenceCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -41,8 +42,7 @@ public class UpdateGaLanguagePreferenceCallbackHandlerTest extends GeneralApplic
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules();
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new UpdateGaLanguagePreferenceCallbackHandler(coreCaseDataService, caseDetailsConverter, objectMapper);
     }
 

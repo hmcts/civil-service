@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.ga.gatranslateddocumentuploaded;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -61,6 +60,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.NOTIFY_RESPONDENT_TRA
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
+import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("removal")
 class GaTranslatedDocumentUploadedNotifierTest {
@@ -278,7 +278,7 @@ class GaTranslatedDocumentUploadedNotifierTest {
     }
 
     private ObjectMapper mapper() {
-        return new ObjectMapper().registerModule(new JavaTimeModule());
+        return JsonMapper.builderWithJackson2Defaults().build();
     }
 
     private void capture(NotificationService service, List<EmailDTO> emails) {

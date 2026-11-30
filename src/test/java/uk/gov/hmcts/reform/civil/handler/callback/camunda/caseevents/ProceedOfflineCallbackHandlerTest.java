@@ -8,10 +8,9 @@ import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.json.JsonMapper;
 
 class ProceedOfflineCallbackHandlerTest extends BaseCallbackHandlerTest {
 
@@ -19,7 +18,7 @@ class ProceedOfflineCallbackHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        handler = new ProceedOfflineCallbackHandler(new ObjectMapper().registerModule(new JavaTimeModule()));
+        handler = new ProceedOfflineCallbackHandler(JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Test

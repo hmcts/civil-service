@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -53,6 +53,7 @@ import static uk.gov.hmcts.reform.civil.utils.UploadMediationDocumentsUtils.CLAI
 import static uk.gov.hmcts.reform.civil.utils.UploadMediationDocumentsUtils.DEFENDANTS_ID;
 import static uk.gov.hmcts.reform.civil.utils.UploadMediationDocumentsUtils.DEFENDANT_ONE_ID;
 import static uk.gov.hmcts.reform.civil.utils.UploadMediationDocumentsUtils.DEFENDANT_TWO_ID;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class UploadMediationDocumentsCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -75,7 +76,7 @@ class UploadMediationDocumentsCallbackHandlerTest extends BaseCallbackHandlerTes
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         AssignCategoryId assignCategoryId = new AssignCategoryId();
         handler = new UploadMediationDocumentsCallbackHandler(coreCaseUserService, userService, objectMapper, time,
                                                               assignCategoryId, uploadMediationService);

@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
@@ -19,11 +19,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 class NonJsonCamundaErrorResponseInterceptorTest {
 
     private final NonJsonCamundaErrorResponseInterceptor interceptor = new NonJsonCamundaErrorResponseInterceptor();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Test
     void rewritesHtmlErrorPageIntoParseableEngineRestExceptionDto() throws Exception {

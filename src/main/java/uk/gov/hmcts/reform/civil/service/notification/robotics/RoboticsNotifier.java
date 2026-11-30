@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.notification.robotics;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.networknt.schema.Error;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,7 +61,7 @@ public class RoboticsNotifier {
                 throw new JsonSchemaValidationException(
                     format("Invalid RPA Json payload for %s", legacyCaseReference), errors);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to process robotics JSON for case: {}, error: {}",
                       legacyCaseReference, e.getMessage(), e);
             throw new RoboticsDataException(e.getMessage(), e);

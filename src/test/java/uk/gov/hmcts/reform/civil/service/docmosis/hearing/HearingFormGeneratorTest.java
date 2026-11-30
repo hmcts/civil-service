@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.docmosis.hearing;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,7 +9,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -65,7 +66,8 @@ import static uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates.HEARI
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {
     HearingFormGenerator.class,
-    Jackson2AutoConfiguration.class
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class
 })
 class HearingFormGeneratorTest {
 
@@ -110,7 +112,7 @@ class HearingFormGeneratorTest {
     private DocumentHearingLocationHelper locationHelper;
 
     @BeforeEach
-    public void setUp() throws JsonProcessingException {
+    public void setUp() throws JacksonException {
         when(locationHelper.getCaseManagementLocationDetailsNro(any(), any(), any())).thenReturn(locationRefData);
     }
 

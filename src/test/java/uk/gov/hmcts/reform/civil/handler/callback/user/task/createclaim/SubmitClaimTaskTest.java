@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.task.createclaim;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +46,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class SubmitClaimTaskTest {
@@ -92,7 +92,7 @@ class SubmitClaimTaskTest {
 
     @BeforeEach
     public void setUp() {
-        submitClaimTask = new SubmitClaimTask(featureToggleService, new ObjectMapper(), defendantPinToPostLRspecService, interestCalculator,
+        submitClaimTask = new SubmitClaimTask(featureToggleService, JsonMapper.builderWithJackson2Defaults().build(), defendantPinToPostLRspecService, interestCalculator,
                                               toggleConfiguration, caseFlagInitialiser, feesService, userService, time, casemanReferenceNumberRepository,
                                               organisationService, airlineEpimsService, locationRefDataService);
     }

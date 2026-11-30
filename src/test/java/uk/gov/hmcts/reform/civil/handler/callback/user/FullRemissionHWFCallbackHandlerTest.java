@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.civil.service.citizenui.HelpWithFeesForTabService;
 
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.FULL_REMISSION_HWF;
 import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class FullRemissionHWFCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -32,8 +33,7 @@ public class FullRemissionHWFCallbackHandlerTest extends BaseCallbackHandlerTest
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
-        mapper.findAndRegisterModules();
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new FullRemissionHWFCallbackHandler(mapper, hwfForTabService);
     }
 

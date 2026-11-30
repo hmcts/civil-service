@@ -1,7 +1,8 @@
 package uk.gov.hmcts.reform.civil.service.camunda;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.civil.model.camunda.CamundaIncident;
 import uk.gov.hmcts.reform.civil.model.camunda.CamundaMessageCorrelation;
 import uk.gov.hmcts.reform.civil.model.camunda.CamundaProcessInstance;
@@ -116,7 +117,7 @@ class CamundaProbeSupport {
         try {
             return body == null || body.isBlank()
                 ? Map.of() : mapper.readValue(body, new TypeReference<>() {});
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Could not read Camunda response", e);
         }
     }
@@ -124,7 +125,7 @@ class CamundaProbeSupport {
     private String write(Object value) {
         try {
             return mapper.writeValueAsString(value);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Could not write Camunda request", e);
         }
     }
@@ -139,7 +140,7 @@ class CamundaProbeSupport {
                     send(HttpRequest.newBuilder(
                         URI.create(baseUrl + "/process-instance/" + processInstanceId + "/variables")).GET().build()),
                     new TypeReference<>() {});
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException(e);
             }
         }

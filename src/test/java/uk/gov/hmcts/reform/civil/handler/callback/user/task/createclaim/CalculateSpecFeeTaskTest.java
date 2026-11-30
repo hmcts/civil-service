@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.task.createclaim;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.utils.InterestCalculator.INTEREST_RATE_MUST_NOT_BE_NEGATIVE;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class CalculateSpecFeeTaskTest extends BaseCallbackHandlerTest {
@@ -56,7 +56,12 @@ class CalculateSpecFeeTaskTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        calculateSpecFeeTask = new CalculateSpecFeeTask(interestCalculator, featureToggleService, feesService, new ObjectMapper(), organisationService);
+        calculateSpecFeeTask = new CalculateSpecFeeTask(
+            interestCalculator,
+            featureToggleService,
+            feesService,
+            JsonMapper.builderWithJackson2Defaults().build(),
+            organisationService);
     }
 
     @Test

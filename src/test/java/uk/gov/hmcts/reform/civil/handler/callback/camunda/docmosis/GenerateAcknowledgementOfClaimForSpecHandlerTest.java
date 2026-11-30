@@ -1,9 +1,10 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.docmosis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
@@ -27,10 +28,12 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.GENERATE_ACKNOWLEDGEM
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.ACKNOWLEDGEMENT_OF_CLAIM;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.SEALED_CLAIM;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(classes = {
     GenerateAcknowledgementOfClaimForSpecCallbackHandler.class,
-    Jackson2AutoConfiguration.class
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class
 })
 class GenerateAcknowledgementOfClaimForSpecHandlerTest extends BaseCallbackHandlerTest {
 
@@ -58,7 +61,7 @@ class GenerateAcknowledgementOfClaimForSpecHandlerTest extends BaseCallbackHandl
     @MockitoBean
     private AcknowledgementOfClaimGeneratorForSpec acknowledgementOfClaimGenerator;
     @Autowired
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Test
     void shouldReturnCorrectActivityId_whenRequested() {

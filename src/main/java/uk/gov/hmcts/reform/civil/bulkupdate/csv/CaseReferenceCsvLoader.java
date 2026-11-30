@@ -1,8 +1,8 @@
 package uk.gov.hmcts.reform.civil.bulkupdate.csv;
 
-import com.fasterxml.jackson.databind.MappingIterator;
-import com.fasterxml.jackson.dataformat.csv.CsvMapper;
-import com.fasterxml.jackson.dataformat.csv.CsvSchema;
+import tools.jackson.databind.MappingIterator;
+import tools.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.dataformat.csv.CsvSchema;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
@@ -45,11 +45,11 @@ public class CaseReferenceCsvLoader {
     @SuppressWarnings({"java:S3740", "java:S1488"})
     public <T extends CaseReference> List<T> loadCaseReferenceList(Class<T> type, String fileName) {
         try {
-            CsvMapper csvMapper = new CsvMapper();
+            CsvMapper csvMapper = CsvMapper.builder().build();
             CsvSchema csvSchema = csvMapper.typedSchemaFor(type).withHeader();
-            MappingIterator<T> it = new CsvMapper().readerFor(type)
+            MappingIterator<T> it = CsvMapper.builder().build().readerFor(type)
                 .with(csvSchema)
-                .readValues(getClass().getClassLoader().getResource(fileName));
+                .readValues(getClass().getClassLoader().getResourceAsStream(fileName));
             List<T> list = it.readAll();
 
             return list;
@@ -67,7 +67,7 @@ public class CaseReferenceCsvLoader {
             SecretKey key = getKeyFromString(secret);
             String decryptedContent = decrypt(encryptedContent, key);
 
-            CsvMapper csvMapper = new CsvMapper();
+            CsvMapper csvMapper = CsvMapper.builder().build();
             CsvSchema csvSchema = csvMapper.typedSchemaFor(type).withHeader();
 
             MappingIterator<T> it = csvMapper.readerFor(type)

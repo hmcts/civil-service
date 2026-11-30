@@ -1,20 +1,20 @@
 package uk.gov.hmcts.reform.civil.workflow.helper;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 import java.util.function.Consumer;
+import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("java:S112")
 public final class CaseDataTemplates {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
     public static final String TEMPLATES_CASE_DATA = "/templates/case-data/";
 
     private CaseDataTemplates() {

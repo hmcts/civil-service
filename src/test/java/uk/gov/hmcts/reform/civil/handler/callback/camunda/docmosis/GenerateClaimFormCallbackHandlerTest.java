@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.docmosis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,6 +41,7 @@ import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.LI
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.SEALED_CLAIM;
 import static uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates.LIP_CLAIM_FORM;
 import static uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates.N1;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class GenerateClaimFormCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -113,11 +113,10 @@ class GenerateClaimFormCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @BeforeEach
         void setup() {
-            mapper = new ObjectMapper();
+            mapper = JsonMapper.builderWithJackson2Defaults().build();
             handler = new GenerateClaimFormCallbackHandler(civilStitchService, litigantInPersonFormGenerator,
                                                            sealedClaimFormGenerator, mapper, time, assignCategoryId);
             handler.setStitchEnabled(true);
-            mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
             when(time.now()).thenReturn(issueDate.atStartOfDay());
         }
 
@@ -183,11 +182,10 @@ class GenerateClaimFormCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @BeforeEach
         void setup() {
-            mapper = new ObjectMapper();
+            mapper = JsonMapper.builderWithJackson2Defaults().build();
             handler = new GenerateClaimFormCallbackHandler(civilStitchService, litigantInPersonFormGenerator,
                                                            sealedClaimFormGenerator, mapper, time, assignCategoryId);
             handler.setStitchEnabled(true);
-            mapper.registerModule(new JavaTimeModule());
             when(time.now()).thenReturn(issueDate.atStartOfDay());
         }
 
@@ -305,11 +303,10 @@ class GenerateClaimFormCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @BeforeEach
         void setup() {
-            mapper = new ObjectMapper();
+            mapper = JsonMapper.builderWithJackson2Defaults().build();
             handler = new GenerateClaimFormCallbackHandler(civilStitchService, litigantInPersonFormGenerator,
                                                            sealedClaimFormGenerator, mapper, time, assignCategoryId);
             handler.setStitchEnabled(false);
-            mapper.registerModule(new JavaTimeModule());
             when(sealedClaimFormGenerator.generate(any(CaseData.class), anyString())).thenReturn(CLAIM_FORM);
             when(time.now()).thenReturn(issueDate.atStartOfDay());
         }

@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -24,6 +24,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.MID;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.MORE_INFORMATION_HWF;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.NOTIFY_LIP_CLAIMANT_HWF_OUTCOME;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class MoreInformationHwfCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -33,9 +34,8 @@ class MoreInformationHwfCallbackHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new MoreInformationHwfCallbackHandler(new ObjectMapper());
-        objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules();
+        handler = new MoreInformationHwfCallbackHandler(JsonMapper.builderWithJackson2Defaults().build());
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
     }
 
     @Nested

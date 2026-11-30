@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.logging;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -14,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import tools.jackson.databind.json.JsonMapper;
 
 class ApplicationInsightsPiiRedactionConfigTest {
 
@@ -22,7 +22,7 @@ class ApplicationInsightsPiiRedactionConfigTest {
 
     @Test
     void shouldRedactSensitiveValuesAndDeleteExtractedAttributes() throws IOException {
-        JsonNode processors = new ObjectMapper().readTree(CONFIG.toFile()).at("/preview/processors");
+        JsonNode processors = JsonMapper.builderWithJackson2Defaults().build().readTree(CONFIG.toFile()).at("/preview/processors");
         JsonNode rules = processors.get(0).at("/body/toAttributes/rules");
         JsonNode actions = processors.get(1).get("actions");
 
@@ -55,7 +55,7 @@ class ApplicationInsightsPiiRedactionConfigTest {
 
     @Test
     void shouldRedactExceptionTelemetryAttributes() throws IOException {
-        JsonNode actions = new ObjectMapper().readTree(CONFIG.toFile()).at("/preview/processors/1/actions");
+        JsonNode actions = JsonMapper.builderWithJackson2Defaults().build().readTree(CONFIG.toFile()).at("/preview/processors/1/actions");
         Map<String, String> attributes = new HashMap<>();
         attributes.put(
             "exception.message",

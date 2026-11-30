@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.service.flowstate.repository;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
@@ -19,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -28,7 +28,7 @@ public class ScenarioConfigLoader implements AllowedEventRepository {
     private static final String WHITELIST_FILE = "allowed-whitelist-events.yml";
 
     private final ResourceLoader resourceLoader;
-    private final ObjectMapper yaml = new ObjectMapper(new YAMLFactory());
+    private final ObjectMapper yaml = YAMLMapper.builder().configureForJackson2().build();
 
     private final Map<String, Map<String, Set<CaseEvent>>> cache = new ConcurrentHashMap<>();
     private final Map<String, Set<CaseEvent>> eventSetCache = new ConcurrentHashMap<>();

@@ -1,7 +1,5 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.ga.gajudicialdecision;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -77,6 +75,7 @@ import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.STRIKE_
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeRequestMoreInfoOption.REQUEST_MORE_INFORMATION;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeRequestMoreInfoOption.SEND_APP_TO_OTHER_PARTY;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
+import tools.jackson.databind.json.JsonMapper;
 
 class GaJudicialDecisionNotifierTest {
 
@@ -128,11 +127,11 @@ class GaJudicialDecisionNotifierTest {
             .setCamundaEvent(camundaEvent).setActivityId(GaJudicialDecisionNotifier.TASK_ID)).build();
         var notifier = notifier();
         var factory = new GaNotifierFactory(notifier);
-        var handler = new GaNotificationHandler(factory, mock(GaNotificationHistoryService.class), new ObjectMapper().registerModule(new JavaTimeModule()));
+        var handler = new GaNotificationHandler(factory, mock(GaNotificationHistoryService.class), JsonMapper.builderWithJackson2Defaults().build());
         var params = new CallbackParams().type(ABOUT_TO_SUBMIT).caseData(migrated)
             .request(CallbackRequest.builder().eventId(CaseEvent.NOTIFY_EVENT.name()).build());
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
-        GeneralApplicationCaseData saved = new ObjectMapper().registerModule(new JavaTimeModule())
+        GeneralApplicationCaseData saved = JsonMapper.builderWithJackson2Defaults().build()
             .convertValue(response.getData(), GeneralApplicationCaseData.class);
 
         assertThat(factory.getNotifier(GaJudicialDecisionNotifier.TASK_ID)).isSameAs(notifier);
@@ -169,10 +168,10 @@ class GaJudicialDecisionNotifierTest {
         var notifier = new GaJudicialDecisionNotifier(notify, mock(CaseTaskTrackingService.class), parties);
         data.getBusinessProcess().setActivityId(GaJudicialDecisionNotifier.TASK_ID);
         var handler = new GaNotificationHandler(new GaNotifierFactory(notifier), mock(GaNotificationHistoryService.class),
-            new ObjectMapper().registerModule(new JavaTimeModule()));
+            JsonMapper.builderWithJackson2Defaults().build());
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(new CallbackParams()
             .type(ABOUT_TO_SUBMIT).caseData(data).request(CallbackRequest.builder().eventId("NOTIFY_EVENT").build()));
-        GeneralApplicationCaseData saved = new ObjectMapper().registerModule(new JavaTimeModule())
+        GeneralApplicationCaseData saved = JsonMapper.builderWithJackson2Defaults().build()
             .convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(saved.getGeneralAppApplnSolicitor().getEmail()).isEqualTo("refreshed@example.com");
         assertThat(actualEmails).extracting(EmailDTO::getTargetEmail).contains("refreshed@example.com")

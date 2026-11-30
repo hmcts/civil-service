@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.documentmanagement;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import feign.Request;
 import feign.Response;
@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.io.ByteArrayResource;
@@ -64,7 +65,8 @@ import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.SE
 
 @SpringBootTest(classes = {
     SecuredDocumentManagementService.class,
-    Jackson2AutoConfiguration.class,
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class,
     DocumentManagementConfiguration.class, Tika.class})
 class SecuredDocumentManagementServiceTest {
 
@@ -113,7 +115,7 @@ class SecuredDocumentManagementServiceTest {
     class UploadDocument {
 
         @Test
-        void shouldUploadToDocumentManagement() throws JsonProcessingException {
+        void shouldUploadToDocumentManagement() throws JacksonException {
             PDF document = new PDF("0000-claim.pdf", "test".getBytes(), SEALED_CLAIM);
 
             UploadResponse uploadResponse = mapper.readValue(
@@ -135,7 +137,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrow_whenUploadDocumentFails() throws JsonProcessingException {
+        void shouldThrow_whenUploadDocumentFails() throws JacksonException {
             PDF document = new PDF("0000-failed-claim.pdf", "failed-test".getBytes(), SEALED_CLAIM);
 
             UploadResponse uploadResponse = mapper.readValue(
@@ -160,7 +162,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldUploadAnyToDocumentManagement() throws JsonProcessingException {
+        void shouldUploadAnyToDocumentManagement() throws JacksonException {
             //given
             MockMultipartFile file = new MockMultipartFile("testfile.png", new byte[]{1, 2, 3});
             UploadedDocument document = new UploadedDocument("0000-claim.pdf", file);
@@ -186,7 +188,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrow_whenUploadAnyDocumentFails() throws JsonProcessingException {
+        void shouldThrow_whenUploadAnyDocumentFails() throws JacksonException {
             //given
             MockMultipartFile file = new MockMultipartFile("testfile.png", new byte[]{1, 2, 3});
             UploadedDocument document = new UploadedDocument("0000-failed-claim.pdf", file);
@@ -219,7 +221,7 @@ class SecuredDocumentManagementServiceTest {
     class DownloadDocument {
 
         @Test
-        void shouldDownloadDocumentFromDocumentManagement() throws JsonProcessingException {
+        void shouldDownloadDocumentFromDocumentManagement() throws JacksonException {
 
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
@@ -259,7 +261,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldDownloadDocumentFromDocumentManagement_FromCaseDocumentClientApi() throws JsonProcessingException {
+        void shouldDownloadDocumentFromDocumentManagement_FromCaseDocumentClientApi() throws JacksonException {
 
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
@@ -287,7 +289,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrow_whenDocumentDownloadFails() throws JsonProcessingException {
+        void shouldThrow_whenDocumentDownloadFails() throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -455,7 +457,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldRejectDocumentLargerThanMaxDownloadSize_withoutFetchingBinary() throws JsonProcessingException {
+        void shouldRejectDocumentLargerThanMaxDownloadSize_withoutFetchingBinary() throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -481,7 +483,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrowDocumentNotFound_whenStreamedBinaryReturns404() throws JsonProcessingException {
+        void shouldThrowDocumentNotFound_whenStreamedBinaryReturns404() throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -502,7 +504,7 @@ class SecuredDocumentManagementServiceTest {
 
         @Test
         void shouldThrowDocumentTtlExpiredException_whenStreamedBinaryReturns403TtlExpired()
-            throws JsonProcessingException {
+            throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -522,7 +524,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrowDocumentDownloadException_whenStreamedBinaryReturns500() throws JsonProcessingException {
+        void shouldThrowDocumentDownloadException_whenStreamedBinaryReturns500() throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -542,7 +544,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void shouldThrowDocumentDownloadException_whenStreamedBinaryBodyIsNull() throws JsonProcessingException {
+        void shouldThrowDocumentDownloadException_whenStreamedBinaryBodyIsNull() throws JacksonException {
             Document document = mapper.readValue(
                 ResourceReader.readString("document-management/download.success.json"),
                 Document.class
@@ -714,7 +716,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void getDocumentMetaData() throws JsonProcessingException {
+        void getDocumentMetaData() throws JacksonException {
             String documentPath = "/documents/85d97996-22a5-40d7-882e-3a382c8ae1b3";
             UUID documentId = getDocumentIdFromSelfHref(documentPath);
 
@@ -975,7 +977,7 @@ class SecuredDocumentManagementServiceTest {
         }
 
         @Test
-        void getDocumentMetaData_fullUuidSelfHref_extractsIdAndCallsApi() throws JsonProcessingException {
+        void getDocumentMetaData_fullUuidSelfHref_extractsIdAndCallsApi() throws JacksonException {
             String documentPath = "/documents/85d97996-22a5-40d7-882e-3a382c8ae1b3";
             UUID documentId = getDocumentIdFromSelfHref(documentPath);
 

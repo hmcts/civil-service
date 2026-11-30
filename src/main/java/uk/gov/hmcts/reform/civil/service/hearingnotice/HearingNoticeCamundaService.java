@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.hearingnotice;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;

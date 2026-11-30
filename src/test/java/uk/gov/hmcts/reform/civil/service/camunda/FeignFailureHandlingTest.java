@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.camunda;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.microsoft.applicationinsights.TelemetryClient;
 import com.sun.net.httpserver.HttpServer;
 import org.camunda.bpm.client.task.ExternalTask;
@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.cloud.openfeign.EnableFeignClients;
@@ -176,8 +177,8 @@ class FeignFailureHandlingTest {
     @Configuration
     @Profile(PROFILE)
     @EnableFeignClients(clients = CamundaRuntimeApi.class)
-    @ImportAutoConfiguration({FeignAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, Jackson2AutoConfiguration.class})
-    @Import({HttpClientFeignConfiguration.class, CamundaRuntimeClient.class, EventEmitterService.class})
+    @ImportAutoConfiguration({FeignAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class})
+    @Import({HttpClientFeignConfiguration.class, CamundaRuntimeClient.class, EventEmitterService.class, NonEmptyJacksonInclusionConfiguration.class})
     static class Config {
 
         @Bean

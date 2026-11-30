@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.tasks;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;
 import org.camunda.bpm.engine.variable.VariableMap;
@@ -59,6 +58,7 @@ import static uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState.ISSUE
 import static uk.gov.hmcts.reform.civil.model.judgmentonline.PaymentPlanSelection.PAY_BY_DATE;
 import uk.gov.hmcts.reform.civil.config.properties.EventProperties;
 import uk.gov.hmcts.reform.civil.service.ExternalTaskCompletionService;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class CoscApplicationAfterPaymentTaskHandlerTest {
@@ -79,7 +79,7 @@ public class CoscApplicationAfterPaymentTaskHandlerTest {
     @Mock
     private IStateFlowEngine stateFlowEngine;
     @Spy
-    private ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     @Spy
     private CaseDetailsConverter caseDetailsConverter = new CaseDetailsConverter(mapper);
     @Spy

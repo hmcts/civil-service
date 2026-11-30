@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.dashboard.templates;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -12,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 class NotificationTemplateCatalogTest {
 
@@ -22,7 +22,7 @@ class NotificationTemplateCatalogTest {
         NotificationTemplatesProperties properties = new NotificationTemplatesProperties();
         properties.setLocation("classpath:/test-notification-templates/*.json");
         NotificationTemplateJsonLoader loader = new NotificationTemplateJsonLoader(
-            new ObjectMapper(),
+            JsonMapper.builderWithJackson2Defaults().build(),
             new PathMatchingResourcePatternResolver(),
             properties
         );

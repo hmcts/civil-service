@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.mediation;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ByteArrayResource;
@@ -160,7 +160,7 @@ public class MediationFileTransferService {
         try {
             MediationCases cases = new MediationCases(list);
             return new MediationDTO(cases.toJsonString().getBytes());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to generate mediation JSON", e);
         }
     }

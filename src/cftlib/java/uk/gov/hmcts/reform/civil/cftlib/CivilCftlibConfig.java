@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.cftlib;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.setup.CamundaDefinitionImporter;
@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Seeds the local CCD stack for civil: roles, the users civil's tests sign in as, the CIVIL and GENERALAPPLICATION
@@ -186,8 +187,8 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
 
     private static String toJson(Object value) {
         try {
-            return new ObjectMapper().writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+            return JsonMapper.builderWithJackson2Defaults().build().writeValueAsString(value);
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

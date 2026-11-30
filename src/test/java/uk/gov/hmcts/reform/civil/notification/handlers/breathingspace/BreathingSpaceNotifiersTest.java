@@ -1,7 +1,5 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.breathingspace;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -45,6 +43,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.ONE_RESPONDENT_REPRESENTATIVE;
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.TWO_RESPONDENT_REPRESENTATIVES;
+import tools.jackson.databind.json.JsonMapper;
 
 class BreathingSpaceNotifiersTest {
 
@@ -155,7 +154,7 @@ class BreathingSpaceNotifiersTest {
         data.setBusinessProcess(new BusinessProcess().setActivityId(taskId));
         var factory = new NotifierFactory(notifier);
         assertThat(factory.getNotifier(taskId)).isSameAs(notifier);
-        new NotificationHandler(factory, mock(CoreCaseDataService.class), new ObjectMapper().registerModule(new JavaTimeModule()))
+        new NotificationHandler(factory, mock(CoreCaseDataService.class), JsonMapper.builderWithJackson2Defaults().build())
             .handle(params(data, CaseEvent.NOTIFY_EVENT));
         List<String> expectedEmails = getExpectedEmails(data, twoRepresentatives);
         assertThat(emails(notificationService)).hasSize(twoRepresentatives ? 3 : 2);

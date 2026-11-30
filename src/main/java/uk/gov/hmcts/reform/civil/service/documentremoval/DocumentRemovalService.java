@@ -1,9 +1,9 @@
 package uk.gov.hmcts.reform.civil.service.documentremoval;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,7 +20,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -153,9 +152,7 @@ public class DocumentRemovalService {
 
     private void retrieveDocumentNodes(JsonNode root, Map<JsonNode, String> documentNodes) {
         if (root.isObject()) {
-            Iterator<String> fieldNames = root.fieldNames();
-            while (fieldNames.hasNext()) {
-                String fieldName = fieldNames.next();
+            for (String fieldName : root.propertyNames()) {
                 JsonNode fieldValue = root.get(fieldName);
                 if (fieldValue.has(DOCUMENT_URL)) {
                     JsonNode createdByNode = root.get(DOCUMENT_UPLOADED_BY);
@@ -180,10 +177,7 @@ public class DocumentRemovalService {
     private void removeDocumentFromJson(JsonNode root, DocumentToKeep documentToDelete) {
         List<String> fieldsToRemove = new ArrayList<>();
         if (root.isObject()) {
-            Iterator<String> fieldNames = root.fieldNames();
-
-            while (fieldNames.hasNext()) {
-                String fieldName = fieldNames.next();
+            for (String fieldName : root.propertyNames()) {
                 JsonNode fieldValue = root.get(fieldName);
 
                 if (shouldRemoveDocument(fieldValue,
@@ -210,10 +204,7 @@ public class DocumentRemovalService {
             JsonNode arrayElement = arrayNode.get(i);
             if (arrayElement.has(VALUE_KEY)) {
                 JsonNode valueObject = arrayElement.get(VALUE_KEY);
-                Iterator<String> fieldNames = valueObject.fieldNames();
-
-                while (fieldNames.hasNext()) {
-                    String fieldName = fieldNames.next();
+                for (String fieldName : valueObject.propertyNames()) {
                     JsonNode fieldValue = valueObject.get(fieldName);
 
                     final String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();

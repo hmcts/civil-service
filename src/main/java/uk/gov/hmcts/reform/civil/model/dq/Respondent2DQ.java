@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.model.dq;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -201,6 +202,7 @@ public class Respondent2DQ implements DQ {
     }
 
     @Override
+    @JsonIgnore
     public DocumentsToBeConsidered getDocumentsToBeConsidered() {
         return null;
     }

@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.ga.gaapplicationcreated;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -58,11 +57,12 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
+import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("removal")
 class GaApplicationCreatedNotifierTest {
 
-    private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private final NotificationService legacyMail = mock(NotificationService.class);
     private final NotificationService newMail = mock(NotificationService.class);
     private final CoreCaseDataService ccd = mock(CoreCaseDataService.class);

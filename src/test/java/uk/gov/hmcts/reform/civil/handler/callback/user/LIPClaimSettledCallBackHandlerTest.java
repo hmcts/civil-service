@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +26,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.LIP_CLAIM_SETTLED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.PARENT_CLAIM_SETTLED;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class LIPClaimSettledCallBackHandlerTest extends BaseCallbackHandlerTest {
@@ -39,8 +39,7 @@ public class LIPClaimSettledCallBackHandlerTest extends BaseCallbackHandlerTest 
 
     @BeforeEach
     void setup() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
+        ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new LIPClaimSettledCallbackHandler(
             objectMapper,
             featureToggleService,
@@ -112,8 +111,7 @@ public class LIPClaimSettledCallBackHandlerTest extends BaseCallbackHandlerTest 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
-            CaseData updatedCaseData = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
+            CaseData updatedCaseData = JsonMapper.builderWithJackson2Defaults().build()
                 .convertValue(response.getData(), CaseData.class);
 
             assertThat(updatedCaseData.getPreviousCCDState()).isEqualTo(CaseState.CASE_ISSUED);
@@ -133,8 +131,7 @@ public class LIPClaimSettledCallBackHandlerTest extends BaseCallbackHandlerTest 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
-            CaseData updatedCaseData = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
+            CaseData updatedCaseData = JsonMapper.builderWithJackson2Defaults().build()
                 .convertValue(response.getData(), CaseData.class);
 
             assertThat(updatedCaseData.getJoRepaymentSummaryObject()).isEqualTo("jo-summary");

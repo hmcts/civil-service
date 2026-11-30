@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +21,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.assertion.DayAssert.assertThat;
 import static uk.gov.hmcts.reform.civil.service.DeadlinesCalculator.END_OF_BUSINESS_DAY;
 import static uk.gov.hmcts.reform.civil.service.DeadlinesCalculator.END_OF_DAY;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(SpringExtension.class)
 public class GeneralAppsDeadlinesCalculatorTest {
@@ -49,7 +49,7 @@ public class GeneralAppsDeadlinesCalculatorTest {
      */
     private BankHolidays loadFixture() throws IOException {
         String input = ResourceReader.readString("/bank-holidays.json");
-        return new ObjectMapper().readValue(input, BankHolidays.class);
+        return JsonMapper.builderWithJackson2Defaults().build().readValue(input, BankHolidays.class);
     }
 
     @Nested

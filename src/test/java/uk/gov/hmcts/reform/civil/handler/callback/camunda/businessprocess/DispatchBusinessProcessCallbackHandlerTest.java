@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.businessprocess;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +21,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus.DISPATCHED;
 import static uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus.READY;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class DispatchBusinessProcessCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -30,7 +30,7 @@ class DispatchBusinessProcessCallbackHandlerTest extends BaseCallbackHandlerTest
 
     @BeforeEach
     public void setUp() {
-        handler = new DispatchBusinessProcessCallbackHandler(new ObjectMapper());
+        handler = new DispatchBusinessProcessCallbackHandler(JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Nested

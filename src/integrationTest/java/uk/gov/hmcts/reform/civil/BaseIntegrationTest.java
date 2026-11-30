@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -259,7 +259,7 @@ public abstract class BaseIntegrationTest {
     protected String toJson(Object input) {
         try {
             return objectMapper.writeValueAsString(input);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(
                 String.format("Failed to serialize '%s' to JSON", input.getClass().getSimpleName()), e
             );
@@ -269,7 +269,7 @@ public abstract class BaseIntegrationTest {
     protected List<TaskList> toTaskList(String input) {
         try {
             return Arrays.asList(objectMapper.readValue(input, TaskList[].class));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(
                 String.format("Failed to serialize '%s' to JSON", input.getClass().getSimpleName()), e
             );

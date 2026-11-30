@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.civil.callback;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
@@ -32,6 +31,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.DEFENDANT_RESPONSE;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.NOTIFY_EVENT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.DASHBOARD_NOTIFICATION_EVENT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPOND_TO_APPLICATION;
+import tools.jackson.databind.json.JsonMapper;
 
 class CallbackHandlerFactoryTest {
 
@@ -60,7 +60,7 @@ class CallbackHandlerFactoryTest {
     }
 
     private CallbackHandlerFactory buildFactory() {
-        CaseDetailsConverter caseDetailsConverter = new CaseDetailsConverter(new ObjectMapper());
+        CaseDetailsConverter caseDetailsConverter = new CaseDetailsConverter(JsonMapper.builderWithJackson2Defaults().build());
         CaseTypeHandlerKeyFactory keyFactory = new CaseTypeHandlerKeyFactory();
         return new CallbackHandlerFactory(
             caseDetailsConverter,
@@ -133,7 +133,7 @@ class CallbackHandlerFactoryTest {
     void shouldNotProcessEventAgain_whenEventIsAlreadyProcessed(boolean generalApplication) {
         SendSealedClaimCallbackHandler handler = spy(new SendSealedClaimCallbackHandler());
         callbackHandlerFactory = new CallbackHandlerFactory(
-            new CaseDetailsConverter(new ObjectMapper()), new CaseTypeHandlerKeyFactory(), handler);
+            new CaseDetailsConverter(JsonMapper.builderWithJackson2Defaults().build()), new CaseTypeHandlerKeyFactory(), handler);
         CallbackRequest callbackRequest = CallbackRequest
             .builder()
             .eventId(NOTIFY_EVENT.name())

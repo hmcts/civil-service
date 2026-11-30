@@ -1,8 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,6 +38,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.STAY_LIFTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.STAY_UPDATE_REQUESTED;
 import static uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus.READY;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_STAYED;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class ManageStayCallbackHandlerTest {
@@ -50,11 +49,10 @@ public class ManageStayCallbackHandlerTest {
     @Mock
     private DeadlinesCalculator deadlinesCalculator;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @BeforeEach
     public void setup() {
-        mapper.registerModules(new JavaTimeModule(), new Jdk8Module());
         handler = new ManageStayCallbackHandler(
             deadlinesCalculator,
             mapper

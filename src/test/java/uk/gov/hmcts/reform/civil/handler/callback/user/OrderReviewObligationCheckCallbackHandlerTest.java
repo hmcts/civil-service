@@ -1,9 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,6 +32,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class OrderReviewObligationCheckCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -42,11 +41,10 @@ class OrderReviewObligationCheckCallbackHandlerTest extends BaseCallbackHandlerT
     @Mock
     private FeatureToggleService featureToggleService;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @BeforeEach
     void setup() {
-        mapper.registerModules(new JavaTimeModule(), new Jdk8Module());
         handler = new OrderReviewObligationCheckCallbackHandler(mapper, featureToggleService);
     }
 

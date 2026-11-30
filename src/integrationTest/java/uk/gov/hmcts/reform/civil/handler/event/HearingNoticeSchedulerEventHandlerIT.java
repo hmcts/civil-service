@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.event;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +43,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ActiveProfiles("integration-test")
 @SpringBootTest(classes = HearingNoticeSchedulerEventHandlerIT.TestConfig.class)
@@ -175,7 +176,7 @@ class HearingNoticeSchedulerEventHandlerIT {
         @Bean
         @Primary
         ObjectMapper objectMapper() {
-            return new ObjectMapper();
+            return JsonMapper.builderWithJackson2Defaults().build();
         }
     }
 }
