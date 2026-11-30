@@ -37,8 +37,8 @@ public class HearingUtils {
         Predicate<LocalDate> isHoliday = holidays::contains;
 
         Predicate<LocalDate> isWeekend = date
-            -> date.getDayOfWeek() == DayOfWeek.SATURDAY
-            || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+            -> DayOfWeek.SATURDAY.equals(date.getDayOfWeek())
+            || DayOfWeek.SUNDAY.equals(date.getDayOfWeek());
 
         LocalDate result = localDate;
         while (days > 0) {

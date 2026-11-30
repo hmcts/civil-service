@@ -23,6 +23,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
     private static final String XFORM = "AES/GCM/NoPadding";
     private static final int IV_SIZE = 12;
     private static final int TAG_BITS = 128;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     public static void main(String[] args) throws Exception {
         if (args.length < 4) {
@@ -148,7 +149,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
 
     private static byte[] generateIv() {
         byte[] iv = new byte[IV_SIZE];
-        new SecureRandom().nextBytes(iv);
+        SECURE_RANDOM.nextBytes(iv);
         return iv;
     }
 }

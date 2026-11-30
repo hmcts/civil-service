@@ -127,7 +127,11 @@ public class PartyUtils {
     }
 
     public static Optional<LocalDate> getDateOfBirth(Party party) {
+        if (party == null) {
+            return Optional.empty();
+        }
         return switch (party.getType()) {
+            case null -> Optional.empty();
             case INDIVIDUAL -> ofNullable(party.getIndividualDateOfBirth());
             case SOLE_TRADER -> ofNullable(party.getSoleTraderDateOfBirth());
             default -> Optional.empty();

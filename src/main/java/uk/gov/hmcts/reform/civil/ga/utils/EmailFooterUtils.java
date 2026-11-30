@@ -44,7 +44,7 @@ public class EmailFooterUtils {
                                                                        PROCEEDS_IN_HERITAGE_SYSTEM, CASE_DISMISSED);
 
     private static boolean queryNotAllowedCaseStates(GeneralApplicationCaseData mainCaseData) {
-        return qmNotAllowedStates.contains(mainCaseData.getCcdState());
+        return mainCaseData == null || qmNotAllowedStates.contains(mainCaseData.getCcdState());
     }
 
     public static Map<String, String> addAllFooterItems(GeneralApplicationCaseData caseData, GeneralApplicationCaseData mainCaseData, Map<String, String> properties,

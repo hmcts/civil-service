@@ -47,7 +47,8 @@ public class DateUtils {
         int addedDays = 0;
         while (addedDays < days) {
             result = result.plusDays(1);
-            if (!(result.getDayOfWeek() == DayOfWeek.SATURDAY || result.getDayOfWeek() == DayOfWeek.SUNDAY)) {
+            DayOfWeek dayOfWeek = result.getDayOfWeek();
+            if (!DayOfWeek.SATURDAY.equals(dayOfWeek) && !DayOfWeek.SUNDAY.equals(dayOfWeek)) {
                 ++addedDays;
             }
         }
