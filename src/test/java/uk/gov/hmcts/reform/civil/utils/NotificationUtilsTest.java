@@ -26,6 +26,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CASEMAN_REF;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIMANT_V_DEFENDANT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_16_DIGIT_NUMBER;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_REFERENCE_NUMBER;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CNBC_CONTACT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.HMCTS_SIGNATURE;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.LIP_CONTACT;
@@ -41,6 +45,7 @@ import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addCommonFooterS
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addCommonFooterSignatureWelsh;
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addLipContact;
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addLipContactWelsh;
+import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addLipSubjectProperties;
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addSpecAndUnspecContact;
 import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.getApplicantEmail;
 
@@ -59,6 +64,43 @@ class NotificationUtilsTest {
         String actual = NotificationUtils.buildPartiesReferencesEmailSubject(caseData);
 
         assertThat(actual).isEqualTo("Claimant reference: Not provided - Defendant reference: Not provided");
+    }
+
+    @Test
+    void shouldAddLipSubjectProperties() {
+        CaseData caseData = lipCaseData();
+
+        Map<String, String> properties = addLipSubjectProperties(caseData, new HashMap<>());
+
+        assertThat(properties)
+            .containsEntry(CLAIM_16_DIGIT_NUMBER, "1594901956117591")
+            .containsEntry(CLAIM_REFERENCE_NUMBER, "1594901956117591")
+            .containsEntry(CASEMAN_REF, "000DC001")
+            .containsEntry(CLAIMANT_V_DEFENDANT, "Claimant Ltd V Defendant Ltd");
+    }
+
+    @Test
+    void shouldKeepExistingClaimReferenceNumberWhenAddingLipSubjectProperties() {
+        CaseData caseData = lipCaseData();
+        Map<String, String> properties = new HashMap<>();
+        properties.put(CLAIM_REFERENCE_NUMBER, "000DC001");
+
+        addLipSubjectProperties(caseData, properties);
+
+        assertThat(properties)
+            .containsEntry(CLAIM_REFERENCE_NUMBER, "000DC001")
+            .containsEntry(CLAIM_16_DIGIT_NUMBER, "1594901956117591");
+    }
+
+    private CaseData lipCaseData() {
+        return CaseDataBuilder.builder()
+            .atStateApplicantRespondToDefenceAndProceed()
+            .build().toBuilder()
+            .ccdCaseReference(1594901956117591L)
+            .legacyCaseReference("000DC001")
+            .applicant1(new Party().setCompanyName("Claimant Ltd").setType(Party.Type.COMPANY))
+            .respondent1(new Party().setCompanyName("Defendant Ltd").setType(Party.Type.COMPANY))
+            .build();
     }
 
     @Test
@@ -626,4 +668,40 @@ class NotificationUtilsTest {
         }
     }
 
+    @Nested
+    class GetLegalOrganizationNameForRespondent {
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void shouldReturnNull_whenOrganisationPolicyAndIdCopyAreMissing(boolean isRespondent1) {
+            CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+                .respondent1OrganisationPolicy(null)
+                .respondent2OrganisationPolicy(null)
+                .respondent1OrganisationIDCopy(null)
+                .respondent2OrganisationIDCopy(null)
+                .build();
+
+            assertThat(NotificationUtils.getLegalOrganizationNameForRespondent(caseData, isRespondent1, organisationService))
+                .isNull();
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void shouldFallBackToOrganisationIdCopy_whenOrganisationPolicyIsMissing(boolean isRespondent1) {
+            CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+                .respondent1OrganisationPolicy(null)
+                .respondent2OrganisationPolicy(null)
+                .respondent1OrganisationIDCopy("ORG1")
+                .respondent2OrganisationIDCopy("ORG2")
+                .build();
+            String expectedId = isRespondent1 ? "ORG1" : "ORG2";
+            uk.gov.hmcts.reform.civil.prd.model.Organisation organisation =
+                new uk.gov.hmcts.reform.civil.prd.model.Organisation();
+            organisation.setName("Org name");
+            when(organisationService.findOrganisationById(expectedId)).thenReturn(Optional.of(organisation));
+
+            assertThat(NotificationUtils.getLegalOrganizationNameForRespondent(caseData, isRespondent1, organisationService))
+                .isEqualTo("Org name");
+        }
+    }
 }
