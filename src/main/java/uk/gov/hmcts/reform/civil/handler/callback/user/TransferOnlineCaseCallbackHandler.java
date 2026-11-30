@@ -134,10 +134,15 @@ public class TransferOnlineCaseCallbackHandler extends CallbackHandler {
             caseData.getTransferCourtLocationList()
         ));
 
-        if (JUDGE_TRANSFER_ONLINE_CASE.name().equals(callbackParams.getRequest().getEventId())
-            && newCourtLocation.filter(location -> location.getEpimmsId() != null
-                && !cnbcEpimmsId.equals(location.getEpimmsId())).isEmpty()) {
-            return AboutToStartOrSubmitCallbackResponse.builder().errors(List.of(ERROR_SELECT_DIFF_LOCATION)).build();
+        if (JUDGE_TRANSFER_ONLINE_CASE.name().equals(callbackParams.getRequest().getEventId())) {
+            String destinationId = newCourtLocation.map(LocationRefData::getEpimmsId).orElse("");
+            if (destinationId.isBlank()) {
+                return AboutToStartOrSubmitCallbackResponse.builder()
+                    .errors(List.of("The selected hearing court could not be found. Select a hearing court again.")).build();
+            }
+            if (cnbcEpimmsId.equals(destinationId)) {
+                return AboutToStartOrSubmitCallbackResponse.builder().errors(List.of(ERROR_SELECT_DIFF_LOCATION)).build();
+            }
         }
 
         newCourtLocation.ifPresent(location -> {

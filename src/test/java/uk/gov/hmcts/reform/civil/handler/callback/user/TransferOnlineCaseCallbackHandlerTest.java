@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -644,8 +643,11 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"420219", ""})
-    void rejectsJudicialTransferWithoutLocalDestination(String epimmsId) {
+    @CsvSource({
+        "420219, Select a different hearing court location to transfer!",
+        "'', The selected hearing court could not be found. Select a hearing court again."
+    })
+    void rejectsJudicialTransferWithoutLocalDestination(String epimmsId, String expectedError) {
         CaseLocationCivil location = new CaseLocationCivil();
         location.setBaseLocation("420219");
         CaseData caseData = CaseDataBuilder.builder().caseManagementLocation(location).build();
@@ -659,7 +661,7 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
-        assertThat(response.getErrors()).containsExactly("Select a different hearing court location to transfer!");
+        assertThat(response.getErrors()).containsExactly(expectedError);
     }
 
     @Test

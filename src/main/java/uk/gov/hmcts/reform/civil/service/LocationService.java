@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.JUDGE_TRANSFER_ONLINE_CASE;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.TRANSFER_ONLINE_CASE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.AWAITING_APPLICANT_INTENTION;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.AWAITING_CASE_DETAILS_NOTIFICATION;
@@ -64,9 +65,9 @@ public class LocationService {
         List<CaseEventDetail> caseEventDetails = coreCaseEventDataService.getEventsForCase(caseData.getCcdCaseReference().toString());
         List<String> currentEvents = caseEventDetails.stream().map(CaseEventDetail::getId).toList();
         CaseLocationCivil courtLocation;
-        if (currentEvents.contains(TRANSFER_ONLINE_CASE.name())) {
+        if (currentEvents.contains(TRANSFER_ONLINE_CASE.name()) || currentEvents.contains(JUDGE_TRANSFER_ONLINE_CASE.name())) {
             courtLocation = assignCaseManagementLocationToMainCaseLocation(caseData, authToken);
-            return Pair.of(courtLocation, true);
+            return Pair.of(courtLocation, CIVIL_NATIONAL_BUSINESS_CENTRE.equals(courtLocation.getSiteName()));
         } else {
             LocationRefData cnbcLocation = locationRefDataService.getCnbcLocation(authToken, getCaseServiceId(caseData.getCaseAccessCategory()));
             courtLocation = new CaseLocationCivil();
