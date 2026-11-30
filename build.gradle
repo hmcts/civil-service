@@ -8,21 +8,34 @@ plugins {
   id 'checkstyle'
   id 'jacoco'
   id 'io.spring.dependency-management' version '1.1.7'
-  id 'org.springframework.boot' version '3.5.16'
+  id 'org.springframework.boot' version '4.2.0'
   id 'org.owasp.dependencycheck' version '13.0.0'
-  id 'com.github.ben-manes.versions' version '0.66.0'
-  id 'org.sonarqube' version '7.5.0.8588'
+  id 'com.github.ben-manes.versions' version '0.67.0'
+  id 'org.sonarqube' version '7.6.0.18749'
   id 'au.com.dius.pact' version '4.6.17'
-  id "io.freefair.lombok" version "9.5.0"
-  id "org.flywaydb.flyway" version "10.22.0"
+  id "io.freefair.lombok" version "9.8.3"
+  id "org.flywaydb.flyway" version "13.13.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '7.17.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2520'
-  id 'net.ltgt.errorprone' version '5.1.1'
+  id 'hmcts.ccd.sdk' version '8.15.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2572'
+  id 'net.ltgt.errorprone' version '5.2.0'
 }
 
 group = 'uk.gov.hmcts.reform'
+
+// The CCD SDK guard rejects Jackson 3 configuration. build.gradle only pins the transitive
+// tools.jackson BOM for CVE fixes; civil-service code stays on Jackson 2.
+ccdSdk {
+  jackson2ClasspathGuard {
+    allowedSourceFiles = ['build.gradle']
+    // auth-checker-lib 3.2.x (its Spring Boot 4 line) uses a Jackson 3 ObjectMapper internally in this
+    // one class; civil-service never touches it. Pinned to the version so an upgrade gets re-checked.
+    allowedClasses = [
+      'com.github.hmcts:auth-checker-lib:3.2.2|uk.gov.hmcts.reform.auth.parser.idam.core.user.token.HttpComponentsBasedUserTokenParser'
+    ]
+  }
+}
 version = '0.0.1'
 
 def versions = [
@@ -30,33 +43,33 @@ def versions = [
   junitPlatform     : '6.1.3',
   springBoot        : springBoot.class.package.implementationVersion,
   springStatemachine: '4.0.2',
-  lombok            : '1.18.38',
+  lombok            : '1.18.48',
   camunda           : '7.24.0',
-  swaggerAnnotations: '2.2.55',
-  testcontainers    : '1.21.4',
+  swaggerAnnotations: '3.0.0',
+  testcontainers    : '2.0.5',
   assertj           : '3.27.7',
-  azureCore         : '1.59.1',
-  azureCoreAmqp     : '2.12.1',
-  azureCoreHttpNetty: '1.16.7',
+  azureCore         : '1.61.0',
+  azureCoreAmqp     : '2.13.0',
+  azureCoreHttpNetty: '1.17.0',
   azureJson         : '1.5.1',
-  azureServiceBus   : '7.18.0',
-  cucumber          : '8.0.4',
-  elasticsearch     : '9.5.5',
+  azureServiceBus   : '7.19.1',
+  cucumber          : '8.1.0',
+  elasticsearch     : '9.5.7',
   httpclient5       : '5.6.5',
-  httpcore5         : '5.4.4',
-  jackson           : '2.22.4',
-  jackson3          : '3.2.4',
+  httpcore5         : '5.5',
+  jackson           : '2.23.0',
+  jackson3          : '3.3.0',
   kotlin            : '2.4.21',
   log4j             : '2.26.1',
-  netty             : '4.1.138.Final',
+  netty             : '4.2.21.Final',
   pdfbox            : '3.0.8',
-  plexusUtils       : '4.1.0',
-  postgresql        : '42.7.14',
+  plexusUtils       : '4.2.0',
+  postgresql        : '42.7.15',
   protonJ           : '0.35.0',
-  tika              : '3.3.3',
-  tomcat            : '10.1.61',
-  applicationInsights: '3.7.9',
-  commonsLang3      : '3.21.0'
+  tika              : '4.2.0',
+  tomcat            : '11.0.29',
+  applicationInsights: '3.7.10',
+  commonsLang3      : '3.22.0'
 ]
 
 allprojects {
@@ -70,13 +83,13 @@ allprojects {
 
   java {
     toolchain {
-      languageVersion = JavaLanguageVersion.of(21)
+      languageVersion = JavaLanguageVersion.of(25)
     }
   }
 
   checkstyle {
     maxWarnings = 0
-    toolVersion = '14.3.0'
+    toolVersion = '14.4.0'
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
   }
 
@@ -114,9 +127,17 @@ allprojects {
         entry 'guava'
       }
 
-      dependency 'com.squareup.okhttp3:okhttp:5.5.0'
+      dependency 'com.squareup.okhttp3:okhttp:5.5.1'
 
       dependency 'org.slf4j:slf4j-nop:2.0.20'
+
+      // befta-fw pulls rest-assured 5.4, which breaks on the Groovy 5 that Boot 4 manages
+      dependencySet(group: 'io.rest-assured', version: '6.3.0') {
+        entry 'rest-assured'
+        entry 'rest-assured-common'
+        entry 'json-path'
+        entry 'xml-path'
+      }
 
       dependencySet(group: 'org.apache.httpcomponents.core5', version: versions.httpcore5) {
         entry 'httpcore5'
@@ -140,18 +161,20 @@ allprojects {
       }
 
       dependency 'org.apache.commons:commons-lang3:' + versions.commonsLang3
-      dependency 'org.bouncycastle:bcprov-jdk18on:1.86'
-      dependency 'io.projectreactor:reactor-core:3.8.7'
-      dependency 'io.micrometer:micrometer-core:1.16.7'
-      dependency 'ch.qos.logback:logback-core:1.6.5'
+      dependency 'org.bouncycastle:bcprov-jdk18on:1.87'
+      dependency 'ch.qos.logback:logback-core:1.6.8'
     }
     imports {
-      mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2025.0.3'
-      mavenBom "com.azure.spring:spring-cloud-azure-dependencies:6.5.0"
+      mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.0'
+      mavenBom "com.azure.spring:spring-cloud-azure-dependencies:7.5.0"
       mavenBom "com.fasterxml.jackson:jackson-bom:${versions.jackson}"
       mavenBom "tools.jackson:jackson-bom:${versions.jackson3}"
       mavenBom "org.jetbrains.kotlin:kotlin-bom:${versions.kotlin}"
       mavenBom "org.apache.logging.log4j:log4j-bom:${versions.log4j}"
+      // CVE floors (DTSCCI-6473). Import the whole release train so reactor-core and reactor-netty,
+      // and all Micrometer modules, stay on matching versions; pinning one module splits the family.
+      mavenBom 'io.projectreactor:reactor-bom:2026.0.0'
+      mavenBom 'io.micrometer:micrometer-bom:1.18.0'
     }
   }
 
@@ -558,57 +581,11 @@ tasks.named('sonarqube') {
   dependsOn tasks.named('test'), tasks.named('jacocoTestReport')
 }
 
-def sonarExclusions = [
+def sonarCoverageExclusions = [
+  "**/.github/scripts/**",
   "**/model/**",
   "**/hmc/model/**",
-  "**/utils/**",
-  "**/filters/**",
-  "**/model/hearingvalues/**",
-  "**/config/HttpClientRestConfiguration.java",
-  "**/config/HttpClientFeignConfiguration.java",
-  "**/config/HttpClientFeignConfigurationTest.java",
-  "**/aspect/ErrorDecoderTelemetryAspect.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/CCJRequestedDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantCCJResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/MoreTimeRequestedDashboardNotificationDefendantHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantMediationSuccessfulDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimSettledDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/HearingScheduledClaimantNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/SettleClaimPaidInFullDefendantDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/DefendantNotifyDiscontinuanceDashboardNotificationHandler.java",
-  "**/handler/callback/user/RaiseQueryCallbackHandler.java",
-  "**/handler/migration/MigrateCaseQueriesTask.java",
-  "**/handler/migration/FixDashboardParamsTextTask.java",
-  "**/handler/callback/user/RespondQueryCallbackHandler.java",
-  "**/tasklisteners/MigrateCasesTaskListener.java",
-  "**/migration/MigrationTask.java",
-  "**/migration/CustomRequestScopeAttr.java",
-  "**/HighLevelDataSetupApp.java",
-  "**/setup/CamundaHighLevelDataSetupApp.java",
-  "**/setup/CamundaDefinitionImporter.java",
-  "**/setup/CamundaImportConfiguration.java",
-  "**/setup/ServiceAuthorisationRestApi.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateAppSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolTwoEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestAppSolOneEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestRespSolOneEmailDTOGenerator.java",
- " **/setasidejudgementrequest/SetAsideJudgementRequestRespSolTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantTwoEmailDTOGenerator.java"
-]
-
-def sonarCoverageExclusions = [
-  "**/.github/scripts/**"
+  "**/model/hearingvalues/**"
 ]
 
 
@@ -617,7 +594,6 @@ sonarqube {
     property "sonar.projectName", "CIVIL :: service"
     property "sonar.projectKey", "civil-service"
     property "sonar.coverage.jacoco.xmlReportPaths", "${projectDir}/build/reports/jacoco/test/jacocoTestReport.xml"
-    property "sonar.exclusions", sonarExclusions.join(", ")
     property "sonar.coverage.exclusions", sonarCoverageExclusions.join(", ")
     property "sonar.gradle.skipCompile", "true"
     property "sonar.branch.cache.enabled", "true"
@@ -661,8 +637,10 @@ allprojects {
       }
       if (details.requested.group == 'io.netty') {
         if (details.requested.name in [
-          'netty-buffer', 'netty-codec', 'netty-codec-dns',
-          'netty-codec-http', 'netty-codec-http2', 'netty-codec-socks',
+          'netty-buffer', 'netty-codec', 'netty-codec-base', 'netty-codec-classes-quic',
+          'netty-codec-compression', 'netty-codec-dns', 'netty-codec-http',
+          'netty-codec-http2', 'netty-codec-http3', 'netty-codec-marshalling',
+          'netty-codec-native-quic', 'netty-codec-protobuf', 'netty-codec-socks',
           'netty-common', 'netty-handler', 'netty-handler-proxy',
           'netty-resolver', 'netty-resolver-dns', 'netty-resolver-dns-classes-macos',
           'netty-resolver-dns-native-macos',
@@ -694,8 +672,8 @@ allprojects {
 }
 
 dependencies {
-  errorprone 'com.google.errorprone:error_prone_core:2.50.0'
-  errorprone 'com.uber.nullaway:nullaway:0.14.2'
+  errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+  errorprone 'com.uber.nullaway:nullaway:0.14.4'
   def withoutJunit4 = {
     exclude group: 'junit', module: 'junit'
   }
@@ -711,38 +689,41 @@ dependencies {
   // removal stays a no-op for this dependency.
   implementation "io.swagger.core.v3:swagger-annotations:${versions.swaggerAnnotations}"
   implementation "org.springframework.data:spring-data-jpa"
-  implementation "org.springframework.boot:spring-boot-starter-web"
+  implementation "org.springframework.boot:spring-boot-starter-webmvc"
   implementation "org.springframework.boot:spring-boot-starter-actuator"
-  implementation "org.springframework.boot:spring-boot-starter-aop"
+  implementation "org.springframework.boot:spring-boot-starter-aspectj"
   implementation "org.springframework:spring-aspects"
   implementation "org.springframework.boot:spring-boot-starter-json"
+  // Boot 4 auto-configures Jackson 3; civil-service still uses the Jackson 2 ObjectMapper
+  implementation "org.springframework.boot:spring-boot-jackson2"
   implementation "org.springframework.boot:spring-boot-starter-validation"
   implementation "org.springframework.boot:spring-boot-starter-jdbc"
   implementation 'com.github.hmcts:ccd-data-migration-support'
   implementation "org.springframework.statemachine:spring-statemachine-core:$versions.springStatemachine"
   implementation "commons-beanutils:commons-beanutils:1.11.0"
-  implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17"
+  implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"
   implementation "org.postgresql:postgresql:${versions.postgresql}"
-  implementation "jakarta.persistence:jakarta.persistence-api:3.1.0"
+  implementation "jakarta.persistence:jakarta.persistence-api"
   implementation "org.jdbi:jdbi3-sqlobject:3.55.0"
   implementation "org.jdbi:jdbi3-spring:3.55.0"
+  implementation "org.springframework.boot:spring-boot-starter-flyway"
   implementation "org.flywaydb:flyway-core"
   implementation "org.flywaydb:flyway-database-postgresql"
   implementation "org.springframework.cloud:spring-cloud-starter-openfeign"
   implementation "org.springframework.cloud:spring-cloud-openfeign-core"
-  implementation "com.github.hmcts:service-auth-provider-java-client:4.1.2"
+  implementation "com.github.hmcts:service-auth-provider-java-client:6.1.2"
   implementation "org.apache.tika:tika-core:${versions.tika}"
-  implementation "io.github.openfeign:feign-httpclient:13.17"
-  implementation "org.springframework.retry:spring-retry"
+  implementation "io.github.openfeign:feign-httpclient:13.18"
+  implementation "org.springframework.retry:spring-retry:2.0.13"
   implementation "com.github.hmcts.java-logging:logging:8.0.0"
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
-  implementation "com.github.hmcts:befta-fw:9.2.10"
+  implementation "com.github.hmcts:befta-fw:9.2.12"
   implementation "com.github.hmcts:core-case-data-store-client:5.3.0"
-  implementation "com.github.hmcts:document-management-client:7.1.0"
+  implementation "com.github.hmcts:document-management-client:10.0.1"
   implementation "com.github.hmcts:send-letter-client:5.1.1"
   implementation "net.logstash.logback:logstash-logback-encoder:9.0"
   implementation "uk.gov.service.notify:notifications-java-client:6.2.1-RELEASE"
-  implementation "com.github.hmcts:ccd-case-document-am-client:1.59.2"
+  implementation "com.github.hmcts:ccd-case-document-am-client:2.0.0"
   implementation "com.sendgrid:sendgrid-java:4.10.3"
   implementation "org.projectlombok:lombok:${versions.lombok}"
   implementation "org.springframework.boot:spring-boot-starter-cache"
@@ -754,34 +735,38 @@ dependencies {
   implementation "org.springframework.security:spring-security-oauth2-client"
   implementation "org.springframework.security:spring-security-oauth2-jose"
   implementation "org.springframework.security:spring-security-oauth2-core"
+  implementation "org.springframework.boot:spring-boot-starter-security-oauth2-client"
+  implementation "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server"
   implementation "com.nimbusds:nimbus-jose-jwt:10.10"
   implementation "io.jsonwebtoken:jjwt:0.13.0"
-  implementation "com.github.hmcts:idam-java-client:3.1.0"
+  implementation "com.github.hmcts:idam-java-client:4.0.0"
   implementation "org.apache.logging.log4j:log4j-api:${versions.log4j}"
   implementation "org.apache.logging.log4j:log4j-to-slf4j:${versions.log4j}"
   implementation "org.apache.commons:commons-text:1.15.0"
   implementation "org.elasticsearch:elasticsearch:${versions.elasticsearch}"
-  implementation "com.networknt:json-schema-validator:1.5.9"
+  implementation "com.networknt:json-schema-validator:3.0.9"
   implementation "com.fasterxml.jackson.module:jackson-module-kotlin"
   implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310"
   implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-csv"
+  // Used directly by ScenarioConfigLoader; springdoc 3.2 (swagger-core 3, Jackson 3) no longer brings it in.
+  implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml"
   implementation "org.camunda.bpm:camunda-external-task-client:${versions.camunda}"
   implementation "org.camunda.bpm:camunda-engine:${versions.camunda}"
   implementation "org.apiguardian:apiguardian-api:1.1.2"
   implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
-  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.17.3"
+  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.19.0"
   implementation "com.azure:azure-core:${versions.azureCore}"
   implementation "com.azure:azure-messaging-servicebus:${versions.azureServiceBus}"
   implementation "org.apache.pdfbox:pdfbox:${versions.pdfbox}"
   implementation "org.apache.pdfbox:pdfbox-io:${versions.pdfbox}"
-  implementation "com.github.hmcts:auth-checker-lib:3.1.1"
+  implementation "com.github.hmcts:auth-checker-lib:3.2.2"
   implementation 'org.apache.poi:poi:6.0.0'
   implementation 'org.apache.poi:poi-ooxml:6.0.0'
   implementation "org.apache.httpcomponents.client5:httpclient5:${versions.httpclient5}"
-  implementation "net.javacrumbs.shedlock:shedlock-spring:7.10.1"
-  implementation "net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.10.1"
+  implementation "net.javacrumbs.shedlock:shedlock-spring:7.12.0"
+  implementation "net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0"
 
   implementation('com.github.hmcts:fees-java-client:0.1.0') {
     exclude group: 'uk.gov.hmcts.reform', module: 'java-logging'
@@ -804,23 +789,26 @@ dependencies {
 
   testImplementation "org.apache.pdfbox:pdfbox-io:${versions.pdfbox}"
   testImplementation("org.apache.pdfbox:preflight:${versions.pdfbox}", withoutJunit4)
-  testImplementation "org.mockito:mockito-core:5.23.0"
-  testImplementation "org.mockito:mockito-junit-jupiter:5.23.0"
+  testImplementation "org.mockito:mockito-core:5.25.0"
+  testImplementation "org.mockito:mockito-junit-jupiter:5.25.0"
   testImplementation "org.mockito:mockito-inline:5.2.0"
   testImplementation "net.bytebuddy:byte-buddy:1.18.14-jdk5"
   testImplementation "net.bytebuddy:byte-buddy-agent:1.18.14-jdk5"
   testImplementation libraries.junit5
   testImplementation "org.springframework.boot:spring-boot-starter-test"
-  testImplementation "io.rest-assured:rest-assured"
+  testImplementation "org.springframework.boot:spring-boot-starter-webmvc-test"
+  testImplementation "org.springframework.boot:spring-boot-starter-data-jpa-test"
+  testImplementation "org.springframework.boot:spring-boot-starter-jdbc-test"
+  testImplementation "io.rest-assured:rest-assured:6.3.0"
   testImplementation "org.assertj:assertj-core:${versions.assertj}"
   testImplementation "org.springframework.statemachine:spring-statemachine-test:${versions.springStatemachine}"
   testImplementation 'com.github.hmcts:fortify-client:1.4.10:all'
-  testImplementation "org.testcontainers:postgresql:${versions.testcontainers}"
-  testImplementation "org.testcontainers:junit-jupiter:${versions.testcontainers}"
+  testImplementation "org.testcontainers:testcontainers-postgresql:${versions.testcontainers}"
+  testImplementation "org.testcontainers:testcontainers-junit-jupiter:${versions.testcontainers}"
   testImplementation "com.h2database:h2:2.5.252"
-  contractTestImplementation 'au.com.dius.pact.consumer:junit5:4.6.17'
-  contractTestImplementation 'au.com.dius.pact.provider:junit5:4.6.17'
-  contractTestImplementation 'au.com.dius.pact.provider:junit5spring:4.6.17'
+  contractTestImplementation 'au.com.dius.pact.consumer:junit5:4.7.7'
+  contractTestImplementation 'au.com.dius.pact.provider:junit5:4.7.7'
+  contractTestImplementation 'au.com.dius.pact.provider:spring7:4.7.7'
   contractTestImplementation "org.hamcrest:java-hamcrest:2.0.0.0"
   contractTestImplementation('org.junit.jupiter:junit-jupiter-api:6.1.3')
   contractTestImplementation('org.junit.jupiter:junit-jupiter-engine:6.1.3')
@@ -937,8 +925,8 @@ tasks.withType(Test).configureEach { t ->
   }
 
   // Common configuration for all test tasks
-  // Gradle caps this at org.gradle.workers.max, which Jenkins sets in Jenkinsfile_CNP, so that is the
-  // real fork count in CI
+  // Gradle caps this at org.gradle.workers.max, set in gradle.properties, so that is the real fork
+  // count in CI
   maxParallelForks = Runtime.runtime.availableProcessors() - 1 ?: 1
   minHeapSize = "256m"
   jvmArgs "-XX:MaxMetaspaceSize=512m"
