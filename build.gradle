@@ -924,11 +924,9 @@ tasks.register('canideploy') {
   def consumer = 'civil_service'
   def version = project.pactVersion
   def excludedProviders = [
-    'rtl',                 // https://hmcts.atlassian.net/browse/DTSCCI-6196
-    'fis_hmc_api',         // https://hmcts.atlassian.net/browse/DTSCCI-6388
-    'send_letter',         // https://hmcts.atlassian.net/browse/DTSCCI-6334
-    'camunda_rest_engine', // https://hmcts.atlassian.net/browse/DTSCCI-1299 (accepted until an HMCTS provider exists)
-    'docmosis_render',     // https://hmcts.atlassian.net/browse/CME-914 (provider verification withdrawn)
+    'rtl',          // https://hmcts.atlassian.net/browse/DTSCCI-6196
+    'fis_hmc_api',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
+    'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
   ]
   doLast {
     logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
