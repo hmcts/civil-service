@@ -28,7 +28,6 @@ import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType
  * New instances will use the Claimant and Defendant EmailDTOGenerators
  * Remove this class, its subclasses and the NOTIFY_LIP_*_BREATHING_SPACE_* CaseEvents once those instances complete
  */
-
 @Slf4j
 @RequiredArgsConstructor
 public abstract class AbstractBreathingSpaceLipNotificationHandler extends CallbackHandler implements NotificationData {
