@@ -60,7 +60,7 @@ public class ContentCachingRequestWrapperUtil {
     @Nullable
     private static String getBodyCaseId(ContentCachingRequestWrapper requestBody) {
         byte[] content = requestBody.getContentAsByteArray();
-        if (content == null) {
+        if (content.length == 0) {
             return null;
         }
         String json = new String(content, StandardCharsets.UTF_8);
