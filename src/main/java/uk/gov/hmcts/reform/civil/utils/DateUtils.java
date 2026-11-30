@@ -27,7 +27,7 @@ public class DateUtils {
         return date.format(formatter);
     }
 
-    public static String formatDateInWelsh(LocalDate date, Boolean padDays) {
+    public static String formatDateInWelsh(LocalDate date, boolean padDays) {
         String month = MonthNamesWelsh.getWelshNameByValue(date.getMonth().getValue());
         String dayOfMonth = padDays && date.getDayOfMonth() < 10
             ? 0 + String.valueOf(date.getDayOfMonth())

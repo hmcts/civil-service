@@ -20,6 +20,7 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static uk.gov.hmcts.reform.civil.enums.DocumentHearingType.DIS;
 import static uk.gov.hmcts.reform.civil.enums.DocumentHearingType.DRH;
 import static uk.gov.hmcts.reform.civil.enums.DocumentHearingType.getType;
+import static uk.gov.hmcts.reform.civil.helpers.LocalDateTimeHelper.LOCAL_ZONE;
 
 public class HearingUtils {
 
@@ -96,7 +97,7 @@ public class HearingUtils {
     }
 
     public static String getHearingTimeFormatted(String hearingTime) {
-        if (isEmpty(hearingTime) || hearingTime.length() != 4 || !hearingTime.matches("[0-9]+")) {
+        if (isEmpty(hearingTime) || hearingTime.length() != 4 || !hearingTime.matches("\\d+")) {
             return null;
         }
 
@@ -106,7 +107,7 @@ public class HearingUtils {
     }
 
     public static HearingNotes formatHearingNote(String hearingNotes) {
-        return new HearingNotes().setDate(LocalDate.now()).setNotes(hearingNotes);
+        return new HearingNotes().setDate(LocalDate.now(LOCAL_ZONE)).setNotes(hearingNotes);
     }
 
     public static HearingNotes getHearingNotes(CaseData caseData) {
