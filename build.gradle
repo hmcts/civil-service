@@ -582,62 +582,11 @@ tasks.named('sonarqube') {
   dependsOn tasks.named('test'), tasks.named('jacocoTestReport')
 }
 
-def sonarExclusions = [
+def sonarCoverageExclusions = [
+  "**/.github/scripts/**",
   "**/model/**",
   "**/hmc/model/**",
-  "**/utils/**",
-  "**/filters/**",
-  "**/model/hearingvalues/**",
-  "**/config/HttpClientRestConfiguration.java",
-  "**/config/HttpClientFeignConfiguration.java",
-  "**/config/HttpClientFeignConfigurationTest.java",
-  "**/aspect/ErrorDecoderTelemetryAspect.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/CCJRequestedDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantCCJResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/MoreTimeRequestedDashboardNotificationDefendantHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantMediationSuccessfulDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimSettledDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/HearingScheduledClaimantNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/SettleClaimPaidInFullDefendantDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/DefendantNotifyDiscontinuanceDashboardNotificationHandler.java",
-  "**/handler/callback/user/RaiseQueryCallbackHandler.java",
-  "**/handler/migration/MigrateCaseQueriesTask.java",
-  "**/handler/migration/FixDashboardParamsTextTask.java",
-  "**/handler/callback/user/RespondQueryCallbackHandler.java",
-  "**/tasklisteners/MigrateCasesTaskListener.java",
-  "**/migration/MigrationTask.java",
-  "**/migration/CustomRequestScopeAttr.java",
-  "**/HighLevelDataSetupApp.java",
-  "**/setup/CamundaHighLevelDataSetupApp.java",
-  "**/setup/CamundaDefinitionImporter.java",
-  "**/setup/CamundaImportConfiguration.java",
-  "**/setup/ServiceAuthorisationRestApi.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateAppSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolTwoEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestAppSolOneEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestRespSolOneEmailDTOGenerator.java",
- " **/setasidejudgementrequest/SetAsideJudgementRequestRespSolTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantTwoEmailDTOGenerator.java",
- " **/setasidejudgementrequest/SetAsideJudgementRequestRespSolTwoEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterRespSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterAppSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceLiftedAppSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterRespSolTwoEmailDTOGenerator.java"
-]
-
-def sonarCoverageExclusions = [
-  "**/.github/scripts/**"
+  "**/model/hearingvalues/**"
 ]
 
 
@@ -646,7 +595,6 @@ sonarqube {
     property "sonar.projectName", "CIVIL :: service"
     property "sonar.projectKey", "civil-service"
     property "sonar.coverage.jacoco.xmlReportPaths", "${projectDir}/build/reports/jacoco/test/jacocoTestReport.xml"
-    property "sonar.exclusions", sonarExclusions.join(", ")
     property "sonar.coverage.exclusions", sonarCoverageExclusions.join(", ")
     property "sonar.gradle.skipCompile", "true"
     property "sonar.branch.cache.enabled", "true"
