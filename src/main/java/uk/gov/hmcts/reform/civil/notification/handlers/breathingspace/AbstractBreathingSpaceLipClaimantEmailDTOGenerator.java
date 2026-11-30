@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.civil.notify.NotificationsProperties;
 import java.util.Map;
 
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType;
+import static uk.gov.hmcts.reform.civil.utils.NotificationUtils.addLipSubjectProperties;
 
 public abstract class AbstractBreathingSpaceLipClaimantEmailDTOGenerator extends ClaimantEmailDTOGenerator {
 
@@ -40,6 +41,7 @@ public abstract class AbstractBreathingSpaceLipClaimantEmailDTOGenerator extends
         properties.put(CLAIMANT_NAME, getPartyNameBasedOnType(caseData.getApplicant1()));
         properties.put(RESPONDENT_NAME, getPartyNameBasedOnType(caseData.getRespondent1()));
         properties.put(PARTY_NAME, getPartyNameBasedOnType(caseData.getApplicant1()));
+        addLipSubjectProperties(caseData, properties);
         return properties;
     }
 }

@@ -28,9 +28,12 @@ import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIMANT_NAME;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIMANT_V_DEFENDANT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_16_DIGIT_NUMBER;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_REFERENCE_NUMBER;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.PARTY_NAME;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.RESPONDENT_NAME;
+import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getAllPartyNames;
 
 class BreathingSpaceLipEmailDTOGeneratorsTest {
 
@@ -153,7 +156,9 @@ class BreathingSpaceLipEmailDTOGeneratorsTest {
             .containsEntry(CLAIM_REFERENCE_NUMBER, data.getCcdCaseReference().toString())
             .containsEntry(CLAIMANT_NAME, CLAIMANT_NAME_VALUE)
             .containsEntry(RESPONDENT_NAME, DEFENDANT_NAME_VALUE)
-            .containsEntry(PARTY_NAME, CLAIMANT_NAME_VALUE);
+            .containsEntry(PARTY_NAME, CLAIMANT_NAME_VALUE)
+            .containsEntry(CLAIM_16_DIGIT_NUMBER, data.getCcdCaseReference().toString())
+            .containsEntry(CLAIMANT_V_DEFENDANT, getAllPartyNames(data));
     }
 
     @ParameterizedTest
@@ -169,7 +174,9 @@ class BreathingSpaceLipEmailDTOGeneratorsTest {
             .containsEntry(CLAIM_REFERENCE_NUMBER, data.getCcdCaseReference().toString())
             .containsEntry(CLAIMANT_NAME, CLAIMANT_NAME_VALUE)
             .containsEntry(RESPONDENT_NAME, DEFENDANT_NAME_VALUE)
-            .containsEntry(PARTY_NAME, DEFENDANT_NAME_VALUE);
+            .containsEntry(PARTY_NAME, DEFENDANT_NAME_VALUE)
+            .containsEntry(CLAIM_16_DIGIT_NUMBER, data.getCcdCaseReference().toString())
+            .containsEntry(CLAIMANT_V_DEFENDANT, getAllPartyNames(data));
     }
 
     @ParameterizedTest
