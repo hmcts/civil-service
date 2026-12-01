@@ -80,6 +80,22 @@ developers without materially reducing attack surface.
 Testing-support endpoints (`/testing-support/**`) are conditionally enabled via
 `TESTING_SUPPORT_ENABLED` (default `false`). They are active in AAT PR staging
 and preview environments to support functional test automation.
+
+**Decision (December 2026): ZAP findings on testing-support endpoints are
+accepted** and listed in `audit.json`, because these endpoints are switched off
+in production. The nightly scan of AAT found:
+
+- 90022 Application Error Disclosure and 100000 Server Error (500) on
+  `/testing-support/camunda-processes` and `/testing-support/case/{id}`
+  (including `/business-process` and `/business-process/ga`)
+- 90004 Cross-Origin-Resource-Policy Header Missing on
+  `/testing-support/{id}/trigger-hearing-fee-paid`, `-hearing-fee-unpaid`,
+  `-trial-arrangements` and `-trial-bundle`
+- 10049 Non-Storable Content on `/testing-support/case/{id}` (GET and PUT)
+
+Findings of the same rules on production endpoints are not covered by this
+decision.
+
 ### Response hardening headers
 
 The following headers are enforced via `SecurityConfiguration`:
@@ -121,8 +137,14 @@ with justification:
 | 10054 | Cookie without SameSite Attribute   | Same upstream cookie origin as 90033 |
 | 10023 | Info Disclosure - Debug Error Msgs  | Error message reduction handled by sanitised `@ControllerAdvice` handlers |
 | 10096 | Timestamp Disclosure - Unix         | False positives from numeric case IDs and epoch-based identifiers |
-| 100000| Client Error response code          | Expected 4xx from ZAP probing endpoints that require valid payloads or auth |
+| 100000| Client Error response code          | Expected 4xx from ZAP probing endpoints that require valid payloads or auth. Only 4xx: a Server Error (5xx) alert from the same rule is kept, as it can point to a real bug |
 | 100001| Unexpected Content-Type             | Binary document download endpoints return non-JSON content types |
+
+Rules 100000 and 100001 are raised by ZAP's httpsender scripts, which ZAP loads
+after the hook that switches off the passive rules, so they can't be switched off
+the same way. `zap_hooks.py` instead deletes those alerts in its
+`zap_get_alerts` hook, which ZAP calls after the scan and before it writes its
+reports, so they are left out of the reports and the `audit.json` check.
 
 Rule **10021** (X-Content-Type-Options Header Missing) was previously
 suppressed. It has been **removed from the suppression list** so it will alert

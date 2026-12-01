@@ -73,5 +73,19 @@
   "100000_A Client Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/trigger-case-dismissal-scheduler_GET": "ignore",
   "100000_A Client Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/assignment/case/caseId/caseRole_POST": "ignore",
   "100000_A Client Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/serviceHearingValues_POST": "ignore",
-  "100000_A Client Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore"
+  "100000_A Client Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore",
+  "100000_A Server Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/camunda-processes?processInstanceId=processInstanceId&definitionKey=definitionKey&variables=variables_GET": "ignore",
+  "100000_A Server Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore",
+  "100000_A Server Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10/business-process_GET": "ignore",
+  "100000_A Server Error response code was returned by the server_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10/business-process/ga_GET": "ignore",
+  "90022_Application Error Disclosure_http://civil-service-aat.service.core-compute-aat.internal/testing-support/camunda-processes?processInstanceId=processInstanceId&definitionKey=definitionKey&variables=variables_GET": "ignore",
+  "90022_Application Error Disclosure_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore",
+  "90022_Application Error Disclosure_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10/business-process_GET": "ignore",
+  "90022_Application Error Disclosure_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10/business-process/ga_GET": "ignore",
+  "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-hearing-fee-paid_GET": "ignore",
+  "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-hearing-fee-unpaid_GET": "ignore",
+  "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-trial-arrangements_GET": "ignore",
+  "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-trial-bundle_GET": "ignore",
+  "10049_Non-Storable Content_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore",
+  "10049_Non-Storable Content_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_PUT": "ignore"
 }
