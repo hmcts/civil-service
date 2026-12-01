@@ -68,6 +68,9 @@ public class DraftGeneralApplicationController {
         var responses = draftGeneralApplicationService.getResponsesForCase(userId, caseId).stream()
             .map(DraftGeneralApplicationResponse::from)
             .toList();
+        if (application == null && responses.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
         return ResponseEntity.ok(new DraftGeneralApplicationCaseResponse(application, responses));
     }
 
@@ -76,10 +79,10 @@ public class DraftGeneralApplicationController {
         @PathVariable("application-id") String applicationId,
         @RequestHeader(HttpHeaders.AUTHORIZATION) String authorisation
     ) {
-        DraftStoreEntity draft = draftGeneralApplicationService
+        return draftGeneralApplicationService
             .getResponseForApplication(getUserId(authorisation), applicationId)
-            .orElseThrow(() -> new DraftGeneralApplicationNotFoundException(applicationId));
-        return ResponseEntity.ok(DraftGeneralApplicationResponse.from(draft));
+            .map(draft -> ResponseEntity.ok(DraftGeneralApplicationResponse.from(draft)))
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{draft-id}")

@@ -84,6 +84,17 @@ class DraftGeneralApplicationControllerTest {
     }
 
     @Test
+    void shouldReturnNoContentWhenACaseHasNoDrafts() {
+        when(draftGeneralApplicationService.getApplicationForCase(USER_ID, CASE_ID)).thenReturn(Optional.empty());
+        when(draftGeneralApplicationService.getResponsesForCase(USER_ID, CASE_ID)).thenReturn(List.of());
+
+        ResponseEntity<DraftGeneralApplicationCaseResponse> response = controller.getForCase(CASE_ID, AUTH);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
+    }
+
+    @Test
     void shouldReturnNotFoundWhenTheResponseDraftIsMissing() {
         ResponseEntity<String> response = controller.notFound(
             new DraftGeneralApplicationNotFoundException(APPLICATION_ID)
@@ -114,12 +125,14 @@ class DraftGeneralApplicationControllerTest {
     }
 
     @Test
-    void shouldThrowWhenTheResponseDraftIsMissing() {
+    void shouldReturnNoContentWhenTheResponseDraftIsMissing() {
         when(draftGeneralApplicationService.getResponseForApplication(USER_ID, APPLICATION_ID))
             .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> controller.getForApplication(APPLICATION_ID, AUTH))
-            .isInstanceOf(DraftGeneralApplicationNotFoundException.class);
+        ResponseEntity<DraftGeneralApplicationResponse> response = controller.getForApplication(APPLICATION_ID, AUTH);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
     }
 
     @Test
