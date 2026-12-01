@@ -4,10 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
@@ -23,8 +26,9 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
     private static final String XFORM = "AES/GCM/NoPadding";
     private static final int IV_SIZE = 12;
     private static final int TAG_BITS = 128;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) throws IOException, GeneralSecurityException {
         if (args.length < 4) {
             log.info("Usage: java CaseMigrationEncryptionUtil <encrypt|rekey> <inputFilePath> <outputFilePath> <secretKey>");
             log.info("For rekey with a NEW key, pass it as the 5th arg: <newSecretKey>");
@@ -44,7 +48,8 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
         SpringApplication.run(CaseMigrationEncryptionUtil.class, args);
     }
 
-    static void processFile(String oldKeyStr, String newKeyStr, String op, String input, String output) throws Exception {
+    static void processFile(String oldKeyStr, String newKeyStr, String op, String input, String output)
+        throws IOException, GeneralSecurityException {
         SecretKey oldKey = getKeyFromString(oldKeyStr);
         SecretKey newKey = getKeyFromString(newKeyStr);
 
@@ -77,11 +82,11 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
         }
     }
 
-    public static SecretKey getKeyFromString(String key) throws Exception {
+    public static SecretKey getKeyFromString(String key) throws NoSuchAlgorithmException {
         return generateKey(key);
     }
 
-    public static String encrypt(String data, SecretKey key) throws Exception {
+    public static String encrypt(String data, SecretKey key) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance(XFORM);
         byte[] iv = generateIv();
         cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
@@ -89,7 +94,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
         return Base64.getEncoder().encodeToString(iv) + ":" + Base64.getEncoder().encodeToString(enc);
     }
 
-    public static String decrypt(String encryptedData, SecretKey key) throws Exception {
+    public static String decrypt(String encryptedData, SecretKey key) throws GeneralSecurityException {
         String[] parts = encryptedData.split(":");
         if (parts.length != 2) {
             throw new IllegalArgumentException("Invalid encrypted payload format");
@@ -106,7 +111,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
         }
     }
 
-    public static SecretKeySpec generateKey(String key) throws Exception {
+    public static SecretKeySpec generateKey(String key) throws NoSuchAlgorithmException {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         byte[] kb = sha.digest(key.getBytes(StandardCharsets.UTF_8));
         kb = Arrays.copyOf(kb, 16); // AES-128
@@ -114,6 +119,9 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
     }
 
     public static boolean isFileEncrypted(String filePath) {
+        if (filePath == null) {
+            return false;
+        }
         try {
             // Read text as UTF-8 (your encrypt/decrypt use UTF-8)
             String content = Files.readString(Paths.get(filePath), StandardCharsets.UTF_8);
@@ -140,7 +148,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
             Base64.getDecoder().decode(ctB64);
 
             return true;
-        } catch (Exception e) {
+        } catch (IOException | IllegalArgumentException | SecurityException _) {
             // Any decode/IO error -> treat as not encrypted (or unknown)
             return false;
         }
@@ -148,7 +156,7 @@ public class CaseMigrationEncryptionUtil implements CommandLineRunner {
 
     private static byte[] generateIv() {
         byte[] iv = new byte[IV_SIZE];
-        new SecureRandom().nextBytes(iv);
+        SECURE_RANDOM.nextBytes(iv);
         return iv;
     }
 }
