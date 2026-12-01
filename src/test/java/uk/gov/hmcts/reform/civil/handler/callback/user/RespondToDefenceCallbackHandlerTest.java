@@ -74,6 +74,7 @@ import static java.lang.String.format;
 import static java.time.LocalDateTime.now;
 import static java.time.format.DateTimeFormatter.ISO_DATE_TIME;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -1789,4 +1790,23 @@ class RespondToDefenceCallbackHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response.getData()).extracting("applicantsProceedIntention").isEqualTo("No");
         }
     }
+
+        @Test
+        void shouldNotThrowNullPointerException_whenCaseManagementLocationIsNull() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateApplicantRespondToDefenceAndProceed()
+                .build();
+            caseData.setCaseManagementLocation(null);
+
+            var params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+
+            assertThatCode(() -> handler.handle(params)).doesNotThrowAnyException();
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors()).isNullOrEmpty();
+            assertThat(response.getData()).extracting("businessProcess")
+                .extracting("status", "camundaEvent")
+                .containsExactly(READY.name(), CLAIMANT_RESPONSE.name());
+        }
 }
