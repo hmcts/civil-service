@@ -148,14 +148,19 @@ rather than `enableSecurityScan()`, because for a java pipeline that uses
 `GradleBuilder.securityScan()`, which fails with `MissingFieldException: No
 such field: securitytest` (JENKINS-47355). The HMCTS pipeline library runs
 `.ci/security.sh` in its ZAP container, in place of its default backend
-script, which this follows with three changes:
+script, which this follows with these changes:
 
 - it scans the springdoc spec at `/v3/api-docs` (the default scans
   `/v2/api-docs`, which civil-service no longer serves)
-- it requests the spec until it is ready before ZAP starts, as springdoc
-  builds it on the first request, which can take longer than the gateway's
-  30 second timeout (504)
+- it downloads the spec itself, retrying until it is ready, and ZAP imports
+  that file. springdoc builds the spec on a pod's first request, which can take
+  longer than the gateway's 30 second timeout (504); when ZAP fetched the URL
+  itself, its 20 second timeout could reach a pod that had not built it yet,
+  so ZAP imported no URLs and scanned nothing
 - it passes `--hook=zap_hooks.py`, so the rule suppressions above apply
+- it also writes a Markdown report (`api-report.md`)
+- it fails if ZAP wrote no report, so a scan that never ran can't pass the
+  `audit.json` check (an empty result has nothing to fail on)
 
 The scan target is `TEST_URL` (the nightly's `CIVIL_SERVICE_URL`, by default
 `http://civil-service-aat.service.core-compute-aat.internal`, the address the
@@ -164,9 +169,9 @@ The scan target is `TEST_URL` (the nightly's `CIVIL_SERVICE_URL`, by default
 `audit.json`. A failing scan marks the nightly build unstable rather than
 failing it. The HTML report is linked as **ZAP Security Report** in the
 build's sidebar, and the HTML, Markdown and JSON reports are also archived from
-`functional-output/`. Jenkins' Content Security Policy can show the HTML report
-as a blank page, so read `functional-output/api-report.md` in the build's
-artifacts instead, or download `api-report.html` and open it locally.
+`functional-output/`. If the sidebar report shows a blank page, read
+`functional-output/api-report.md` in the build's artifacts, or download
+`api-report.html` and open it locally.
 
 When a new finding appears, decide it here first: fix it, or record the
 decision in this file and suppress it in `zap_hooks.py` (a whole rule) or
