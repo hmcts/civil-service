@@ -9,6 +9,10 @@
 #  - the script fails if ZAP wrote no report, so a scan that never ran can't pass the audit.json check
 # Findings are then checked against audit.json by the pipeline library.
 echo ${TEST_URL}
+# ZAP's container runs as root, so a __pycache__ folder Python writes for zap_hooks.py would be root-owned and stop the
+# next build's checkout from clearing the workspace. Don't write it, and remove one if it appears anyway.
+export PYTHONDONTWRITEBYTECODE=1
+trap 'rm -rf __pycache__ /zap/wrk/__pycache__' EXIT
 if [[ -z ${SecurityRules} ]]; then
   echo "SecurityRules variable not set. Please set it in Jenkinsfile_nightly."
   exit 1

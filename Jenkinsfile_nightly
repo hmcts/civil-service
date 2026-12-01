@@ -284,6 +284,17 @@ withNightlyPipeline(type, product, component) {
   boolean playwrightSetupFailed = false;
   boolean playwrightSmokeTestsFailed = false;
 
+  // The ZAP scan's container runs as root. A root-owned folder it left in the workspace (a __pycache__ for
+  // zap_hooks.py) can't be deleted by the jenkins user, so checkout's deleteDir() fails. Remove it as root first, using
+  // the zap-glue image the pipeline library's scan already pulls. Does nothing when there is no such folder.
+  before('checkout') {
+    sh '''
+      if [ -d __pycache__ ]; then
+        docker run --rm -u 0:0 -v "$PWD":/ws --entrypoint rm hmctspublic.azurecr.io/zap-glue:2026.01.13.123839 -rf /ws/__pycache__
+      fi
+    '''
+  }
+
   if(!forceGreenBuild) {
     afterAlways('DependencyCheckNightly') {
       sh """
