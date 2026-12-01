@@ -872,20 +872,33 @@ tasks.register('canideploy') {
   def consumer = 'civil_service'
   def version = project.pactVersion
   def excludedProviders = [
+    'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7201 - pending Civil NoC provider state
+    'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7201 - pending Civil core case provider state
     'hmcHearingServiceProvider',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
     'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
   ]
   doLast {
     logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
-    def query = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp&latest=true"
-    def url = new URI("${pactBrokerUrl}/matrix?${query}").toURL()
-    def response = new JsonSlurper().parse(url, [connectTimeout: 10000, readTimeout: 30000])
-    def contracts = response.matrix.findAll {
-      it.consumer.name == consumer && it.consumer.version?.number == version && !(it.provider.name in excludedProviders)
+    def consumerQuery = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp"
+    def consumerRows = { selector ->
+      def url = new URI("${pactBrokerUrl}/matrix?${consumerQuery}&${selector}").toURL()
+      def response = new JsonSlurper().parse(url, [connectTimeout: 10000, readTimeout: 30000])
+      response.matrix.findAll { it.consumer.name == consumer && it.consumer.version?.number == version }
+    }
+    def contracts = consumerRows('latest=true').findAll {
+      it.provider.name != 's2s_auth' && !(it.provider.name in excludedProviders)
     }
     if (contracts.isEmpty()) {
-      throw new GradleException("No non-excluded consumer contracts found for ${consumer} ${version}")
+      throw new GradleException("No non-excluded consumer contracts found for ${consumer} ${version} besides S2S")
     }
+    // S2S PR builds publish versions too. Require the latest main-branch version for this provider.
+    def s2sContracts = consumerRows('q[][pacticipant]=s2s_auth&q[][mainBranch]=true&q[][latest]=true').findAll {
+      it.provider.name == 's2s_auth'
+    }
+    if (s2sContracts.isEmpty()) {
+      throw new GradleException("No Pact matrix result for ${consumer} ${version} against s2s_auth main branch")
+    }
+    contracts.addAll(s2sContracts)
     def unverified = []
     contracts.each { row ->
       def success = row.verificationResult?.success
