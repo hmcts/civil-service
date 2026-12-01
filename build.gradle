@@ -992,11 +992,8 @@ tasks.withType(Test).configureEach { t ->
   if (project.hasProperty('pact.verifier.publishResults')) {
     systemProperty 'pact.verifier.publishResults', project.property('pact.verifier.publishResults')
   }
-  if (project.hasProperty('pact.provider.version')) {
-    systemProperty 'pact.provider.version', project.property('pact.provider.version')
-  } else {
-    systemProperty 'pact.provider.version', project.pactVersion
-  }
+  // Civil publishes and verifies as the same broker participant.
+  systemProperty 'pact.provider.version', project.pactVersion
 
   if (project.hasProperty('pact.provider.branch')) {
     systemProperty 'pact.provider.branch', project.property('pact.provider.branch')
@@ -1006,7 +1003,12 @@ tasks.withType(Test).configureEach { t ->
 }
 
 static def getCheckedOutGitCommitHash() {
-  'git rev-parse --verify --short HEAD'.execute().text.trim()
+  def revision = 'git rev-parse --verify HEAD'.execute()
+  def hash = revision.text.trim()
+  if (revision.waitFor() != 0 || hash.isEmpty()) {
+    throw new GradleException('Cannot determine the checked-out Git commit for Pact')
+  }
+  return hash
 }
 
 publishing {
