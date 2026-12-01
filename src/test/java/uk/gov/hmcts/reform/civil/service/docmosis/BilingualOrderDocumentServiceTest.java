@@ -65,14 +65,37 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void resolveSdo_returnsBilingualUrl_forBothParty() {
+    void resolveSdo_returnsBilingualUrl_forBothPartyWhenPairMatches() {
         CaseData caseData = caseDataWithSdoDocs();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
-        caseData.getSystemGeneratedCaseDocuments().add(element(order(DocumentType.SDO_BILINGUAL_DOCUMENT, "bi-sdo-binary")));
+        caseData.getSystemGeneratedCaseDocuments().add(element(taggedBilingual(
+            DocumentType.SDO_BILINGUAL_DOCUMENT,
+            "bi-sdo-binary",
+            "Bilingual_SDO.pdf",
+            "en-sdo-binary",
+            "cy-sdo-binary"
+        )));
 
         Optional<String> url = service.resolveSdoDocumentUrl(caseData, true, true);
 
         assertThat(url).contains("bi-sdo-binary");
+    }
+
+    @Test
+    void resolveSdo_returnsEmptyForBoth_whenOnlyStaleBilingualPresent() {
+        CaseData caseData = caseDataWithSdoDocs();
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+        caseData.getSystemGeneratedCaseDocuments().add(element(taggedBilingual(
+            DocumentType.SDO_BILINGUAL_DOCUMENT,
+            "stale-bi-sdo",
+            "Bilingual_SDO.pdf",
+            "en-sdo-binary",
+            "old-cy-sdo"
+        )));
+
+        Optional<String> url = service.resolveSdoDocumentUrl(caseData, true, true);
+
+        assertThat(url).isEmpty();
     }
 
     @Test
@@ -107,15 +130,39 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void resolveFinalOrder_returnsBilingualForBothPreference() {
+    void resolveFinalOrder_returnsBilingualForBothPreferenceWhenPairMatches() {
         CaseData caseData = caseDataWithFinalOrders();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
         caseData.getFinalOrderDocumentCollection()
-            .add(element(order(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT, "bi-order-binary")));
+            .add(element(taggedBilingual(
+                DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT,
+                "bi-order-binary",
+                "Bilingual_Final_Order.pdf",
+                "en-order-binary",
+                "cy-order-binary"
+            )));
 
         Optional<String> url = service.resolveFinalOrderDocumentUrl(caseData, true, true);
 
         assertThat(url).contains("bi-order-binary");
+    }
+
+    @Test
+    void resolveFinalOrder_returnsEmptyForBoth_whenOnlyStaleBilingualPresent() {
+        CaseData caseData = caseDataWithFinalOrders();
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+        caseData.getFinalOrderDocumentCollection()
+            .add(element(taggedBilingual(
+                DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT,
+                "stale-bi-order",
+                "Bilingual_Final_Order.pdf",
+                "en-order-binary",
+                "old-cy-order"
+            )));
+
+        Optional<String> url = service.resolveFinalOrderDocumentUrl(caseData, true, true);
+
+        assertThat(url).isEmpty();
     }
 
     @Test
@@ -149,10 +196,16 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void resolveHearingNotice_returnsBilingualUrl_forBothParty() {
+    void resolveHearingNotice_returnsBilingualUrl_forBothPartyWhenPairMatches() {
         CaseData caseData = caseDataWithHearingDocs();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
-        caseData.getHearingDocuments().add(element(order(DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT, "bi-hearing-binary")));
+        caseData.getHearingDocuments().add(element(taggedBilingual(
+            DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT,
+            "bi-hearing-binary",
+            "Bilingual_Hearing_Notice.pdf",
+            "en-hearing-binary",
+            "cy-hearing-binary"
+        )));
 
         Optional<String> url = service.resolveHearingNoticeDocumentUrl(caseData, true, true);
 
@@ -174,6 +227,8 @@ class BilingualOrderDocumentServiceTest {
         verify(civilStitchService).generateStitchedCaseDocument(
             anyList(), eq("Bilingual_SDO.pdf"), eq(123L), eq(DocumentType.SDO_BILINGUAL_DOCUMENT), eq("Bearer token"));
         assertThat(caseData.getBilingualSDODocument()).isPresent();
+        assertThat(caseData.getBilingualSDODocument().get().getValue().getDocumentName())
+            .contains("__en-en-sdo-binary__cy-cy-sdo-binary");
     }
 
     @Test
@@ -216,16 +271,48 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void stitchSdoIfRequired_skipsWhenBilingualAlreadyPresent() {
+    void stitchSdoIfRequired_skipsWhenBilingualAlreadyPresentForSamePair() {
         CaseData caseData = caseDataWithSdoDocs();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
         caseData.getSystemGeneratedCaseDocuments()
-            .add(element(order(DocumentType.SDO_BILINGUAL_DOCUMENT, "existing-bi")));
+            .add(element(taggedBilingual(
+                DocumentType.SDO_BILINGUAL_DOCUMENT,
+                "existing-bi",
+                "Bilingual_SDO.pdf",
+                "en-sdo-binary",
+                "cy-sdo-binary"
+            )));
 
         service.stitchSdoIfRequired(caseData, "Bearer token");
 
         verify(civilStitchService, never()).generateStitchedCaseDocument(
             any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void stitchSdoIfRequired_restitchesWhenSourceDocumentsChange() {
+        CaseData caseData = caseDataWithSdoDocs();
+        caseData.setCcdCaseReference(123L);
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+        caseData.getSystemGeneratedCaseDocuments()
+            .add(element(taggedBilingual(
+                DocumentType.SDO_BILINGUAL_DOCUMENT,
+                "old-bi",
+                "Bilingual_SDO.pdf",
+                "en-sdo-binary",
+                "old-cy-sdo"
+            )));
+        CaseDocument stitched = order(DocumentType.SDO_BILINGUAL_DOCUMENT, "new-bi-sdo");
+        when(civilStitchService.generateStitchedCaseDocument(anyList(), anyString(), anyLong(),
+                                                             eq(DocumentType.SDO_BILINGUAL_DOCUMENT), anyString()))
+            .thenReturn(stitched);
+
+        int before = caseData.getSystemGeneratedCaseDocuments().size();
+        service.stitchSdoIfRequired(caseData, "Bearer token");
+
+        verify(civilStitchService).generateStitchedCaseDocument(
+            anyList(), eq("Bilingual_SDO.pdf"), eq(123L), eq(DocumentType.SDO_BILINGUAL_DOCUMENT), eq("Bearer token"));
+        assertThat(caseData.getSystemGeneratedCaseDocuments()).hasSize(before + 1);
     }
 
     @Test
@@ -271,16 +358,49 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void stitchFinalOrderIfRequired_skipsWhenBilingualAlreadyPresent() {
+    void stitchFinalOrderIfRequired_skipsWhenBilingualAlreadyPresentForSamePair() {
         CaseData caseData = caseDataWithFinalOrders();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
         caseData.getFinalOrderDocumentCollection()
-            .add(element(order(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT, "existing-bi")));
+            .add(element(taggedBilingual(
+                DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT,
+                "existing-bi",
+                "Bilingual_Final_Order.pdf",
+                "en-order-binary",
+                "cy-order-binary"
+            )));
 
         service.stitchFinalOrderIfRequired(caseData, "Bearer token");
 
         verify(civilStitchService, never()).generateStitchedCaseDocument(
             any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void stitchFinalOrderIfRequired_restitchesWhenSourceDocumentsChange() {
+        CaseData caseData = caseDataWithFinalOrders();
+        caseData.setCcdCaseReference(456L);
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+        caseData.getFinalOrderDocumentCollection()
+            .add(element(taggedBilingual(
+                DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT,
+                "old-bi",
+                "Bilingual_Final_Order.pdf",
+                "en-order-binary",
+                "old-cy-order"
+            )));
+        CaseDocument stitched = order(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT, "new-bi-order");
+        when(civilStitchService.generateStitchedCaseDocument(anyList(), anyString(), anyLong(),
+                                                             eq(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT), anyString()))
+            .thenReturn(stitched);
+
+        int before = caseData.getFinalOrderDocumentCollection().size();
+        service.stitchFinalOrderIfRequired(caseData, "Bearer token");
+
+        verify(civilStitchService).generateStitchedCaseDocument(
+            anyList(), eq("Bilingual_Final_Order.pdf"), eq(456L),
+            eq(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT), eq("Bearer token"));
+        assertThat(caseData.getFinalOrderDocumentCollection()).hasSize(before + 1);
     }
 
     @Test
@@ -344,16 +464,55 @@ class BilingualOrderDocumentServiceTest {
     }
 
     @Test
-    void stitchHearingNoticeIfRequired_skipsWhenBilingualAlreadyPresent() {
+    void stitchHearingNoticeIfRequired_skipsWhenBilingualAlreadyPresentForSamePair() {
         CaseData caseData = caseDataWithHearingDocs();
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
         caseData.getHearingDocuments()
-            .add(element(order(DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT, "existing-bi")));
+            .add(element(taggedBilingual(
+                DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT,
+                "existing-bi",
+                "Bilingual_Hearing_Notice.pdf",
+                "en-hearing-binary",
+                "cy-hearing-binary"
+            )));
 
         service.stitchHearingNoticeIfRequired(caseData, "Bearer token");
 
         verify(civilStitchService, never()).generateStitchedCaseDocument(
             any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void stitchHearingNoticeIfRequired_restitchesWhenSourceDocumentsChange() {
+        CaseData caseData = caseDataWithHearingDocs();
+        caseData.setCcdCaseReference(123L);
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+        caseData.getHearingDocuments()
+            .add(element(taggedBilingual(
+                DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT,
+                "old-bi",
+                "Bilingual_Hearing_Notice.pdf",
+                "en-hearing-binary",
+                "old-cy-hearing"
+            )));
+        CaseDocument stitched = order(DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT, "new-bi-hearing");
+        when(civilStitchService.generateStitchedCaseDocument(anyList(), anyString(), anyLong(),
+                                                             eq(DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT), anyString()))
+            .thenReturn(stitched);
+
+        int before = caseData.getHearingDocuments().size();
+        service.stitchHearingNoticeIfRequired(caseData, "Bearer token");
+
+        verify(civilStitchService).generateStitchedCaseDocument(
+            anyList(), eq("Bilingual_Hearing_Notice.pdf"), eq(123L),
+            eq(DocumentType.HEARING_NOTICE_BILINGUAL_DOCUMENT), eq("Bearer token"));
+        assertThat(caseData.getHearingDocuments()).hasSize(before + 1);
+    }
+
+    @Test
+    void documentId_extractsUuidFromDocumentsPath() {
+        CaseDocument doc = order(DocumentType.SDO_ORDER, "http://dm/documents/abc-123/binary");
+        assertThat(BilingualOrderDocumentService.documentId(doc)).isEqualTo("abc-123");
     }
 
     private CaseData caseDataWithSdoDocs() {
@@ -383,6 +542,18 @@ class BilingualOrderDocumentServiceTest {
         welshDocs.add(element(order(DocumentType.TRANSLATED_HEARING_NOTICE, "cy-hearing-binary")));
         caseData.setHearingDocumentsWelsh(welshDocs);
         return caseData;
+    }
+
+    private CaseDocument taggedBilingual(DocumentType type,
+                                         String binaryUrl,
+                                         String baseFileName,
+                                         String enBinaryId,
+                                         String cyBinaryId) {
+        CaseDocument bilingual = order(type, binaryUrl);
+        CaseDocument en = order(DocumentType.SDO_ORDER, enBinaryId);
+        CaseDocument cy = order(DocumentType.SDO_TRANSLATED_DOCUMENT, cyBinaryId);
+        bilingual.setDocumentName(BilingualOrderDocumentService.taggedDocumentName(baseFileName, en, cy));
+        return bilingual;
     }
 
     private CaseDocument order(DocumentType type, String binaryUrl) {

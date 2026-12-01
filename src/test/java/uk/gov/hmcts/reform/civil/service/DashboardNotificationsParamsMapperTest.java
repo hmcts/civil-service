@@ -42,6 +42,7 @@ import uk.gov.hmcts.reform.civil.model.judgmentonline.PaymentPlanSelection;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardMapperTestConfiguration;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
+import uk.gov.hmcts.reform.civil.service.docmosis.BilingualOrderDocumentService;
 import uk.gov.hmcts.reform.civil.utils.ClaimantResponseUtils;
 import uk.gov.hmcts.reform.civil.utils.DateUtils;
 
@@ -612,11 +613,19 @@ public class DashboardNotificationsParamsMapperTest {
         when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(true);
         caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
 
+        // BOTH resolve matches bilingual docs tagged with the current EN+CY source pair (OCCC-827).
+        CaseDocument english = generateOrder(JUDGE_FINAL_ORDER);
+        english.getDocumentLink().setDocumentBinaryUrl("http://dm/documents/en-order/binary");
+        CaseDocument translated = generateOrder(DocumentType.FINAL_ORDER_TRANSLATED_DOCUMENT);
+        translated.getDocumentLink().setDocumentBinaryUrl("http://dm/documents/cy-order/binary");
         CaseDocument bilingual = generateOrder(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT);
         bilingual.getDocumentLink().setDocumentBinaryUrl("bilingual-binary-url");
+        bilingual.setDocumentName(BilingualOrderDocumentService.taggedDocumentName(
+            "Bilingual_final_order.pdf", english, translated));
+
         List<Element<CaseDocument>> finalCaseDocuments = new ArrayList<>();
-        finalCaseDocuments.add(element(generateOrder(JUDGE_FINAL_ORDER)));
-        finalCaseDocuments.add(element(generateOrder(DocumentType.FINAL_ORDER_TRANSLATED_DOCUMENT)));
+        finalCaseDocuments.add(element(english));
+        finalCaseDocuments.add(element(translated));
         finalCaseDocuments.add(element(bilingual));
         caseData.setFinalOrderDocumentCollection(finalCaseDocuments);
 
