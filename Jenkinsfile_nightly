@@ -423,9 +423,6 @@ withNightlyPipeline(type, product, component) {
       }
     }
 
-    // if(!runFailedTests && !forceGreenBuild) {
-    //   enableFortifyScan()
-
     // Preserve existing Fortify security scanning.
     if(!runFailedTests && !forceGreenBuild) {
       enableFortifyScan()
