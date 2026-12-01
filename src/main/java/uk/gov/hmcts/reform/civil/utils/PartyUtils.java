@@ -32,6 +32,7 @@ import java.util.function.Predicate;
 
 import static java.lang.String.format;
 import static java.util.Optional.ofNullable;
+import static uk.gov.hmcts.reform.civil.helpers.LocalDateTimeHelper.LOCAL_ZONE;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.MultiPartyScenario.getMultiPartyScenario;
 import static uk.gov.hmcts.reform.civil.enums.PartyRole.RESPONDENT_ONE;
@@ -127,7 +128,11 @@ public class PartyUtils {
     }
 
     public static Optional<LocalDate> getDateOfBirth(Party party) {
+        if (party == null) {
+            return Optional.empty();
+        }
         return switch (party.getType()) {
+            case null -> Optional.empty();
             case INDIVIDUAL -> ofNullable(party.getIndividualDateOfBirth());
             case SOLE_TRADER -> ofNullable(party.getSoleTraderDateOfBirth());
             default -> Optional.empty();
@@ -137,7 +142,7 @@ public class PartyUtils {
     public static boolean isMinor(Party party) {
         return Optional.ofNullable(party)
             .flatMap(PartyUtils::getDateOfBirth)
-            .map(dob -> dob.isAfter(LocalDate.now().minusYears(18)))
+            .map(dob -> dob.isAfter(LocalDate.now(LOCAL_ZONE).minusYears(18)))
             .orElse(false);
     }
 

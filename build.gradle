@@ -1,5 +1,6 @@
 import au.com.dius.pact.provider.gradle.Broker
 import au.com.dius.pact.provider.gradle.PactPublish
+import groovy.json.JsonSlurper
 import uk.gov.hmcts.rse.AuthMode
 import uk.gov.hmcts.rse.CftlibExec
 
@@ -581,62 +582,11 @@ tasks.named('sonarqube') {
   dependsOn tasks.named('test'), tasks.named('jacocoTestReport')
 }
 
-def sonarExclusions = [
+def sonarCoverageExclusions = [
+  "**/.github/scripts/**",
   "**/model/**",
   "**/hmc/model/**",
-  "**/utils/**",
-  "**/filters/**",
-  "**/model/hearingvalues/**",
-  "**/config/HttpClientRestConfiguration.java",
-  "**/config/HttpClientFeignConfiguration.java",
-  "**/config/HttpClientFeignConfigurationTest.java",
-  "**/aspect/ErrorDecoderTelemetryAspect.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/CCJRequestedDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantCCJResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantResponseNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/MoreTimeRequestedDashboardNotificationDefendantHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimantMediationSuccessfulDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/ClaimSettledDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/claimant/HearingScheduledClaimantNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/SettleClaimPaidInFullDefendantDashboardNotificationHandler.java",
-  "**/handler/callback/camunda/dashboardnotifications/defendant/DefendantNotifyDiscontinuanceDashboardNotificationHandler.java",
-  "**/handler/callback/user/RaiseQueryCallbackHandler.java",
-  "**/handler/migration/MigrateCaseQueriesTask.java",
-  "**/handler/migration/FixDashboardParamsTextTask.java",
-  "**/handler/callback/user/RespondQueryCallbackHandler.java",
-  "**/tasklisteners/MigrateCasesTaskListener.java",
-  "**/migration/MigrationTask.java",
-  "**/migration/CustomRequestScopeAttr.java",
-  "**/HighLevelDataSetupApp.java",
-  "**/setup/CamundaHighLevelDataSetupApp.java",
-  "**/setup/CamundaDefinitionImporter.java",
-  "**/setup/CamundaImportConfiguration.java",
-  "**/setup/ServiceAuthorisationRestApi.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateAppSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolOneEmailDTOGenerator.java",
-  "**/informagreedextensiondate/InformAgreedExtensionDateRespSolTwoEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestAppSolOneEmailDTOGenerator.java",
-  "**/setasidejudgementrequest/SetAsideJudgementRequestRespSolOneEmailDTOGenerator.java",
- " **/setasidejudgementrequest/SetAsideJudgementRequestRespSolTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedClaimantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedDefendantTwoEmailDTOGenerator.java",
-  "**/notification/handlers/staycase/StayCaseEmailDTOGenerator.java",
-  "**/notification/handlers/staylifted/StayLiftedEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantEmailDTOGenerator.java",
-  "**/notification/handlers/stayupdaterequested/StayUpdateRequestedDefendantTwoEmailDTOGenerator.java",
- " **/setasidejudgementrequest/SetAsideJudgementRequestRespSolTwoEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterRespSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterAppSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceLiftedAppSolOneEmailDTOGenerator.java",
-  "**/notification/handlers/breathingspace/BreathingSpaceEnterRespSolTwoEmailDTOGenerator.java"
-]
-
-def sonarCoverageExclusions = [
-  "**/.github/scripts/**"
+  "**/model/hearingvalues/**"
 ]
 
 
@@ -645,7 +595,6 @@ sonarqube {
     property "sonar.projectName", "CIVIL :: service"
     property "sonar.projectKey", "civil-service"
     property "sonar.coverage.jacoco.xmlReportPaths", "${projectDir}/build/reports/jacoco/test/jacocoTestReport.xml"
-    property "sonar.exclusions", sonarExclusions.join(", ")
     property "sonar.coverage.exclusions", sonarCoverageExclusions.join(", ")
     property "sonar.gradle.skipCompile", "true"
     property "sonar.branch.cache.enabled", "true"
@@ -915,6 +864,62 @@ pact {
   publish.consumerVersion = project.pactVersion
 }
 
+// The plugin's canIDeploy checks both directions. Jenkins calls the lowercase task
+// to check only contracts published by civil_service and report every provider.
+tasks.register('canideploy') {
+  group = 'Pact'
+  description = 'Checks provider verification for the published civil_service consumer version.'
+  def consumer = 'civil_service'
+  def version = project.pactVersion
+  def excludedProviders = [
+    'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7211 - pending Civil NoC provider state
+    'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending Civil core case provider state
+    'ccdDataStoreAPI_caseAssignedUserRoles',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending POST /case-users verification
+    'em_orchestrator_new_bundle_provider',  // https://hmcts.atlassian.net/browse/EM-7481
+    'em_orchestrator_stitch_provider',  // https://hmcts.atlassian.net/browse/EM-7481
+    's2s_auth',  // https://hmcts.atlassian.net/browse/DTSPO-36907
+    'hmcHearingServiceProvider',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
+    'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
+  ]
+  doLast {
+    logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
+    def consumerQuery = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp"
+    def consumerRows = { selector ->
+      def url = new URI("${pactBrokerUrl}/matrix?${consumerQuery}&${selector}").toURL()
+      def response = new JsonSlurper().parse(url, [connectTimeout: 10000, readTimeout: 30000])
+      response.matrix.findAll { it.consumer.name == consumer && it.consumer.version?.number == version }
+    }
+    def contracts = consumerRows('latest=true').findAll {
+      it.provider.name != 's2s_auth' && !(it.provider.name in excludedProviders)
+    }
+    if (contracts.isEmpty()) {
+      throw new GradleException("No non-excluded consumer contracts found for ${consumer} ${version} besides S2S")
+    }
+    // S2S PR builds publish versions too. Require the latest main-branch version for this provider.
+    if (!excludedProviders.contains('s2s_auth')) {
+      def s2sContracts = consumerRows('q[][pacticipant]=s2s_auth&q[][mainBranch]=true&q[][latest]=true').findAll {
+        it.provider.name == 's2s_auth'
+      }
+      if (s2sContracts.isEmpty()) {
+        throw new GradleException("No Pact matrix result for ${consumer} ${version} against s2s_auth main branch")
+      }
+      contracts.addAll(s2sContracts)
+    }
+    def unverified = []
+    contracts.each { row ->
+      def success = row.verificationResult?.success
+      def status = success == true ? 'verified' : (success == false ? 'failed' : 'unknown')
+      logger.lifecycle("${row.provider.name}: ${status}")
+      if (success != true) {
+        unverified << row.provider.name
+      }
+    }
+    if (unverified) {
+      throw new GradleException("Cannot deploy ${consumer} ${version}. Missing or failed verification: ${unverified.join(', ')}")
+    }
+  }
+}
+
 tasks.register('contract', Test) {
   group = 'Delivery pipeline'
   description = 'Runs the consumer Pact tests'
@@ -1005,11 +1010,8 @@ tasks.withType(Test).configureEach { t ->
   if (project.hasProperty('pact.verifier.publishResults')) {
     systemProperty 'pact.verifier.publishResults', project.property('pact.verifier.publishResults')
   }
-  if (project.hasProperty('pact.provider.version')) {
-    systemProperty 'pact.provider.version', project.property('pact.provider.version')
-  } else {
-    systemProperty 'pact.provider.version', project.pactVersion
-  }
+  // Civil publishes and verifies as the same broker participant.
+  systemProperty 'pact.provider.version', project.pactVersion
 
   if (project.hasProperty('pact.provider.branch')) {
     systemProperty 'pact.provider.branch', project.property('pact.provider.branch')
@@ -1019,7 +1021,12 @@ tasks.withType(Test).configureEach { t ->
 }
 
 static def getCheckedOutGitCommitHash() {
-  'git rev-parse --verify --short HEAD'.execute().text.trim()
+  def revision = 'git rev-parse --verify HEAD'.execute()
+  def hash = revision.text.trim()
+  if (revision.waitFor() != 0 || hash.isEmpty()) {
+    throw new GradleException('Cannot determine the checked-out Git commit for Pact')
+  }
+  return hash
 }
 
 publishing {
