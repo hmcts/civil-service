@@ -90,11 +90,15 @@ in production. The nightly scan of AAT found:
   (including `/business-process` and `/business-process/ga`)
 - 90004 Cross-Origin-Resource-Policy Header Missing on
   `/testing-support/{id}/trigger-hearing-fee-paid`, `-hearing-fee-unpaid`,
-  `-trial-arrangements` and `-trial-bundle`
+  `-trial-arrangements` and `-trial-bundle`, and on
+  `/testing-support/trigger-notify-claim-details-scheduler`
 - 10049 Non-Storable Content on `/testing-support/case/{id}` (GET and PUT)
 
 Findings of the same rules on production endpoints are not covered by this
-decision.
+decision. ZAP reports at most 10 alerts per passive rule, so which endpoints a
+rule such as 90004 or 10049 is reported on can change from one scan to the
+next; a testing-support endpoint not listed yet is added to `audit.json` under
+this decision.
 
 ### Response hardening headers
 
@@ -142,9 +146,10 @@ with justification:
 
 Rules 100000 and 100001 are raised by ZAP's httpsender scripts, which ZAP loads
 after the hook that switches off the passive rules, so they can't be switched off
-the same way. `zap_hooks.py` instead deletes those alerts in its
-`zap_get_alerts` hook, which ZAP calls after the scan and before it writes its
-reports, so they are left out of the reports and the `audit.json` check.
+the same way, and alerts deleted through ZAP's API still appear in the reports
+it writes. Instead `.ci/security.sh` runs `.ci/zap-filter-report.py`, which
+removes them from `report.json` before the `audit.json` check. The HTML and
+Markdown reports still list them.
 
 Rule **10021** (X-Content-Type-Options Header Missing) was previously
 suppressed. It has been **removed from the suppression list** so it will alert

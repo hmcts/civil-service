@@ -87,5 +87,6 @@
   "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-trial-arrangements_GET": "ignore",
   "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/10/trigger-trial-bundle_GET": "ignore",
   "10049_Non-Storable Content_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_GET": "ignore",
-  "10049_Non-Storable Content_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_PUT": "ignore"
+  "10049_Non-Storable Content_http://civil-service-aat.service.core-compute-aat.internal/testing-support/case/10_PUT": "ignore",
+  "90004_Cross-Origin-Resource-Policy Header Missing or Invalid_http://civil-service-aat.service.core-compute-aat.internal/testing-support/trigger-notify-claim-details-scheduler_GET": "ignore"
 }

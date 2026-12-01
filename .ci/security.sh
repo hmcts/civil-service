@@ -45,6 +45,9 @@ fi
 if [[ ! -f /zap/wrk/report.json ]]; then
   curl --fail http://0.0.0.0:1001/OTHER/core/other/jsonreport/?formMethod=GET --output report.json
 fi
+# Leave rule 100001 and the 4xx alerts of rule 100000 out of the audit.json check (see .ci/zap-filter-report.py).
+# The HTML and Markdown reports still list them.
+python3 .ci/zap-filter-report.py /zap/wrk/report.json
 export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
 mkdir -p functional-output
