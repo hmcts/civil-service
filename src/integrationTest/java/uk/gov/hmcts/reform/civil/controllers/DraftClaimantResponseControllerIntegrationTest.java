@@ -112,9 +112,9 @@ public class DraftClaimantResponseControllerIntegrationTest extends BaseIntegrat
     }
 
     @Test
-    void shouldReturnNotFoundWhenDraftIsMissing() throws Exception {
+    void shouldReturnNoContentWhenDraftIsMissing() throws Exception {
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
     }
 
     @Test
@@ -128,7 +128,7 @@ public class DraftClaimantResponseControllerIntegrationTest extends BaseIntegrat
         ));
 
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
     }
 
     @Test

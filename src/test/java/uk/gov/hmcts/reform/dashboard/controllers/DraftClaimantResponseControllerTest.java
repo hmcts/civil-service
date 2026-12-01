@@ -107,11 +107,13 @@ class DraftClaimantResponseControllerTest {
     }
 
     @Test
-    void shouldThrowNotFoundWhenNoDraftExistsForCase() {
+    void shouldReturnNoContentWhenNoDraftExistsForCase() {
         when(draftResponseService.getDraftResponseForCase(USER_ID, CASE_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> controller.getDraftResponseForCase(CASE_ID, AUTH))
-            .isInstanceOf(DraftClaimantResponseNotFoundException.class);
+        ResponseEntity<DraftClaimantResponseResponse> response = controller.getDraftResponseForCase(CASE_ID, AUTH);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
     }
 
     @Test

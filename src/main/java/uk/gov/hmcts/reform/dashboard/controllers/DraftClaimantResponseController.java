@@ -58,9 +58,9 @@ public class DraftClaimantResponseController {
         @PathVariable("case-id") String caseId,
         @RequestHeader(HttpHeaders.AUTHORIZATION) String authorisation
     ) {
-        DraftStoreEntity draftResponse = draftResponseService.getDraftResponseForCase(getUserId(authorisation), caseId)
-            .orElseThrow(() -> new DraftClaimantResponseNotFoundException(caseId));
-        return ResponseEntity.ok(DraftClaimantResponseResponse.from(draftResponse));
+        return draftResponseService.getDraftResponseForCase(getUserId(authorisation), caseId)
+            .map(draftResponse -> ResponseEntity.ok(DraftClaimantResponseResponse.from(draftResponse)))
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{draft-id}")
