@@ -50,7 +50,7 @@ public class BreathingSpaceEmailHelper implements NotificationData {
 
     public String defendantNameForEnter(CaseData caseData, Party party) {
         if (hasMultipleDefendants(caseData)) {
-            return "A defendant";
+            return "a defendant";
         }
         return party.getPartyName();
     }

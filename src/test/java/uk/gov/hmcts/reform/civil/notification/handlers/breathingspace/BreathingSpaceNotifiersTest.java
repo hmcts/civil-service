@@ -141,8 +141,8 @@ class BreathingSpaceNotifiersTest {
         EmailDTO respondent1 = enterRespondentOne().buildEmailDTO(data, "BreathingSpaceEnterNotifyParties");
         EmailDTO respondent2 = enterRespondentTwo().buildEmailDTO(data, "BreathingSpaceEnterNotifyParties");
 
-        assertThat(respondent1.getParameters()).containsEntry("defendantName", "A defendant");
-        assertThat(respondent2.getParameters()).containsEntry("defendantName", "A defendant");
+        assertThat(respondent1.getParameters()).containsEntry("defendantName", "a defendant");
+        assertThat(respondent2.getParameters()).containsEntry("defendantName", "a defendant");
         assertThat(respondent1.getEmailTemplate()).isEqualTo(respondent2.getEmailTemplate());
         assertThat(respondent1.getParameters().get("defendantName"))
             .doesNotContain(data.getRespondent1().getPartyName())
