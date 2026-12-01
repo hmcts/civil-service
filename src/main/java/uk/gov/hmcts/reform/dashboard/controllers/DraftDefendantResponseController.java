@@ -57,9 +57,11 @@ public class DraftDefendantResponseController {
         @PathVariable("case-id") String caseId,
         @RequestHeader(HttpHeaders.AUTHORIZATION) String authorisation
     ) {
-        DraftStoreEntity draftResponse = draftResponseService.getDraftResponseForCase(getUserId(authorisation), caseId)
-            .orElseThrow(() -> new DraftDefendantResponseNotFoundException(caseId));
-        return ResponseEntity.ok(DraftDefendantResponseResponse.from(draftResponse));
+        // 204 when no active draft — avoids App Insights counting expected empty lookups as failed 404s.
+        // Lookup by draft-id still returns 404 for a missing resource.
+        return draftResponseService.getDraftResponseForCase(getUserId(authorisation), caseId)
+            .map(draftResponse -> ResponseEntity.ok(DraftDefendantResponseResponse.from(draftResponse)))
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{draft-id}")

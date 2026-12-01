@@ -231,13 +231,13 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
     }
 
     @Test
-    void shouldReturnNotFoundWhenNoDraftExistsForCase() throws Exception {
+    void shouldReturnNoContentWhenNoDraftExistsForCase() throws Exception {
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, OTHER_CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
     }
 
     @Test
-    void shouldReturnNotFoundWhenCaseDraftIsExpired() throws Exception {
+    void shouldReturnNoContentWhenCaseDraftIsExpired() throws Exception {
         draftStoreRepository.deleteAll();
         OffsetDateTime expiredDate = OffsetDateTime.now().minusDays(RETENTION_DAYS + 1);
         draftStoreRepository.save(draftResponse(
@@ -248,7 +248,7 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
         ));
 
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
 
         assertThat(draftStoreRepository.findById(draftId)).isPresent();
     }
@@ -272,13 +272,13 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
     }
 
     @Test
-    void shouldReturnNotFoundWhenDifferentUserRequestsDraftForCase() throws Exception {
+    void shouldReturnNoContentWhenDifferentUserRequestsDraftForCase() throws Exception {
         String otherUserToken = "Bearer other-user";
         given(userService.getUserInfo(otherUserToken))
             .willReturn(UserInfo.builder().uid("user2").build());
 
         doGet(otherUserToken, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
     }
 
     @Test
