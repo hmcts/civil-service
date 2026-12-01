@@ -284,19 +284,9 @@ public class SetGenericResponseTypeFlag implements CaseTask {
     }
 
     private void setMultiPartyResponseTypeFlags(CaseData caseData) {
-        if (YES.equals(caseData.getIsRespondent1()) || caseData.isCurrentDefendantRespondent2()) {
-            if (isCurrentDefendantFullDefence(caseData) || isClaimantFullDefence(caseData)) {
-                caseData.setMultiPartyResponseTypeFlags(MultiPartyResponseTypeFlags.FULL_DEFENCE);
-                log.debug("CaseId {}: Multi-party response type flags set to FULL_DEFENCE", caseData.getCcdCaseReference());
-            }
-            if (isCurrentDefendantAdmitOrCounterClaim(caseData)) {
-                caseData.setMultiPartyResponseTypeFlags(MultiPartyResponseTypeFlags.COUNTER_ADMIT_OR_ADMIT_PART);
-                log.debug("CaseId {}: Multi-party response type flags set to COUNTER_ADMIT_OR_ADMIT_PART",
-                          caseData.getCcdCaseReference());
-            }
-            return;
-        }
-
+        // In 1v2 different solicitors, only the current solicitor's response (plus claimants)
+        // may update these flags — do not let the other defendant's already-submitted answer
+        // overwrite PART_ADMISSION / NOT_FULL_DEFENCE set earlier for this journey.
         if (isAnyRespondentOrClaimantFullDefence(caseData)) {
             caseData.setMultiPartyResponseTypeFlags(MultiPartyResponseTypeFlags.FULL_DEFENCE);
             log.debug("CaseId {}: Multi-party response type flags set to FULL_DEFENCE", caseData.getCcdCaseReference());
@@ -308,38 +298,51 @@ public class SetGenericResponseTypeFlag implements CaseTask {
         }
     }
 
-    private boolean isCurrentDefendantFullDefence(CaseData caseData) {
-        if (caseData.isCurrentDefendantRespondent2()) {
-            return caseData.getRespondent2ClaimResponseTypeForSpec() == FULL_DEFENCE;
-        }
-        return caseData.getRespondent1ClaimResponseTypeForSpec() == FULL_DEFENCE;
-    }
-
-    private boolean isClaimantFullDefence(CaseData caseData) {
-        return caseData.getClaimant1ClaimResponseTypeForSpec() == FULL_DEFENCE
-            || caseData.getClaimant2ClaimResponseTypeForSpec() == FULL_DEFENCE;
-    }
-
-    private boolean isCurrentDefendantAdmitOrCounterClaim(CaseData caseData) {
-        RespondentResponseTypeSpec responseType = caseData.isCurrentDefendantRespondent2()
-            ? caseData.getRespondent2ClaimResponseTypeForSpec()
-            : caseData.getRespondent1ClaimResponseTypeForSpec();
-        return RespondentResponseTypeSpec.FULL_ADMISSION.equals(responseType)
-            || RespondentResponseTypeSpec.PART_ADMISSION.equals(responseType)
-            || RespondentResponseTypeSpec.COUNTER_CLAIM.equals(responseType);
-    }
-
     private boolean isAnyRespondentOrClaimantFullDefence(CaseData caseData) {
-        return caseData.getRespondent1ClaimResponseTypeForSpec() == FULL_DEFENCE
-            || caseData.getRespondent2ClaimResponseTypeForSpec() == FULL_DEFENCE
+        log.debug("Checking if any respondent or claimant has full defence for caseId: {}", caseData.getCcdCaseReference());
+        return respondent1ResponseTypeForCurrentSolicitor(caseData) == FULL_DEFENCE
+            || respondent2ResponseTypeForCurrentSolicitor(caseData) == FULL_DEFENCE
             || caseData.getClaimant1ClaimResponseTypeForSpec() == FULL_DEFENCE
             || caseData.getClaimant2ClaimResponseTypeForSpec() == FULL_DEFENCE;
     }
 
     private boolean isRespondent2AdmitOrCounterClaim(CaseData caseData) {
-        return RespondentResponseTypeSpec.FULL_ADMISSION.equals(caseData.getRespondent2ClaimResponseTypeForSpec())
-            || RespondentResponseTypeSpec.PART_ADMISSION.equals(caseData.getRespondent2ClaimResponseTypeForSpec())
-            || RespondentResponseTypeSpec.COUNTER_CLAIM.equals(caseData.getRespondent2ClaimResponseTypeForSpec());
+        log.debug("Checking if respondent 2 admits or counter claims for caseId: {}", caseData.getCcdCaseReference());
+        RespondentResponseTypeSpec respondent2ResponseType = respondent2ResponseTypeForCurrentSolicitor(caseData);
+        return RespondentResponseTypeSpec.FULL_ADMISSION.equals(respondent2ResponseType)
+            || RespondentResponseTypeSpec.PART_ADMISSION.equals(respondent2ResponseType)
+            || RespondentResponseTypeSpec.COUNTER_CLAIM.equals(respondent2ResponseType);
+    }
+
+    /**
+     * In 1v2 different solicitors each defendant responds separately, so the other defendant's
+     * already-submitted response must not drive the flags (and therefore the pages) of the
+     * defendant currently responding.
+     */
+    private RespondentResponseTypeSpec respondent1ResponseTypeForCurrentSolicitor(CaseData caseData) {
+        if (isOnlyRespondentSolicitorTwo(caseData)) {
+            return null;
+        }
+        return caseData.getRespondent1ClaimResponseTypeForSpec();
+    }
+
+    private boolean isOnlyRespondentSolicitorOne(CaseData caseData) {
+        return ONE_V_TWO_TWO_LEGAL_REP.equals(getMultiPartyScenario(caseData))
+            && YES.equals(caseData.getIsRespondent1())
+            && !YES.equals(caseData.getIsRespondent2());
+    }
+
+    private boolean isOnlyRespondentSolicitorTwo(CaseData caseData) {
+        return ONE_V_TWO_TWO_LEGAL_REP.equals(getMultiPartyScenario(caseData))
+            && YES.equals(caseData.getIsRespondent2())
+            && !YES.equals(caseData.getIsRespondent1());
+    }
+
+    private RespondentResponseTypeSpec respondent2ResponseTypeForCurrentSolicitor(CaseData caseData) {
+        if (isOnlyRespondentSolicitorOne(caseData)) {
+            return null;
+        }
+        return caseData.getRespondent2ClaimResponseTypeForSpec();
     }
 
     private void setSpecFullAdmissionOrPartAdmission(CaseData caseData) {

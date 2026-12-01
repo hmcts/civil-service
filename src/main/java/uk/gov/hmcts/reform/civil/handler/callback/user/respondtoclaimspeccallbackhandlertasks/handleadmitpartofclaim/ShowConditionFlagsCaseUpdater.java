@@ -48,6 +48,7 @@ public class ShowConditionFlagsCaseUpdater implements HandleAdmitPartOfClaimCase
                 NEED_FINANCIAL_DETAILS_2,
                 WHY_1_DOES_NOT_PAY_IMMEDIATELY,
                 WHY_2_DOES_NOT_PAY_IMMEDIATELY,
+                REPAYMENT_PLAN_2,
                 WHEN_WILL_CLAIM_BE_PAID
         ));
         currentShowFlags.addAll(checkNecessaryFinancialDetails(caseData));

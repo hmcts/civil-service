@@ -203,13 +203,19 @@ public record ResponseRepaymentDetailsForm(String amountToPay,
         RespondToClaim respondToClaim = useRespondent2(caseData)
             ? Optional.ofNullable(caseData.getRespondToAdmittedClaim2()).orElse(caseData.getRespondToClaim2())
             : Optional.ofNullable(caseData.getRespondToAdmittedClaim()).orElse(caseData.getRespondToClaim());
-        if (respondToClaim != null) {
-            String howMuchWasPaidAsString = MonetaryConversions.penniesToPounds(respondToClaim.getHowMuchWasPaid()) + "";
-            data.setWhyReject("ALREADY_PAID")
-                .setHowMuchWasPaid(howMuchWasPaidAsString)
-                .setPaymentDate(respondToClaim.getWhenWasThisAmountPaid())
-                .setPaymentHow(respondToClaim.getExplanationOnHowTheAmountWasPaid());
+        alreadyPaid(respondToClaim, data);
+    }
+
+    private static void alreadyPaid(RespondToClaim respondToClaim, ResponseRepaymentDetailsFormData data) {
+        if (respondToClaim == null || respondToClaim.getHowMuchWasPaid() == null) {
+            data.setWhyReject("ALREADY_PAID");
+            return;
         }
+        String howMuchWasPaidAsString = MonetaryConversions.penniesToPounds(respondToClaim.getHowMuchWasPaid()) + "";
+        data.setWhyReject("ALREADY_PAID")
+            .setHowMuchWasPaid(howMuchWasPaidAsString)
+            .setPaymentDate(respondToClaim.getWhenWasThisAmountPaid())
+            .setPaymentHow(respondToClaim.getExplanationOnHowTheAmountWasPaid());
     }
 
     private static void addDetailsOnWhyClaimIsRejected(CaseData caseData, ResponseRepaymentDetailsFormData data) {
@@ -240,15 +246,16 @@ public record ResponseRepaymentDetailsForm(String amountToPay,
 
     private static void partAdmissionData(CaseData caseData, ResponseRepaymentDetailsFormData data) {
         addDetailsOnWhyClaimIsRejected(caseData, data);
-        boolean alreadyPaidAdmission = useRespondent2(caseData)
+        boolean respondent2 = useRespondent2(caseData);
+        boolean alreadyPaidAdmission = respondent2
             ? caseData.getSpecDefenceAdmitted2Required() == YesOrNo.YES
             : caseData.getSpecDefenceAdmittedRequired() == YesOrNo.YES;
         if (alreadyPaidAdmission) {
             alreadyPaid(caseData, data);
         } else {
-            BigDecimal amountInPennies =
-                useRespondent2(caseData) ? caseData.getRespondToAdmittedClaimOwingAmount2() :
-                    caseData.getRespondToAdmittedClaimOwingAmount();
+            BigDecimal amountInPennies = respondent2
+                ? caseData.getRespondToAdmittedClaimOwingAmount2()
+                : caseData.getRespondToAdmittedClaimOwingAmount();
 
             if (amountInPennies != null) {
                 addRepaymentMethod(
