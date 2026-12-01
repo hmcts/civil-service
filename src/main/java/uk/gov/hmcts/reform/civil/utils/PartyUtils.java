@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.reform.civil.enums.AllocatedTrack;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseType;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
+import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.LitigationFriend;
 import uk.gov.hmcts.reform.civil.model.Party;
@@ -338,30 +339,34 @@ public class PartyUtils {
         switch (getMultiPartyScenario(caseData)) {
             case ONE_V_TWO_TWO_LEGAL_REP:
                 if (isAcknowledgeUserRespondentTwo(caseData)) {
-                    responseIntentions.append(caseData.getRespondent2ClaimResponseIntentionType().getLabel());
+                    responseIntentions.append(intentionLabel(caseData.getRespondent2ClaimResponseIntentionType()));
                 } else {
-                    responseIntentions.append(caseData.getRespondent1ClaimResponseIntentionType().getLabel());
+                    responseIntentions.append(intentionLabel(caseData.getRespondent1ClaimResponseIntentionType()));
                 }
                 break;
             case ONE_V_TWO_ONE_LEGAL_REP:
                 responseIntentions.append("\nDefendant 1: ")
-                    .append(caseData.getRespondent1ClaimResponseIntentionType().getLabel());
+                    .append(intentionLabel(caseData.getRespondent1ClaimResponseIntentionType()));
                 responseIntentions.append("\n");
                 responseIntentions.append("Defendant 2: ")
-                    .append(caseData.getRespondent2ClaimResponseIntentionType().getLabel());
+                    .append(intentionLabel(caseData.getRespondent2ClaimResponseIntentionType()));
                 break;
             case TWO_V_ONE:
                 responseIntentions.append("\nAgainst Claimant 1: ")
-                    .append(caseData.getRespondent1ClaimResponseIntentionType().getLabel());
+                    .append(intentionLabel(caseData.getRespondent1ClaimResponseIntentionType()));
                 responseIntentions.append("\n");
                 responseIntentions.append("Against Claimant 2: ")
-                    .append(caseData.getRespondent1ClaimResponseIntentionTypeApplicant2().getLabel());
+                    .append(intentionLabel(caseData.getRespondent1ClaimResponseIntentionTypeApplicant2()));
                 break;
             default:
-                responseIntentions.append(caseData.getRespondent1ClaimResponseIntentionType().getLabel());
+                responseIntentions.append(intentionLabel(caseData.getRespondent1ClaimResponseIntentionType()));
         }
 
         return responseIntentions.toString();
+    }
+
+    private static String intentionLabel(ResponseIntention responseIntention) {
+        return ofNullable(responseIntention).map(ResponseIntention::getLabel).orElse("");
     }
 
     static final String DEFENDANT_STRING = "\nDefendant : ";

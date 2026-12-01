@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
+import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
+import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.LitigationFriend;
 import uk.gov.hmcts.reform.civil.model.Party;
@@ -353,6 +355,30 @@ class PartyUtilsTest {
             String partyReferences = PartyUtils.buildClaimantReference(caseData);
 
             assertEquals("Claimant reference: 12345", partyReferences);
+        }
+    }
+
+    @Nested
+    class ResponseIntentionForEmail {
+
+        @Test
+        void shouldNotThrowWhenRespondent1IntentionMissingIn2v1() {
+            CaseData caseData = CaseData.builder()
+                .addApplicant2(YesOrNo.YES)
+                .respondent1ClaimResponseIntentionTypeApplicant2(ResponseIntention.FULL_DEFENCE)
+                .build();
+
+            assertThat(PartyUtils.getResponseIntentionForEmail(caseData))
+                .isEqualTo("The acknowledgement response selected: \nAgainst Claimant 1: \n"
+                               + "Against Claimant 2: " + ResponseIntention.FULL_DEFENCE.getLabel());
+        }
+
+        @Test
+        void shouldNotThrowWhenRespondent1IntentionMissingIn1v1() {
+            CaseData caseData = CaseData.builder().build();
+
+            assertThat(PartyUtils.getResponseIntentionForEmail(caseData))
+                .isEqualTo("The acknowledgement response selected: ");
         }
     }
 
