@@ -141,6 +141,8 @@ with justification:
 | 10054 | Cookie without SameSite Attribute   | Same upstream cookie origin as 90033 |
 | 10023 | Info Disclosure - Debug Error Msgs  | Error message reduction handled by sanitised `@ControllerAdvice` handlers |
 | 10096 | Timestamp Disclosure - Unix         | False positives from numeric case IDs and epoch-based identifiers |
+| 10049 | Non-Storable Content                | Informational: responses are deliberately not cacheable, as `SecurityConfiguration` sets `Cache-Control: no-store` |
+| 90004 | Cross-Origin-Resource-Policy Header Missing | Accepted (December 2026): civil-service is called by other services, not loaded by browsers, so the cross-origin side-channel protection this header gives is not needed |
 | 100000| Client Error response code          | Expected 4xx from ZAP probing endpoints that require valid payloads or auth. Only 4xx: a Server Error (5xx) alert from the same rule is kept, as it can point to a real bug |
 | 100001| Unexpected Content-Type             | Binary document download endpoints return non-JSON content types |
 
