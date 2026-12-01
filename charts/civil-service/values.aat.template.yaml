@@ -275,7 +275,7 @@ camunda-bpm:
   java:
     disableKeyVaults: true
     releaseNameOverride: ${SERVICE_NAME}-camunda
-    ingressHost: civil-service-camunda-staging-aat.service.core-compute-aat.internal
+    ingressHost: civil-service-camunda-staging-aat.aat.platform.hmcts.net
     devcpuRequests: 1000m
     devmemoryRequests: 1024Mi
     devcpuLimits: 1
