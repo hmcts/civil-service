@@ -213,6 +213,11 @@ class PartyUtilsTest {
     @Nested
     class PartyDateOfBirth {
 
+        @Test
+        void shouldReturnEmptyWhenPartyTypeIsMissing() {
+            assertThat(PartyUtils.getDateOfBirth(new Party())).isEmpty();
+        }
+
         @ParameterizedTest
         @EnumSource(value = Party.Type.class, names = {"SOLE_TRADER", "INDIVIDUAL"})
         void shouldReturnDateOfBirth_whenPartyTypeIsIndividualOrSoleTrader(Party.Type type) {
