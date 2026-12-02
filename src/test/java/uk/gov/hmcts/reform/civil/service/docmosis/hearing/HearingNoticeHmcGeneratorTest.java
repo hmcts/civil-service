@@ -120,7 +120,7 @@ class HearingNoticeHmcGeneratorTest {
             .thenReturn(CASE_DOCUMENT);
 
         when(locationRefDataService
-                 .getHearingCourtLocations(eq(BEARER_TOKEN), anyString())).thenReturn(List.of(new LocationRefData()
+                 .fetchHearingCourtLocations(eq(BEARER_TOKEN), anyString())).thenReturn(List.of(new LocationRefData()
                                                                                              .setEpimmsId(EPIMS)
                                                                                              .setExternalShortName("VenueName")
                                                                                              .setWelshExternalShortName("WelshVenueValue")
@@ -757,7 +757,7 @@ class HearingNoticeHmcGeneratorTest {
 
     @Test
     void shouldReturnEnglishExternalShortName_whenWelshShortNameIsMissing() {
-        when(locationRefDataService.getHearingCourtLocations(eq(BEARER_TOKEN), anyString())).thenReturn(List.of(new LocationRefData()
+        when(locationRefDataService.fetchHearingCourtLocations(eq(BEARER_TOKEN), anyString())).thenReturn(List.of(new LocationRefData()
                                                                                                    .setEpimmsId(EPIMS)
                                                                                                    .setExternalShortName("VenueName")
                                                                                                    .setWelshExternalShortName("")

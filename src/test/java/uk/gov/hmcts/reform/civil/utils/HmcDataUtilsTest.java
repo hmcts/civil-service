@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -220,6 +221,18 @@ class HmcDataUtilsTest {
         boolean result = HmcDataUtils.requiresNewHearingNotice(partiesNotified, hearing);
 
         assertTrue(result);
+    }
+
+    @Test
+    void shouldProcessMissingScheduleEvenAfterAPreviousNotification() {
+        var response = new HearingResponse();
+        var hearing = new HearingGetResponse().setHearingResponse(response);
+        var previous = new PartiesNotifiedResponse().setServiceData(new PartiesNotifiedServiceData()
+            .setDays(List.of(new HearingDay())));
+
+        assertTrue(HmcDataUtils.requiresNewHearingNotice(previous, hearing));
+        response.setHearingDaySchedule(List.of());
+        assertTrue(HmcDataUtils.requiresNewHearingNotice(previous, hearing));
     }
 
     @Test
@@ -1348,10 +1361,20 @@ class HmcDataUtilsTest {
         @MockitoBean
         private LocationReferenceDataService locationRefDataService;
 
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "\t", "\n", "  \t\n  "})
+        void shouldRejectMissingLocation_forOtherCallers(String venueId) {
+            when(locationRefDataService.fetchHearingCourtLocations("authToken", "AAA6"))
+                .thenReturn(List.of(new LocationRefData().setEpimmsId("venue")));
+            assertThrows(IllegalArgumentException.class, () -> HmcDataUtils.getLocationRefData(
+                "HER123", venueId, "authToken", "AAA6", locationRefDataService));
+        }
+
         @Test
         void shouldReturnLocation_whenInvoked() {
             List<LocationRefData> locations = List.of(new LocationRefData().setEpimmsId("venue"));
-            when(locationRefDataService.getHearingCourtLocations("authToken", "AAA6"))
+            when(locationRefDataService.fetchHearingCourtLocations("authToken", "AAA6"))
                 .thenReturn(locations);
             LocationRefData locationRefData = HmcDataUtils.getLocationRefData(
                 "HER123",
@@ -1366,7 +1389,7 @@ class HmcDataUtilsTest {
 
         @Test
         void shouldThrowException_whenLocationIsNull() {
-            when(locationRefDataService.getHearingCourtLocations("authToken", "AAA6"))
+            when(locationRefDataService.fetchHearingCourtLocations("authToken", "AAA6"))
                 .thenReturn(List.of());
             assertThrows(
                 IllegalArgumentException.class,
