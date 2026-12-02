@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import uk.gov.hmcts.reform.civil.enums.AllocatedTrack;
+import uk.gov.hmcts.reform.civil.enums.CaseCategory;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
@@ -361,6 +363,8 @@ class PartyUtilsTest {
     @Nested
     class ResponseIntentionForEmail {
 
+        private static final String PREFIX = "The acknowledgement response selected: ";
+
         @Test
         void shouldNotThrowWhenRespondent1IntentionMissingIn2v1() {
             CaseData caseData = CaseData.builder()
@@ -369,7 +373,7 @@ class PartyUtilsTest {
                 .build();
 
             assertThat(PartyUtils.getResponseIntentionForEmail(caseData))
-                .isEqualTo("The acknowledgement response selected: \nAgainst Claimant 1: \n"
+                .isEqualTo(PREFIX + "\nAgainst Claimant 1: \n"
                                + "Against Claimant 2: " + ResponseIntention.FULL_DEFENCE.getLabel());
         }
 
@@ -378,7 +382,66 @@ class PartyUtilsTest {
             CaseData caseData = CaseData.builder().build();
 
             assertThat(PartyUtils.getResponseIntentionForEmail(caseData))
-                .isEqualTo("The acknowledgement response selected: ");
+                .isEqualTo(PREFIX);
+        }
+
+        @Test
+        void shouldUseRespondentOneIntentionFor1v1() {
+            CaseData caseData = CaseData.builder()
+                .respondent1ClaimResponseIntentionType(ResponseIntention.FULL_DEFENCE)
+                .build();
+
+            assertEquals(PREFIX + ResponseIntention.FULL_DEFENCE.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(caseData));
+        }
+
+        @Test
+        void shouldListBothDefendantsFor1v2SameSolicitor() {
+            CaseData caseData = CaseData.builder()
+                .respondent2(individual("Mr", "Respondent", "Two"))
+                .respondent2SameLegalRepresentative(YesOrNo.YES)
+                .respondent1ClaimResponseIntentionType(ResponseIntention.FULL_DEFENCE)
+                .respondent2ClaimResponseIntentionType(ResponseIntention.PART_DEFENCE)
+                .build();
+
+            assertEquals(PREFIX + "\nDefendant 1: " + ResponseIntention.FULL_DEFENCE.getLabel()
+                             + "\nDefendant 2: " + ResponseIntention.PART_DEFENCE.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(caseData));
+        }
+
+        @Test
+        void shouldListBothClaimantsFor2v1() {
+            CaseData caseData = CaseData.builder()
+                .addApplicant2(YesOrNo.YES)
+                .respondent1ClaimResponseIntentionType(ResponseIntention.FULL_DEFENCE)
+                .respondent1ClaimResponseIntentionTypeApplicant2(ResponseIntention.CONTEST_JURISDICTION)
+                .build();
+
+            assertEquals(PREFIX + "\nAgainst Claimant 1: " + ResponseIntention.FULL_DEFENCE.getLabel()
+                             + "\nAgainst Claimant 2: " + ResponseIntention.CONTEST_JURISDICTION.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(caseData));
+        }
+
+        @Test
+        void shouldUseAcknowledgingDefendantFor1v2DifferentSolicitors() {
+            CaseData.CaseDataBuilder<?, ?> builder = CaseData.builder()
+                .respondent2(individual("Mr", "Respondent", "Two"))
+                .respondent2SameLegalRepresentative(YesOrNo.NO)
+                .respondent1ClaimResponseIntentionType(ResponseIntention.FULL_DEFENCE)
+                .respondent2ClaimResponseIntentionType(ResponseIntention.PART_DEFENCE);
+
+            CaseData respondent2Acknowledged = builder
+                .respondent2AcknowledgeNotificationDate(LocalDateTime.now())
+                .build();
+            assertEquals(PREFIX + ResponseIntention.PART_DEFENCE.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(respondent2Acknowledged));
+
+            CaseData respondent1Acknowledged = builder
+                .respondent2AcknowledgeNotificationDate(null)
+                .respondent1AcknowledgeNotificationDate(LocalDateTime.now())
+                .build();
+            assertEquals(PREFIX + ResponseIntention.FULL_DEFENCE.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(respondent1Acknowledged));
         }
     }
 
@@ -1338,5 +1401,344 @@ class PartyUtilsTest {
             assertNull(actual.getRespondent2Witnesses());
         }
 
+    }
+
+    private static Party individual(String title, String firstName, String lastName) {
+        return new Party().setType(Party.Type.INDIVIDUAL)
+            .setIndividualTitle(title)
+            .setIndividualFirstName(firstName)
+            .setIndividualLastName(lastName);
+    }
+
+    private static LitigationFriend litigationFriend(String firstName, String lastName) {
+        return new LitigationFriend().setFirstName(firstName).setLastName(lastName);
+    }
+
+    @Nested
+    class PartyNameEdgeCases {
+
+        @Test
+        void shouldReturnNullWhenPartyIsNull() {
+            assertNull(PartyUtils.getPartyNameBasedOnType(null, false));
+        }
+
+        @Test
+        void shouldUseBulkClaimPartyNameForIndividual() {
+            Party party = individual("Mr", "John", "Smith").setBulkClaimPartyName("Bulk Name");
+
+            assertEquals("Bulk Name", PartyUtils.getPartyNameBasedOnType(party));
+        }
+
+        @Test
+        void shouldOmitTitleForIndividualWhenRequested() {
+            assertEquals("John Smith", PartyUtils.getPartyNameBasedOnType(individual("Mr", "John", "Smith"), true));
+        }
+
+        @Test
+        void shouldIncludeLitigationFriendInLitigiousPartyName() {
+            assertEquals(
+                "Mr John Smith L/F Jane Doe",
+                PartyUtils.getLitigiousPartyName(individual("Mr", "John", "Smith"), litigationFriend("Jane", "Doe"))
+            );
+        }
+    }
+
+    @Nested
+    class NameWithLitigationFriend {
+
+        private final Party applicant1 = individual("Mr", "Applicant", "One");
+        private final Party applicant2 = individual("Mr", "Applicant", "Two");
+        private final Party respondent1 = individual("Mr", "Respondent", "One");
+        private final Party respondent2 = individual("Mr", "Respondent", "Two");
+
+        private final CaseData caseData = CaseData.builder()
+            .applicant1(applicant1)
+            .applicant2(applicant2)
+            .respondent1(respondent1)
+            .respondent2(respondent2)
+            .applicant1LitigationFriend(litigationFriend("Lf", "Applicant1"))
+            .respondent2LitigationFriend(litigationFriend("Lf", "Respondent2"))
+            .build();
+
+        @Test
+        void shouldBuildApplicant1NameWithLitigationFriend() {
+            assertEquals("Mr Applicant One represented by Lf Applicant1 (litigation friend)",
+                         PartyUtils.getApplicant1NameWithLitigiousFriend(caseData));
+            assertEquals("MR APPLICANT ONE represented by Lf Applicant1 (litigation friend)",
+                         PartyUtils.getApplicant1NameWithLitigiousFriend(caseData, true));
+        }
+
+        @Test
+        void shouldBuildApplicant2NameWithoutLitigationFriend() {
+            assertEquals("Mr Applicant Two", PartyUtils.getApplicant2NameWithLitigiousFriend(caseData));
+        }
+
+        @Test
+        void shouldBuildRespondent1NameWithoutLitigationFriend() {
+            assertEquals("Mr Respondent One", PartyUtils.getRespondent1NameWithLitigiousFriend(caseData));
+        }
+
+        @Test
+        void shouldBuildRespondent2NameWithLitigationFriend() {
+            assertEquals("Mr Respondent Two represented by Lf Respondent2 (litigation friend)",
+                         PartyUtils.getRespondent2NameWithLitigiousFriend(caseData));
+        }
+
+        @Test
+        void shouldReturnNullWhenPartyIsNull() {
+            assertNull(PartyUtils.getPartyNameWithLitigiousFriend(null, litigationFriend("Lf", "Name")));
+        }
+
+        @Test
+        void shouldIgnoreLitigationFriendWithoutFullName() {
+            assertEquals("Mr Applicant One",
+                         PartyUtils.getPartyNameWithLitigiousFriend(applicant1, litigationFriend("Lf", null)));
+            assertEquals("Mr Applicant One",
+                         PartyUtils.getPartyNameWithLitigiousFriend(applicant1, litigationFriend(null, "Name")));
+        }
+    }
+
+    @Nested
+    class Minor {
+
+        @Test
+        void shouldBeMinorWhenUnder18() {
+            Party party = individual("Mr", "Young", "Person").setIndividualDateOfBirth(LocalDate.now().minusYears(10));
+
+            assertThat(PartyUtils.isMinor(party)).isTrue();
+        }
+
+        @Test
+        void shouldNotBeMinorWhenAdult() {
+            Party party = individual("Mr", "Older", "Person").setIndividualDateOfBirth(LocalDate.now().minusYears(30));
+
+            assertThat(PartyUtils.isMinor(party)).isFalse();
+        }
+
+        @Test
+        void shouldNotBeMinorWithoutDateOfBirthOrParty() {
+            assertThat(PartyUtils.isMinor(individual("Mr", "No", "Dob"))).isFalse();
+            assertThat(PartyUtils.isMinor(null)).isFalse();
+            assertThat(PartyUtils.isMinor(new Party())).isFalse();
+        }
+
+        @Test
+        void shouldReturnEmptyDateOfBirthForNullParty() {
+            assertThat(PartyUtils.getDateOfBirth(null)).isEmpty();
+        }
+    }
+
+    @Nested
+    class TrialOrHearing {
+
+        @Test
+        void shouldReturnTrialForFastTrack() {
+            CaseData caseData = CaseData.builder().allocatedTrack(AllocatedTrack.FAST_CLAIM).build();
+
+            assertEquals("trial", PartyUtils.addTrialOrHearing(caseData));
+        }
+
+        @Test
+        void shouldReturnHearingForOtherTracks() {
+            CaseData caseData = CaseData.builder().allocatedTrack(AllocatedTrack.SMALL_CLAIM).build();
+
+            assertEquals("hearing", PartyUtils.addTrialOrHearing(caseData));
+        }
+    }
+
+    @Nested
+    class ResponseTypeSpec {
+
+        private final Party respondent1 = individual("Mr", "Respondent", "One");
+        private final Party respondent2 = individual("Mr", "Respondent", "Two");
+
+        private final CaseData caseData = CaseData.builder()
+            .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+            .respondent1(respondent1)
+            .respondent2(respondent2)
+            .respondent1ClaimResponseTypeForSpec(RespondentResponseTypeSpec.FULL_DEFENCE)
+            .respondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION)
+            .build();
+
+        @Test
+        void shouldTranslateSpecResponseTypeForEachRespondent() {
+            assertEquals(FULL_DEFENCE, PartyUtils.getResponseTypeForRespondent(caseData, respondent1));
+            assertEquals(PART_ADMISSION, PartyUtils.getResponseTypeForRespondent(caseData, respondent2));
+        }
+
+        @Test
+        void shouldReturnNullWhenSpecResponseTypeMissing() {
+            CaseData noResponse = CaseData.builder()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .respondent1(respondent1)
+                .respondent2(respondent2)
+                .build();
+
+            assertNull(PartyUtils.getResponseTypeForRespondent(noResponse, respondent1));
+            assertNull(PartyUtils.getResponseTypeForRespondent(noResponse, respondent2));
+        }
+
+        @Test
+        void shouldReturnSpecResponseTypeForEachRespondent() {
+            assertEquals(RespondentResponseTypeSpec.FULL_DEFENCE,
+                         PartyUtils.getResponseTypeForRespondentSpec(caseData, respondent1));
+            assertEquals(RespondentResponseTypeSpec.PART_ADMISSION,
+                         PartyUtils.getResponseTypeForRespondentSpec(caseData, respondent2));
+        }
+    }
+
+    @Nested
+    class AcknowledgeUserRespondentTwo {
+
+        private final LocalDateTime earlier = LocalDateTime.of(2026, 1, 1, 10, 0);
+        private final LocalDateTime later = earlier.plusDays(1);
+
+        @Test
+        void shouldBeRespondentTwoWhenOnlyRespondentTwoAcknowledged() {
+            CaseData caseData = CaseData.builder().respondent2AcknowledgeNotificationDate(earlier).build();
+
+            assertThat(PartyUtils.isAcknowledgeUserRespondentTwo(caseData)).isTrue();
+        }
+
+        @Test
+        void shouldBeRespondentTwoWhenRespondentTwoAcknowledgedLast() {
+            CaseData caseData = CaseData.builder()
+                .respondent1AcknowledgeNotificationDate(earlier)
+                .respondent2AcknowledgeNotificationDate(later)
+                .build();
+
+            assertThat(PartyUtils.isAcknowledgeUserRespondentTwo(caseData)).isTrue();
+        }
+
+        @Test
+        void shouldNotBeRespondentTwoWhenRespondentOneAcknowledgedLast() {
+            CaseData caseData = CaseData.builder()
+                .respondent1AcknowledgeNotificationDate(later)
+                .respondent2AcknowledgeNotificationDate(earlier)
+                .build();
+
+            assertThat(PartyUtils.isAcknowledgeUserRespondentTwo(caseData)).isFalse();
+        }
+
+        @Test
+        void shouldNotBeRespondentTwoWhenOnlyRespondentOneAcknowledged() {
+            CaseData caseData = CaseData.builder().respondent1AcknowledgeNotificationDate(earlier).build();
+
+            assertThat(PartyUtils.isAcknowledgeUserRespondentTwo(caseData)).isFalse();
+        }
+    }
+
+    @Nested
+    class DefendantNames {
+
+        private final Party respondent1 = individual("Mr", "Respondent", "One");
+        private final Party respondent2 = individual("Mr", "Respondent", "Two");
+        private final LocalDateTime earlier = LocalDateTime.of(2026, 1, 1, 10, 0);
+        private final LocalDateTime later = earlier.plusDays(1);
+
+        private CaseData.CaseDataBuilder<?, ?> oneVTwoDifferentSolicitors() {
+            return CaseData.builder()
+                .respondent1(respondent1)
+                .respondent2(respondent2)
+                .respondent2SameLegalRepresentative(YesOrNo.NO);
+        }
+
+        @Test
+        void shouldReturnRespondentOneFor1v1() {
+            CaseData caseData = CaseData.builder().respondent1(respondent1).build();
+
+            assertEquals("\nDefendant : Mr Respondent One", PartyUtils.fetchDefendantName(caseData));
+        }
+
+        @Test
+        void shouldReturnBothDefendantsFor1v2SameSolicitor() {
+            CaseData caseData = CaseData.builder()
+                .respondent1(respondent1)
+                .respondent2(respondent2)
+                .respondent2SameLegalRepresentative(YesOrNo.YES)
+                .build();
+
+            assertEquals("\nDefendant 1: Mr Respondent One\nDefendant 2: Mr Respondent Two",
+                         PartyUtils.fetchDefendantName(caseData));
+        }
+
+        @Test
+        void shouldReturnRespondentTwoWhenOnlyRespondentTwoExtended() {
+            CaseData caseData = oneVTwoDifferentSolicitors().respondent2TimeExtensionDate(earlier).build();
+
+            assertEquals("\nDefendant : Mr Respondent Two", PartyUtils.fetchDefendantName(caseData));
+        }
+
+        @Test
+        void shouldReturnRespondentTwoWhenRespondentTwoExtendedLast() {
+            CaseData caseData = oneVTwoDifferentSolicitors()
+                .respondent1TimeExtensionDate(earlier)
+                .respondent2TimeExtensionDate(later)
+                .build();
+
+            assertEquals("\nDefendant : Mr Respondent Two", PartyUtils.fetchDefendantName(caseData));
+        }
+
+        @Test
+        void shouldReturnRespondentOneWhenRespondentOneExtendedLast() {
+            CaseData caseData = oneVTwoDifferentSolicitors()
+                .respondent1TimeExtensionDate(later)
+                .respondent2TimeExtensionDate(earlier)
+                .build();
+
+            assertEquals("\nDefendant : Mr Respondent One", PartyUtils.fetchDefendantName(caseData));
+        }
+
+        @Test
+        void shouldReturnRespondentOneWhenOnlyRespondentOneExtended() {
+            CaseData caseData = oneVTwoDifferentSolicitors().respondent1TimeExtensionDate(earlier).build();
+
+            assertEquals("\nDefendant : Mr Respondent One", PartyUtils.fetchDefendantName(caseData));
+        }
+    }
+
+    @Nested
+    class AllPartyNames {
+
+        private final Party applicant1 = individual("Mr", "Applicant", "One");
+        private final Party applicant2 = individual("Mr", "Applicant", "Two");
+        private final Party respondent1 = individual("Mr", "Respondent", "One");
+        private final Party respondent2 = individual("Mr", "Respondent", "Two");
+
+        @Test
+        void shouldNameOnePartyEachSide() {
+            CaseData caseData = CaseData.builder().applicant1(applicant1).respondent1(respondent1).build();
+
+            assertEquals("Mr Applicant One V Mr Respondent One", PartyUtils.getAllPartyNames(caseData));
+        }
+
+        @Test
+        void shouldNameSecondApplicantAndSecondRespondentWithDifferentSolicitor() {
+            CaseData caseData = CaseData.builder()
+                .applicant1(applicant1)
+                .applicant2(applicant2)
+                .addApplicant2(YesOrNo.YES)
+                .respondent1(respondent1)
+                .respondent2(respondent2)
+                .addRespondent2(YesOrNo.YES)
+                .respondent2SameLegalRepresentative(YesOrNo.NO)
+                .build();
+
+            assertEquals("Mr Applicant One, Mr Applicant Two V Mr Respondent One, Mr Respondent Two",
+                         PartyUtils.getAllPartyNames(caseData));
+        }
+
+        @Test
+        void shouldOmitSecondRespondentWithSameSolicitor() {
+            CaseData caseData = CaseData.builder()
+                .applicant1(applicant1)
+                .respondent1(respondent1)
+                .respondent2(respondent2)
+                .addRespondent2(YesOrNo.YES)
+                .respondent2SameLegalRepresentative(YesOrNo.YES)
+                .build();
+
+            assertEquals("Mr Applicant One V Mr Respondent One", PartyUtils.getAllPartyNames(caseData));
+        }
     }
 }
