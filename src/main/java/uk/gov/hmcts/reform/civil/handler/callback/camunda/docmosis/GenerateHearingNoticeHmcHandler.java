@@ -195,7 +195,7 @@ public class GenerateHearingNoticeHmcHandler extends CallbackHandler {
         }
         try {
             return getLocationRefData(hearingId, venueId, bearerToken, serviceId, locationRefDataService);
-        } catch (HearingLocationNotFoundException exception) {
+        } catch (HearingLocationNotFoundException _) {
             return null;
         }
     }
@@ -216,7 +216,7 @@ public class GenerateHearingNoticeHmcHandler extends CallbackHandler {
         try {
             DocumentHearingType.getType(hearingType);
             return false;
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException _) {
             return true;
         }
     }
