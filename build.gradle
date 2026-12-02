@@ -846,9 +846,11 @@ wrapper {
   distributionType = Wrapper.DistributionType.ALL
 }
 
-project.ext {
-  pactVersion = getCheckedOutGitCommitHash()
-}
+// Resolve the shared participant version only when a Pact task needs it.
+def pactVersion = providers.exec {
+  workingDir rootDir
+  commandLine 'git', 'rev-parse', '--verify', 'HEAD'
+}.standardOutput.asText.map { it.trim() }
 
 def pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:80'
 
@@ -861,7 +863,7 @@ pact {
   publish.pactBrokerUrl = pactBrokerUrl
   publish.tags = [System.getenv("PACT_BRANCH_NAME") ?: 'Dev']
   publish.consumerBranch = System.getenv("PACT_BRANCH_NAME") ?: 'Dev'
-  publish.consumerVersion = project.pactVersion
+  publish.consumerVersion = { pactVersion.get() }
 }
 
 // The plugin's canIDeploy checks both directions. Jenkins calls the lowercase task
@@ -870,7 +872,6 @@ tasks.register('canideploy') {
   group = 'Pact'
   description = 'Checks provider verification for the published civil_service consumer version.'
   def consumer = 'civil_service'
-  def version = project.pactVersion
   def excludedProviders = [
     'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7211 - pending Civil NoC provider state
     'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending Civil core case provider state
@@ -880,6 +881,7 @@ tasks.register('canideploy') {
     'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
   ]
   doLast {
+    def version = pactVersion.get()
     logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
     def consumerQuery = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp"
     def consumerRows = { selector ->
@@ -945,6 +947,10 @@ tasks.register('providerContractTests', Test) {
   testClassesDirs = sourceSets.contractTest.output.classesDirs
   classpath = sourceSets.contractTest.runtimeClasspath
   include '**/provider/**'
+  inputs.property('pactProviderVersion', pactVersion)
+  doFirst {
+    systemProperty 'pact.provider.version', pactVersion.get()
+  }
 }
 
 tasks.register('runProviderPactVerification') {
@@ -1008,23 +1014,12 @@ tasks.withType(Test).configureEach { t ->
   if (project.hasProperty('pact.verifier.publishResults')) {
     systemProperty 'pact.verifier.publishResults', project.property('pact.verifier.publishResults')
   }
-  // Civil publishes and verifies as the same broker participant.
-  systemProperty 'pact.provider.version', project.pactVersion
 
   if (project.hasProperty('pact.provider.branch')) {
     systemProperty 'pact.provider.branch', project.property('pact.provider.branch')
   } else {
     systemProperty 'pact.provider.branch', System.getenv("PACT_BRANCH_NAME") ?: "Dev"
   }
-}
-
-static def getCheckedOutGitCommitHash() {
-  def revision = 'git rev-parse --verify HEAD'.execute()
-  def hash = revision.text.trim()
-  if (revision.waitFor() != 0 || hash.isEmpty()) {
-    throw new GradleException('Cannot determine the checked-out Git commit for Pact')
-  }
-  return hash
 }
 
 publishing {
