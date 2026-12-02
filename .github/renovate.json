@@ -47,6 +47,13 @@
     },
     {
       "matchPackageNames": [
+        "com.github.hmcts:auth-checker-lib"
+      ],
+      "allowedVersions": "<3.2.3",
+      "description": "3.2.3 moves HttpComponentsBasedUserTokenParser to Jackson 3 (tools.jackson), which the CCD SDK's Jackson 2 guard rejects; stay on 3.2.2 until the service moves to Jackson 3"
+    },
+    {
+      "matchPackageNames": [
         "net.bytebuddy:byte-buddy",
         "net.bytebuddy:byte-buddy-agent"
       ],
