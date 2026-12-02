@@ -181,7 +181,7 @@ withPipeline(type, product, component) {
 
     setPreviewUrls(product, component)
 
-    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER, AppPipelineDsl.PactRoles.CONSUMER_DEPLOY_CHECK])
   }
 
   // Every branch's before('build') steps go here. The library keeps one closure per hook, so a second
@@ -270,7 +270,7 @@ withPipeline(type, product, component) {
       runStagingHighLevelDataSetup()
     }
 
-    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER, AppPipelineDsl.PactRoles.CONSUMER_DEPLOY_CHECK])
   }
 
   onDemo {
