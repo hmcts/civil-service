@@ -218,14 +218,29 @@ The Application Insights Java agent (version pinned in the `Dockerfile`) applies
 `lib/applicationinsights.json` therefore has a sampling override under `preview.sampling.overrides`. It keeps 100% of `request` telemetry whose `code.namespace` (the scheduled class) matches `uk\.gov\.hmcts\.reform\.civil\.scheduler\..*`. Any scheduler added under `uk.gov.hmcts.reform.civil.scheduler` is covered automatically, including the ShedLock CGLIB proxy class names. `ApplicationInsightsSamplingConfigTest` guards the override.
 
 Points to be aware of:
-- **`code.*` attributes are never exported.** The agent strips them before sending, so `code.namespace` never appears in `customDimensions`, even when the override matches. To check the override is working, look at `itemCount`:
+- **Every pod records a request row on every cron firing.** The span starts when Spring fires the cron, before the ShedLock proxy and before the `isSpringSchedulerEnabled` check in `ScheduledTaskRunner`. So a row is recorded even when ShedLock skips the run, and even for schedulers not listed in `SCHEDULER_ACTIVE_SCHEDULERS`. Those rows last a few milliseconds and contain no work or logs. For an active scheduler, only one row per firing matters: the lock-holder's, which does the work and writes the logs.
+- **`code.*` attributes are never exported.** The agent strips them before sending, so `code.namespace` never appears in `customDimensions`, even when the override matches. You can't confirm the match from the portal, so check the lock-holder rows of the active schedulers instead. Run duration tells them apart: the lock-holder run takes seconds, a ShedLock skip takes milliseconds.
   ```kql
   requests
-  | where timestamp > ago(2d)
-  | where name endswith ".runScheduledTask"
-  | summarize rows = count(), sampledRows = countif(itemCount > 1), avg(itemCount) by name, bin(timestamp, 1d)
+  | where timestamp > ago(14d)
+  | where name in ("JudgementBufferScheduler.runScheduledTask", "ExpiredDraftStoreScheduler.runScheduledTask")
+  | summarize rows = count(), sampledRows = countif(itemCount > 1),
+              lockHolderRows = countif(duration > 1000), maxDurationMs = max(duration)
+            by name, day = bin(timestamp, 1d)
+  | order by day desc, name asc
   ```
-  `sampledRows` should be `0` and `avg_itemCount` should be `1`. Each pod records one row per cron firing, including firings where ShedLock skipped the run.
+  Then check the lock-holder's own log line:
+  ```kql
+  traces
+  | where timestamp > ago(14d)
+  | where message startswith "Running JudgementBuffer scheduler"
+       or message startswith "Running ExpiredDraftStore scheduler"
+  | summarize runs = count(), pods = make_set(cloud_RoleInstance) by message, day = bin(timestamp, 1d)
+  | order by day desc
+  ```
+  With the override working, each active scheduler has `lockHolderRows = 1` and one `Running … scheduler` log per daily firing, and `sampledRows` is `0`. Adjust the `name in (...)` and `message` filters to match the schedulers in `SCHEDULER_ACTIVE_SCHEDULERS`. A run with no cases can finish in under a second, so check `maxDurationMs` too.
+- **`sampledRows = 0` on its own is not proof.** Each pod samples independently, so one pod can drop its row while the rows from other pods still show `itemCount = 1`. A dropped lock-holder row is invisible in `avg(itemCount)`. Compare against `lock_details_provider` or the processed cases.
+- **If the database shows a run but `lockHolderRows = 0` after the override is live,** something other than sampling lost the span. Turn on the agent's self-diagnostics (`"selfDiagnostics": {"level": "DEBUG", "destination": "console"}` in `lib/applicationinsights.json`) and check pod stdout after the next run.
 - **On-demand runs are not covered.** `/testing-support/run-scheduler/{name}` runs the scheduler inside that HTTP request's trace, so the request's sampling decision applies instead. Don't use it to verify the override.
 - **Other `@Scheduled` methods are not covered.** Methods outside the scheduler package, such as `CivilCcdDataMigrationScheduler`, `MetricsInstrumentationConfiguration` and `S2sSecretReadinessHealthIndicator`, still use default sampling.
 - **Camunda external task handlers need no override.** `BaseExternalTaskHandler` runs on the Camunda client's threads with no request span. Logs written outside a request are not sampled, so handler logs are already always collected.
