@@ -762,7 +762,7 @@ dependencies {
   implementation "com.azure:azure-messaging-servicebus:${versions.azureServiceBus}"
   implementation "org.apache.pdfbox:pdfbox:${versions.pdfbox}"
   implementation "org.apache.pdfbox:pdfbox-io:${versions.pdfbox}"
-  implementation "com.github.hmcts:auth-checker-lib:3.2.3"
+  implementation "com.github.hmcts:auth-checker-lib:3.2.2"
   implementation 'org.apache.poi:poi:6.0.0'
   implementation 'org.apache.poi:poi-ooxml:6.0.0'
   implementation "org.apache.httpcomponents.client5:httpclient5:${versions.httpclient5}"
