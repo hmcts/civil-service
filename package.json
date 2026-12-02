@@ -21,9 +21,9 @@
     "puppeteer": "$puppeteer",
     "basic-ftp": "6.2.6",
     "js-yaml": "5.5.0",
-    "ip-address": "10.7.6",
-    "ws": "8.23.0",
-    "glob": "14.0.6",
-    "minimatch": "11.0.9"
+    "ip-address": "10.7.7",
+    "ws": "8.23.1",
+    "glob": "15.0.0",
+    "minimatch": "11.0.10"
   }
 }
