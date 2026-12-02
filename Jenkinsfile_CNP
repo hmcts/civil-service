@@ -229,10 +229,11 @@ withPipeline(type, product, component) {
       sh """
       ./bin/validate-migration-files.sh ${env.CHANGE_BRANCH} ${env.CHANGE_TARGET} --jenkins
        """
-    }
 
-    afterFailure('highleveldatasetup') {
-      saveHighLevelDataSetupPodsLogs(product, component)
+      // PR previews only: master's data setup runs against AAT and prod, where there is no preview to read logs from
+      afterFailure('highleveldatasetup') {
+        saveHighLevelDataSetupPodsLogs(product, component)
+      }
     }
   }
 
