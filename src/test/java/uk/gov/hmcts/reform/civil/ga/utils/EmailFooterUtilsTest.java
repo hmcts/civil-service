@@ -113,6 +113,16 @@ public class EmailFooterUtilsTest {
         assertFooterItems(actual, true, true, true);
     }
 
+    @Test
+    void shouldUseConfiguredContactDetailsWhenMainCaseIsMissing() {
+        GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
+            .build().copy().isGaApplicantLip(YES).build();
+
+        Map<String, String> actual = addAllFooterItems(caseData, null, new HashMap<>(), configuration, true);
+
+        assertFooterItems(actual, true, true, false);
+    }
+
     @ParameterizedTest()
     @ValueSource(strings = {"PENDING_CASE_ISSUED", "CLOSED", "PROCEEDS_IN_HERITAGE_SYSTEM", "CASE_DISMISSED"})
     void shouldAddSpecAndUnspecContactWhenCaseInQueryNotAllowedState(String caseState) {
