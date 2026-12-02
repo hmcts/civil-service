@@ -19,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2572'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2583'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -60,7 +60,7 @@ def versions = [
   httpcore5         : '5.5',
   jackson           : '2.23.0',
   jackson3          : '3.3.0',
-  kotlin            : '2.4.21',
+  kotlin            : '2.5.0',
   log4j             : '2.26.1',
   netty             : '4.2.21.Final',
   pdfbox            : '3.0.8',
@@ -90,7 +90,7 @@ allprojects {
 
   checkstyle {
     maxWarnings = 0
-    toolVersion = '14.4.0'
+    toolVersion = '14.5.0'
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
   }
 
@@ -714,12 +714,12 @@ dependencies {
   implementation "org.springframework.cloud:spring-cloud-openfeign-core"
   implementation "com.github.hmcts:service-auth-provider-java-client:6.1.2"
   implementation "org.apache.tika:tika-core:${versions.tika}"
-  implementation "io.github.openfeign:feign-httpclient:13.18"
+  implementation "io.github.openfeign:feign-httpclient:13.19"
   implementation "org.springframework.retry:spring-retry:2.0.13"
   implementation "com.github.hmcts.java-logging:logging:8.0.0"
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
   implementation "com.github.hmcts:befta-fw:9.2.12"
-  implementation "com.github.hmcts:core-case-data-store-client:5.3.0"
+  implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
   implementation "com.github.hmcts:document-management-client:10.0.1"
   implementation "com.github.hmcts:send-letter-client:6.0.0"
   implementation "net.logstash.logback:logstash-logback-encoder:9.0"
@@ -738,7 +738,7 @@ dependencies {
   implementation "org.springframework.security:spring-security-oauth2-core"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-client"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server"
-  implementation "com.nimbusds:nimbus-jose-jwt:10.10"
+  implementation "com.nimbusds:nimbus-jose-jwt:10.11"
   implementation "io.jsonwebtoken:jjwt:0.13.0"
   implementation "com.github.hmcts:idam-java-client:4.0.0"
   implementation "org.apache.logging.log4j:log4j-api:${versions.log4j}"
@@ -757,7 +757,7 @@ dependencies {
   implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
-  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.19.0"
+  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.19.2"
   implementation "com.azure:azure-core:${versions.azureCore}"
   implementation "com.azure:azure-messaging-servicebus:${versions.azureServiceBus}"
   implementation "org.apache.pdfbox:pdfbox:${versions.pdfbox}"
