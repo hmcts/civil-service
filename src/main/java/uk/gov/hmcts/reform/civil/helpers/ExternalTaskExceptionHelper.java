@@ -7,6 +7,7 @@ import feign.RetryableException;
 import feign.Target;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import uk.gov.hmcts.reform.civil.config.ReadTimeoutAwareRetryer;
 
 import static org.apache.hc.core5.http.Method.isIdempotent;
 
@@ -41,6 +42,11 @@ public class ExternalTaskExceptionHelper {
      * {@code /events}). Any other request made by a guarded handler keeps the idempotency rule, so
      * a future call to another service inside a guarded handler is not retried by accident.
      *
+     * <p>A {@link RetryableException} is normally retryable. The exception is a read timeout on a
+     * CCD event submit made by a handler that is not guarded: the server may already have applied
+     * the event, and nothing stops a re-run from submitting it again, so it is not retried.
+     * Connect timeouts, where the request never arrived, stay retryable.
+     *
      * @param throwable      the failure raised while the task ran
      * @param isRetryGuarded true if the handler checks for already-completed work before every
      *                       non-idempotent write
@@ -48,8 +54,8 @@ public class ExternalTaskExceptionHelper {
      */
     public static boolean isRetryable(Throwable throwable, boolean isRetryGuarded) {
         for (Throwable current = throwable; current != null; current = current.getCause()) {
-            if (current instanceof RetryableException) {
-                return true;
+            if (current instanceof RetryableException retryableException) {
+                return isRetryableRetryableException(retryableException, isRetryGuarded);
             }
 
             if (current instanceof FeignException feignException && !isRetryableFeignException(feignException, isRetryGuarded)) {
@@ -62,6 +68,12 @@ public class ExternalTaskExceptionHelper {
         // seeing Holunda's RemoteProcessEngineException: the message-based check only
         // ever applied to that wrapped type and its 4xx/5xx are now classified by status.
         return true;
+    }
+
+    private static boolean isRetryableRetryableException(RetryableException exception, boolean isRetryGuarded) {
+        return isRetryGuarded
+            || !isCcdEventSubmit(exception.request())
+            || !ReadTimeoutAwareRetryer.hasReadTimeoutCause(exception);
     }
 
     private static boolean isRetryableFeignException(FeignException feignException, boolean isRetryGuarded) {

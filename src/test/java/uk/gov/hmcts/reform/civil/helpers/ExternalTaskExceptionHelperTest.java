@@ -9,6 +9,8 @@ import feign.Target;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -479,6 +481,58 @@ class ExternalTaskExceptionHelperTest {
             .isSameAs(badGateway);
         assertThat(ExternalTaskExceptionHelper.findGuardedGatewayFailure(notFound)).isNull();
         assertThat(ExternalTaskExceptionHelper.findGuardedGatewayFailure(new RuntimeException("plain"))).isNull();
+    }
+
+    private static RetryableException retryable(Request request, Throwable cause) {
+        return new RetryableException(-1, "io error", request.httpMethod(), cause, (Long) null, request);
+    }
+
+    @Test
+    void shouldNotRetryReadTimeoutOnCcdEventSubmitWhenUnguarded() {
+        RetryableException exception = retryable(post(CCD_EVENT_SUBMIT_URL), new SocketTimeoutException("Read timed out"));
+
+        assertThat(ExternalTaskExceptionHelper.isRetryable(exception)).isFalse();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(exception, false)).isFalse();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(new RuntimeException("wrapped", exception), false)).isFalse();
+    }
+
+    @Test
+    void shouldRetryReadTimeoutOnCcdEventSubmitWhenGuarded() {
+        RetryableException exception = retryable(post(CCD_EVENT_SUBMIT_URL), new SocketTimeoutException("Read timed out"));
+
+        assertThat(ExternalTaskExceptionHelper.isRetryable(exception, true)).isTrue();
+    }
+
+    @Test
+    void shouldRetryConnectTimeoutOnCcdEventSubmitWhenUnguarded() {
+        RetryableException connectTimeout = retryable(
+            post(CCD_EVENT_SUBMIT_URL), new SocketTimeoutException("Connect timed out"));
+        RetryableException refused = retryable(
+            post(CCD_EVENT_SUBMIT_URL), new ConnectException("Connection refused"));
+
+        assertThat(ExternalTaskExceptionHelper.isRetryable(connectTimeout, false)).isTrue();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(refused, false)).isTrue();
+    }
+
+    @Test
+    void shouldRetryReadTimeoutOnRequestsThatAreNotCcdEventSubmits() {
+        Request get = Request.create(Request.HttpMethod.GET, CCD_EVENT_SUBMIT_URL, Map.of(), null, null, null);
+
+        assertThat(ExternalTaskExceptionHelper.isRetryable(
+            retryable(get, new SocketTimeoutException("Read timed out")), false)).isTrue();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(
+            retryable(post("http://ccd/searchCases"), new SocketTimeoutException("Read timed out")), false)).isTrue();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(
+            retryable(postFromClient("some-other-api", null, "http://other/cases/1/events"),
+                      new SocketTimeoutException("Read timed out")), false)).isTrue();
+    }
+
+    @Test
+    void shouldRetryRetryableExceptionWithoutReadTimeoutCauseOnCcdEventSubmit() {
+        assertThat(ExternalTaskExceptionHelper.isRetryable(
+            retryable(post(CCD_EVENT_SUBMIT_URL), new java.io.IOException("Connection reset")), false)).isTrue();
+        assertThat(ExternalTaskExceptionHelper.isRetryable(
+            retryable(post(CCD_EVENT_SUBMIT_URL), null), false)).isTrue();
     }
 
     @Test

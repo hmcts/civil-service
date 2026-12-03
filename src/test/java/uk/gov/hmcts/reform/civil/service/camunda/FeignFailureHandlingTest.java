@@ -366,12 +366,26 @@ class FeignFailureHandlingTest {
         }
 
         @Test
-        void ccdEventSubmitReadTimeout_isSentOnceAndLeftToTheTaskRetry() {
+        void ccdEventSubmitReadTimeout_isSentOnceAndFailsImmediatelyWhenUnguarded() {
             firstRequestDelayMs = READ_TIMEOUT_MS * 3L;
             // what CCD answers a replay with once the event token is stale
             laterRequestStatus = 404;
 
             handler(() -> submitCcdEvent()).execute(externalTask, externalTaskService);
+
+            assertThat(requestLog)
+                .as("the event submit must not be replayed with the same token")
+                .hasSize(1);
+            verify(externalTaskService).handleFailure(eq(externalTask), anyString(), anyString(), eq(0), eq(1000L));
+            verify(completionService, never()).completeTask(any(), any(), any(), any());
+        }
+
+        @Test
+        void ccdEventSubmitReadTimeout_isSentOnceAndLeftToTheTaskRetryWhenGuarded() {
+            firstRequestDelayMs = READ_TIMEOUT_MS * 3L;
+            laterRequestStatus = 404;
+
+            guardedHandler(FeignFailureHandlingTest.this::submitCcdEvent).execute(externalTask, externalTaskService);
 
             assertThat(requestLog)
                 .as("the event submit must not be replayed with the same token")
@@ -409,19 +423,23 @@ class FeignFailureHandlingTest {
      * The CCD event submit from the ticket, through the production {@link CoreCaseDataApi} client
      * and the real Feign stack. A timed-out submit that is replayed with the same event token is
      * rejected by CCD with a 404 "No field found", which the task handler does not retry, so the
-     * case stalls. The submit must be sent once and surface as retryable instead.
+     * case stalls. The submit must be sent once and surface as a RetryableException instead.
+     * A guarded handler re-delivers the task; an unguarded one fails it without retries.
      */
     @Nested
     class CcdEventSubmit {
 
         @Test
-        void readTimeout_isSentOnceAndSurfacesAsRetryable() {
+        void readTimeout_isSentOnceAndOnlyRetriedByGuardedHandlers() {
             firstRequestDelayMs = READ_TIMEOUT_MS * 3L;
             laterRequestStatus = 404;
 
             assertThatThrownBy(FeignFailureHandlingTest.this::submitCcdEvent)
                 .isInstanceOf(RetryableException.class)
-                .satisfies(e -> assertThat(ExternalTaskExceptionHelper.isRetryable(e)).isTrue());
+                .satisfies(e -> {
+                    assertThat(ExternalTaskExceptionHelper.isRetryable(e, true)).isTrue();
+                    assertThat(ExternalTaskExceptionHelper.isRetryable(e, false)).isFalse();
+                });
 
             assertThat(requestsTo("/events")).hasSize(1);
             assertThat(requestLog).hasSize(1);
