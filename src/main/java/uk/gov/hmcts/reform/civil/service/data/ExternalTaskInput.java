@@ -26,4 +26,5 @@ public class ExternalTaskInput {
     Long requestVersion;
     LocalDateTime responseDateTime;
     String generalApplicationCaseId;
+    String generalApplicationProcessInstanceId;
 }
