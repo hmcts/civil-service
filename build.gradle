@@ -721,6 +721,7 @@ dependencies {
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
   implementation "com.github.hmcts:befta-fw:9.2.12"
   implementation "io.rest-assured:http-client-apache5"
+  implementation "io.rest-assured:json-path"
   implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
   implementation "com.github.hmcts:document-management-client:10.0.1"
   implementation "com.github.hmcts:send-letter-client:6.0.0"
