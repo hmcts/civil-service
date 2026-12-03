@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.controllers;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.hibernate.SessionFactory;
@@ -35,6 +36,9 @@ import uk.gov.hmcts.reform.draftstore.repositories.DraftStoreRepository;
 import uk.gov.hmcts.reform.draftstore.services.DraftStoreService;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -86,6 +90,9 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private DataSource dataSource;
 
     private UUID draftId;
 
@@ -615,6 +622,34 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldCreateClaimLinkAndDeleteDraftWithOneConnectionFromThePool() throws Exception {
+        draftStoreRepository.deleteAll();
+        // With every pooled connection but one held, an operation that kept a connection in an outer
+        // transaction while a REQUIRES_NEW write waited for a second would time out and fail
+        List<Connection> held = holdAllButOnePooledConnection();
+        try {
+            MvcResult created = doPost(BEARER_TOKEN, new DraftClaimRequest(null, PAYLOAD), DRAFT_CLAIMS_URL)
+                .andExpect(status().isCreated())
+                .andReturn();
+            UUID createdId = UUID.fromString(JsonPath.read(created.getResponse().getContentAsString(), "$.draftId"));
+
+            assertThat(draftStoreService.claimSubmission(createdId, USER_ID, "submission-1", DRAFT_TYPE)).isTrue();
+            assertThat(draftStoreService.linkCaseId(createdId, USER_ID, "12345", DRAFT_TYPE))
+                .hasValueSatisfying(linked -> assertThat(linked.getCaseId()).isEqualTo("12345"));
+            doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, createdId)
+                .andExpect(status().isOk());
+            doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, createdId)
+                .andExpect(status().isNoContent());
+        } finally {
+            for (Connection connection : held) {
+                connection.close();
+            }
+        }
+
+        assertThat(draftStoreRepository.count()).isZero();
+    }
+
+    @Test
     void shouldReturnConflictAndKeepCaseLinkWhenUpdateMovesDraftToAnotherCase() throws Exception {
         draftStoreRepository.deleteAll();
         OffsetDateTime now = OffsetDateTime.now();
@@ -719,6 +754,22 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
         } finally {
             statistics.setStatisticsEnabled(wasEnabled);
         }
+    }
+
+    private List<Connection> holdAllButOnePooledConnection() throws SQLException {
+        int poolSize = dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize();
+        List<Connection> held = new ArrayList<>();
+        try {
+            for (int i = 1; i < poolSize; i++) {
+                held.add(dataSource.getConnection());
+            }
+        } catch (SQLException ex) {
+            for (Connection connection : held) {
+                connection.close();
+            }
+            throw ex;
+        }
+        return held;
     }
 
     @FunctionalInterface

@@ -23,8 +23,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Draft store operations. There is no class-level transaction.
+ *
+ * <p>Writes that must commit on their own (inserts that can lose a unique race, submission claims, case
+ * links, releases, deletes) run in {@code REQUIRES_NEW} transactions in {@link DraftStoreTransactionService}.
+ * The methods here that call them are not transactional: an outer transaction would hold one pooled
+ * connection while the new transaction waited for a second, so a burst of such requests could use up the
+ * pool. Only {@link #updateDraft} and {@link #applyPaymentRetention}, which read and then write the same
+ * draft, run in a transaction of their own.
+ */
 @Service
-@Transactional
 @Slf4j
 public class DraftStoreService {
 
@@ -48,8 +57,8 @@ public class DraftStoreService {
     }
 
     /**
-     * Internal reads go through this proxy. They still join the caller's transaction;
-     * {@code readOnly} applies when the read method is the entry point.
+     * Internal reads go through this proxy, so their read-only transaction applies. They join the
+     * caller's transaction when there is one.
      */
     @Autowired
     public void setSelf(@Lazy DraftStoreService self) {
@@ -140,6 +149,12 @@ public class DraftStoreService {
         );
     }
 
+    /**
+     * Reads and updates the draft in one transaction, which holds the draft's row lock until it commits.
+     * Do not call this and a {@code DraftStoreTransactionService} write on the same draft in one
+     * transaction: the {@code REQUIRES_NEW} write would wait for that lock forever.
+     */
+    @Transactional
     public Optional<DraftStoreEntity> updateDraft(UUID draftId,
                                                   String userId,
                                                   String caseId,
@@ -318,6 +333,7 @@ public class DraftStoreService {
      * not written again. Changing the managed draft instead would flush every column on commit, including
      * a payload that a concurrent PUT may have replaced since it was read.
      */
+    @Transactional
     public Optional<DraftStoreEntity> applyPaymentRetention(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
