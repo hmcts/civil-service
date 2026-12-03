@@ -26,8 +26,9 @@ import java.util.UUID;
 
 /**
  * Seeds the local CCD stack for civil: roles, a login for each kind of civil user ({@link CivilTestUsers}) with the
- * organisational roles they hold in AAT, the CIVIL and GENERALAPPLICATION definitions, and civil's business processes
- * and work allocation DMNs in the cftlib Camunda engine.
+ * organisational roles they hold in AAT, the reference data ExUI's hearing journeys read ({@link CivilReferenceData}),
+ * the CIVIL and GENERALAPPLICATION definitions, and civil's business processes and work allocation DMNs in the cftlib
+ * Camunda engine. {@link CivilCftlibBoot} declares civil's hearings before cftlib starts.
  */
 @Slf4j
 @Component
@@ -110,8 +111,10 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
                 lib.createProfile(user.email(), "CIVIL", "CIVIL", "CASE_ISSUED");
             }
         }
-        // The judges ExUI's hearing journeys offer, from cftlib's stand-in for judicial reference data.
+        // The judges ExUI's hearing journeys offer, from cftlib's stand-in for judicial reference data, and the rest of
+        // the reference data they read.
         CivilTestUsers.judgesPersonalCodes().forEach(lib::createJudicialUser);
+        CivilReferenceData.load(lib);
         grantOrganisationalRoles(lib);
 
         File definitions = new File(System.getenv("CIVIL_CFTLIB_CCD_DEFINITIONS_DIR"));

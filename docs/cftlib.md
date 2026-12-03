@@ -26,7 +26,7 @@ Nothing reaches AAT, so no VPN is needed.
 - **CCD definitions:** the CIVIL and GENERALAPPLICATION JSON from civil-ccd-definition, with callbacks to this service. It uses `CCD_DEFINITION_BRANCH` (default `master`), or the checkout named by `CIVIL_CCD_DEFINITIONS_DIR`. Like preview, it leaves out `*-prod.json` and the shuttered authorisations.
 - **Business processes:** the BPMN files in `src/main/resources/camunda`, deployed to Camunda once it is up.
 - **Work allocation:** civil-wa-task-configuration's DMNs, deployed with the tenant `civil`. It uses `WA_TASK_CONFIGURATION_BRANCH` (default `master`), or the folder of DMNs named by `CIVIL_WA_DMNS_DIR`. cftlib delivers each case event whose definition publishes it to wa-case-event-handler, so tasks appear in Camunda and task management as they would in an environment. As in AAT, WA's system user has `caseworker-civil` and `caseworker-civil-systemupdate` (`RSE_LIB_WA_SYSTEM_USER_ROLES`), which let task management read the case to configure its tasks.
-- **Hearings:** cftlib runs HMC on the Service Bus emulator. This service calls it at `HMC_API_URL` and receives hearing updates on the `hmc-to-cft` topic, through the subscription in `src/cftlib/servicebus.json`. HMI and List Assist are a stand-in in cftlib's runtime that accepts each request. People answer the requests from its page, and tests through the cftlib API (see [Testing hearings by hand](#testing-hearings-by-hand)). ExUI's hearings calls go to this HMC, not AAT's.
+- **Hearings:** cftlib runs HMC on the Service Bus emulator. This service calls it at `HMC_API_URL` and receives hearing updates on the `hmc-to-cft` topic. `CivilCftlibBoot` declares civil as a hearings service before cftlib starts, which gives the Service Bus emulator `hmc-to-civil-subscription`, filtered to AAA7 and AAA6 as in an environment. It also makes ExUI show the Hearings tab on every CIVIL case type, general applications included, and call this service for the hearing values. HMI and List Assist are a stand-in in cftlib's runtime that accepts each request. People answer the requests from its page, and tests through the cftlib API (see [Testing hearings by hand](#testing-hearings-by-hand)). ExUI's hearings calls go to this HMC, not AAT's.
 - **Users:** a login for each kind of civil user: solicitors and their organisations' superusers, judges (district, circuit, leadership and fee-paid), hearing centre admins, legal operations, CTSC, the National Business Centre, the Welsh Language Unit, citizens, and the system update, PRD admin and case access users. They are the users civil-ccd-definition's CodeceptJS and Playwright suites sign in as, with the same emails. The login page lists them by kind, and all have the password `password`. See `src/cftlib/java/.../CivilTestUsers.java`.
   - Staff and judges hold the organisational roles `bin/shared/add-org-roles-to-users.sh` gives them in AAT and preview, so their work allocation tasks and hearing access match. A user the suites name but the script doesn't takes the roles of the user it stands in for. Startup fails if the script gives roles to a user `CivilTestUsers` doesn't create.
   - Their IDAM roles are chosen to match the access civil's definitions give each kind of user, and the role names ExUI reads a user's category from.
@@ -34,11 +34,11 @@ Nothing reaches AAT, so no VPN is needed.
 - **Stand-ins for services outside CCD:**
   - Wiremock serves [civil-wiremock-mappings](https://github.com/hmcts/civil-wiremock-mappings) (fees, Docmosis, PRD, location ref data, send-letter, SendGrid and more), plus the stubs in `src/cftlib/wiremock` for GOV.UK Notify and the payments service request.
   - ExUI's reference data comes from cftlib's [reference data stand-in](https://github.com/hmcts/rse-cft-lib#reference-data), which `hmc` brings:
-    - the lists of values (hearing types, case types, facilities, judge types, cancellation reasons and more) and case flags in `src/cftlib/refdata`, in the shape rd-commondata-api returns;
-    - civil-wiremock-mappings' court venues and hearing channels, which `startCftlibWiremock` adds;
+    - the lists of values (hearing types, case types, facilities, judge types, cancellation reasons and more) and case flags in `CivilReferenceData`;
+    - civil-wiremock-mappings' court venues and hearing channels, which `CivilReferenceData` reads from the copy `startCftlibWiremock` writes;
     - the local judges, with the personal codes in `CivilTestUsers`.
 
-    To change a list, edit its file under `src/cftlib/refdata`; the stand-in reads it on each request. A list ExUI asks for that no file has is empty.
+    To change a list, change `CivilReferenceData`. A devtools restart applies it. A list ExUI asks for that it doesn't give is empty.
   - cftlib's runtime stands in for dm-store, keeping documents as files under `build/cftlib/dm-store`, and answers IDAM's `/loginUser`, which civil's Playwright tests sign in with and the IDAM simulator lacks.
 
 Everything under `src/cftlib` runs only under cftlib. It holds configuration, and stand-ins only for what is particular to civil, such as its GOV.UK Notify client.
@@ -55,6 +55,7 @@ Everything under `src/cftlib` runs only under cftlib. It holds configuration, an
 - a hearing HMI cannot list makes this service trigger `REVIEW_HEARING_EXCEPTION`, whose work allocation task is created and configured;
 - `CASE_PROCEEDS_IN_CASEMAN` cancels that task, and wa-task-monitor's termination job terminates it;
 - a listed hearing makes this service trigger `UPDATE_NEXT_HEARING_DETAILS`, whose callback reads the hearing back from HMC, and work allocation reconfigures the case's tasks.
+- ExUI lists CIVIL for every case type in the configuration that decides where it shows the Hearings tab.
 
 `CivilIntegrationsCftlibTest` holds these journeys. Its cases are written straight into the data store with only the fields the events read, so they start part way through a claim.
 

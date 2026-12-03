@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.civil.service.UserService;
 import uk.gov.hmcts.rse.ccd.lib.Database;
 import uk.gov.hmcts.rse.ccd.lib.test.CftlibTest;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -177,8 +178,9 @@ class CivilCftlibTest extends CftlibTest {
     }
 
     /**
-     * The reference data ExUI's hearing journeys read, which cftlib's refData stand-in serves from src/cftlib/refdata
-     * and civil-wiremock-mappings, keyed as this service looks it up.
+     * The reference data ExUI's hearing journeys read, which {@link CivilReferenceData} gives cftlib's refData
+     * stand-in, from civil-wiremock-mappings for the court venues and hearing channels, keyed as this service looks it
+     * up.
      */
     @Test
     @SneakyThrows
@@ -207,6 +209,39 @@ class CivilCftlibTest extends CftlibTest {
         // The judge a hearing names is one who can sign in.
         assertThat(mapper.readTree(judges.body()).findValuesAsText("idamId"))
             .containsExactly(userInfo("DJ.Amy.Powell@ejudiciary.net").path("uid").asText());
+    }
+
+    /**
+     * ExUI shows the Hearings tab for the jurisdictions and case types its UI configuration lists. Its own list has
+     * CIVIL only for the CIVIL case type, and {@link CivilCftlibBoot}'s hearings service adds every case type, so
+     * general applications get the tab too.
+     */
+    @Test
+    @SneakyThrows
+    void exuiShowsTheHearingsTabForEveryCivilCaseType() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:3000/external/config/ui/")).build();
+        HttpResponse<String> response = null;
+        // ExUI may still be starting in its container.
+        for (int attempt = 0; attempt < 90 && (response == null || response.statusCode() != 200); attempt++) {
+            if (attempt > 0) {
+                Thread.sleep(2000);
+            }
+            try {
+                response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (IOException e) {
+                response = null;
+            }
+        }
+        assertThat(response).isNotNull();
+        assertThat(response.statusCode()).isEqualTo(200);
+        List<String> civilCaseTypes = new ArrayList<>();
+        for (JsonNode variation : mapper.readTree(response.body())
+            .at("/hearingJurisdictionConfig/hearingJurisdictions/.+")) {
+            if ("CIVIL".equals(variation.path("jurisdiction").asText())) {
+                variation.path("includeCaseTypes").forEach(caseType -> civilCaseTypes.add(caseType.asText()));
+            }
+        }
+        assertThat(civilCaseTypes).contains("CIVIL", ".+");
     }
 
     @SneakyThrows
