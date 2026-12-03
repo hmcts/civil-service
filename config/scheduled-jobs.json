@@ -40,6 +40,9 @@
       "EVIDENCE_UPLOAD_CHECK"
     ]
   },
+  "ExpiredDraftStoreScheduler": {
+    "purpose": "Deletes expired draft-store records in batches."
+  },
   "Full admit pay immediately no payment scheduler": {
     "purpose": "Escalates full-admit cases where an immediate payment was promised but not received.",
     "springScheduler": "FullAdmitPayImmediatelyNoPaymentFromDefendant",
@@ -121,7 +124,7 @@
     "purpose": "Retries failed external incident tasks each night."
   },
   "Incident retry scheduler (hourly, guarded topics)": {
-    "purpose": "Retries incidents on retry guarded topics raised in the last 70 minutes, hourly 06:00–21:00."
+    "purpose": "Retries incidents on retry guarded topics raised in the last 70 minutes, hourly 06:00–21:00 UTC (07:00–22:00 UK time during BST)."
   },
   "Judgement buffer scheduler": {
     "purpose": "Processes default judgement requests once the judgement buffer period has expired.",
