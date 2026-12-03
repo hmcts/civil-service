@@ -124,7 +124,7 @@ The framework supports an interceptor pipeline that executes before scheduled ta
 
 #### Key Features:
 - **`SchedulerInterceptorResolver`**: Automatically discovers and merges compatible default interceptors (beans implementing `DefaultSchedulerInterceptor<T>`) with task-specific interceptors configured on `ScheduledTaskConfiguration`.
-- **Default vs. Custom Interceptors**: 
+- **Default vs. Custom Interceptors**:
   - **Default Interceptors**: Implement `DefaultSchedulerInterceptor<T>` (e.g., `OnGoingBusinessProcessCheck`) and are automatically injected into all compatible tasks unless `useDefaultInterceptors(false)` is set.
   - **Custom Interceptors**: Implement `SchedulerInterceptor<T>` and are supplied explicitly per task configuration via `.interceptors(List.of(...))`.
 - **`OnGoingBusinessProcessCheck`**: The standard default interceptor (order: 1) for `CaseDetails`. It checks whether an ongoing business process is active (e.g., an unfinished Camunda task) for both standard Civil (`CaseData`) and General Application (`GeneralApplicationCaseData`) cases using `CaseTypeIdentifier`. When an active process is found, it records diagnostic properties (`businessProcessStatus`, `camundaEvent`, `activityId`, `processInstanceId`, `businessProcessReadyOn`) in the `InterceptorContext` and throws a `TaskAbortedException` with `AbortCategory.ONGOING_BUSINESS_PROCESS`.
@@ -210,3 +210,39 @@ export SCHEDULER_ACTIVE_SCHEDULERS=""
 | `default-back-pressure.delayReductionOnSuccess` | Delay removed after a successful case. | `PT0.1S` | `DEFAULT_BACK_PRESSURE_DELAY_REDUCTION_ON_SUCCESS` |
 | `default-back-pressure.slowCaseThreshold` | Case processing duration treated as slow. | `PT2S` | `DEFAULT_BACK_PRESSURE_SLOW_CASE_THRESHOLD` |
 | `search.<scheduler-key>.pageSize` | Search page size for paginated queries. | `50` | `SEARCH_PAGE_SIZE_<KEY>` |
+
+## Application Insights Sampling
+
+The Application Insights Java agent (version pinned in the `Dockerfile`) applies rate-limited sampling by default, about 5 operations a second. Each `@Scheduled` run is its own operation: a root `request` span, for example `JudgementBufferScheduler.runScheduledTask`. Its logs and `ScheduledEventTracker` custom events are kept or dropped together with that operation. Before the override below, a sampled-out run left no trace in Application Insights, even though it ran.
+
+`lib/applicationinsights.json` therefore has a sampling override under `preview.sampling.overrides`. It keeps 100% of `request` telemetry whose `code.namespace` (the scheduled class) matches `uk\.gov\.hmcts\.reform\.civil\.scheduler\..*`. Any scheduler added under `uk.gov.hmcts.reform.civil.scheduler` is covered automatically, including the ShedLock CGLIB proxy class names. `ApplicationInsightsSamplingConfigTest` guards the override.
+
+Points to be aware of:
+- **Every pod records a request row on every cron firing.** The span starts when Spring fires the cron, before the ShedLock proxy and before the `isSpringSchedulerEnabled` check in `ScheduledTaskRunner`. So a row is recorded even when ShedLock skips the run, and even for schedulers not listed in `SCHEDULER_ACTIVE_SCHEDULERS`. Those rows last a few milliseconds and contain no work or logs. For an active scheduler, only one row per firing matters: the lock-holder's, which does the work and writes the logs.
+- **`code.*` attributes are never exported.** The agent strips them before sending, so `code.namespace` never appears in `customDimensions`, even when the override matches. You can't confirm the match from the portal, so check the lock-holder rows of the active schedulers instead. Run duration tells them apart: the lock-holder run takes seconds, a ShedLock skip takes milliseconds.
+  ```kql
+  requests
+  | where timestamp > ago(14d)
+  | where name in ("JudgementBufferScheduler.runScheduledTask", "ExpiredDraftStoreScheduler.runScheduledTask")
+  | summarize rows = count(), sampledRows = countif(itemCount > 1),
+              lockHolderRows = countif(duration > 1000), maxDurationMs = max(duration)
+            by name, day = bin(timestamp, 1d)
+  | order by day desc, name asc
+  ```
+  Then check the lock-holder's own log line:
+  ```kql
+  traces
+  | where timestamp > ago(14d)
+  | where message startswith "Running JudgementBuffer scheduler"
+       or message startswith "Running ExpiredDraftStore scheduler"
+  | summarize runs = count(), pods = make_set(cloud_RoleInstance) by message, day = bin(timestamp, 1d)
+  | order by day desc
+  ```
+  With the override working, each active scheduler has `lockHolderRows = 1` and one `Running … scheduler` log per daily firing, and `sampledRows` is `0`. Adjust the `name in (...)` and `message` filters to match the schedulers in `SCHEDULER_ACTIVE_SCHEDULERS`. A run with no cases can finish in under a second, so check `maxDurationMs` too.
+- **`sampledRows = 0` on its own is not proof.** Each pod samples independently, so one pod can drop its row while the rows from other pods still show `itemCount = 1`. A dropped lock-holder row is invisible in `avg(itemCount)`. Compare against `lock_details_provider` or the processed cases.
+- **If the database shows a run but `lockHolderRows = 0` after the override is live,** something other than sampling lost the span. Turn on the agent's self-diagnostics (`"selfDiagnostics": {"level": "DEBUG", "destination": "console"}` in `lib/applicationinsights.json`) and check pod stdout after the next run.
+- **On-demand runs are not covered.** `/testing-support/run-scheduler/{name}` runs the scheduler inside that HTTP request's trace, so the request's sampling decision applies instead. Don't use it to verify the override.
+- **Camunda-triggered runs (`TriggerSchedulerExternalTaskHandler`) are not covered by the override.** When triggered via Camunda (topic `TRIGGER_SCHEDULER`, `trigger_scheduler.bpmn`), `SchedulerRegistry.runScheduler` executes `runScheduledTask` on `asyncHandlerExecutor` from a Camunda client thread. There is no request span, so the sampling override does not apply. Its logs are still collected (logs outside a request are not sampled), but downstream calls (e.g. CCD calls) are sampled as separate root operations.
+- **Other `@Scheduled` methods are not covered.** Methods outside the scheduler package, such as `CivilCcdDataMigrationScheduler`, `MetricsInstrumentationConfiguration` and `S2sSecretReadinessHealthIndicator`, still use default sampling.
+- **Camunda external task handlers need no override.** `BaseExternalTaskHandler` runs on the Camunda client's threads with no request span. Logs written outside a request are not sampled, so handler logs are already always collected.
+- **If the attribute key changes, the override silently stops matching.** This happens, for example, when `OTEL_SEMCONV_STABILITY_OPT_IN` includes `code`, which switches the agent to `code.function.name`. You can check the match locally by running a `@Scheduled` class under the 3.7.x agent with the override set to `0`. Its requests and logs should stop arriving at a local ingestion endpoint, while a control class in another package still reports.
