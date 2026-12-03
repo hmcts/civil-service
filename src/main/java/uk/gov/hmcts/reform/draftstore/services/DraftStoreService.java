@@ -309,6 +309,13 @@ public class DraftStoreService {
         return payload == null || payload.isEmpty();
     }
 
+    /**
+     * Shortens the draft's expiry to the payment window with one targeted UPDATE of
+     * {@code expires_at} and {@code updated_at}, in the caller's transaction. That UPDATE clears the
+     * persistence context, so the loaded draft is detached and the values set on it for the response are
+     * not written again. Changing the managed draft instead would flush every column on commit, including
+     * a payload that a concurrent PUT may have replaced since it was read.
+     */
     public Optional<DraftStoreEntity> applyPaymentRetention(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
@@ -320,13 +327,8 @@ public class DraftStoreService {
             if (!paymentExpiresAt.isBefore(draft.getExpiresAt())) {
                 return draft;
             }
-            draftStoreTransactionService.updateExpiresAtInNewTransaction(
-                draftId,
-                userId,
-                draftType,
-                paymentExpiresAt,
-                now
-            );
+            log.info("Updating expiresAt for draft type={} draftId={}", draftType, draftId);
+            draftStoreRepository.updateExpiresAt(draftId, userId, draftType, paymentExpiresAt, now);
             draft.setExpiresAt(paymentExpiresAt);
             draft.setUpdatedAt(now);
             return draft;

@@ -606,6 +606,25 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
             .isNotBlank();
     }
 
+    @Test
+    void shouldWriteOnlyTheExpiryWhenApplyingPaymentRetention() throws Exception {
+        EntityStatistics draftStatistics = recordDraftStatistics(() ->
+            doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, draftId)
+                .andExpect(status().isOk())
+        );
+
+        // The expiry is written by one targeted UPDATE, which entity statistics do not count. Changing the
+        // loaded draft as well used to flush a second, whole-row UPDATE on commit, writing back the payload
+        // as it was when this request read it.
+        assertThat(draftStatistics.getLoadCount()).isEqualTo(1);
+        assertThat(draftStatistics.getUpdateCount()).isZero();
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getExpiresAt()).isEqualTo(
+            DraftStoreService.calculateExpiresAt(after.getUpdatedAt(), PAYMENT_RETENTION_DAYS)
+        );
+        assertThat(after.getPayload()).containsEntry("step", "active-test");
+    }
+
     private ResultActions doDraftPut(String authorisation, DraftClaimRequest request, UUID draftClaimId)
         throws Exception {
         return mockMvc.perform(

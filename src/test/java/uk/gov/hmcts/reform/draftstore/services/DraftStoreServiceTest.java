@@ -288,7 +288,7 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
-            when(draftStoreTransactionService.updateExpiresAtInNewTransaction(
+            when(draftStoreRepository.updateExpiresAt(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -310,13 +310,15 @@ class DraftStoreServiceTest {
                     DRAFT_TYPE.getPaymentRetentionDays()
                 )
             );
-            verify(draftStoreTransactionService).updateExpiresAtInNewTransaction(
+            verify(draftStoreRepository).updateExpiresAt(
                 DRAFT_ID,
                 USER_ID,
                 DRAFT_TYPE,
                 result.get().getExpiresAt(),
                 result.get().getUpdatedAt()
             );
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+            verifyNoInteractions(draftStoreTransactionService);
         }
 
         @Test
@@ -350,6 +352,7 @@ class DraftStoreServiceTest {
 
             assertThat(result).contains(existingDraft);
             assertThat(existingDraft.getExpiresAt()).isEqualTo(soonExpiry);
+            verify(draftStoreRepository, never()).updateExpiresAt(any(), any(), any(), any(), any());
             verifyNoInteractions(draftStoreTransactionService);
         }
 
