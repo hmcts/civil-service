@@ -85,6 +85,15 @@ the demo spreadsheets, with the environment's callback URL, for an import by han
 hand lasts only until the next civil-service master build reaches prod. Both scripts refuse to run until
 `SOURCE_OF_TRUTH` is here. Until then, use the scripts of the same name in civil-ccd-definition.
 
+## UI journeys on definition PRs
+
+A PR that changes `civil/`, `generalapplication/` or `exclusions.json` also runs civil-ccd-definition's
+own PR checks: its UI journeys, tagged `@civil-ccd-master-pr-smoke` and `@civil-ccd-pr`. Other PRs run only
+civil-service's API journeys. `Jenkinsfile_CNP` compares the PR with its merge base and sets
+`PLAYWRIGHT_RUN_CIVIL_CCD_PR_TESTS=true`. The runner scripts, which come from civil-ccd-definition with
+the rest of the test code, then add those projects to the same Playwright run, so the two sets share its
+workers. A `pr_ft_pw_` label still picks the functional tests on its own.
+
 ## Definition specs
 
 `test/` holds civil-ccd-definition's mocha specs from `e2e/tests/unit`. They check the JSON for
