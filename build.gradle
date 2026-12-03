@@ -19,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2587'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2588'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -1164,6 +1164,8 @@ dependencies {
 
 tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
+  // cftlib runs every service in one Java 21 JVM by default, which can't load this service's Java 25 classes.
+  javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 
@@ -1173,14 +1175,18 @@ tasks.withType(CftlibExec).configureEach {
   features 'wa', 'hmc'
   // As in AAT, WA's system user reads civil's cases through civil's own roles.
   environment 'RSE_LIB_WA_SYSTEM_USER_ROLES', 'caseworker-civil,caseworker-civil-systemupdate'
-  environment 'RSE_LIB_SERVICEBUS_CONFIG', file('src/cftlib/servicebus.json').path
   // The shared cftlib database volume other services' cftlib runs create, as dtsse-ccd-config-generator's e2e does.
   environment 'POSTGRES_VERSION', '15'
   environment 'RSE_LIB_ADDITIONAL_DATABASES', 'cmc'
   environment 'XUI_JURISDICTIONS', 'CIVIL'
+  // civil-wiremock-mappings, as startCftlibWiremock writes it, whose court venues and hearing channels
+  // CivilReferenceData gives cftlib's refData stand-in, so they stay as civil's other environments have them.
+  environment 'CIVIL_CFTLIB_WIREMOCK_DIR', cftlibDir.get().dir('wiremock').asFile.path
   environment 'CIVIL_CFTLIB_CCD_DEFINITIONS_DIR', definitions
   environment 'CIVIL_CFTLIB_CCD_TEMPLATE', cftlibDir.get().file('ccd-template.xlsx').asFile.path
   environment 'CIVIL_CFTLIB_CAMUNDA_DIR', file('src/main/resources').path
+  // The organisational roles civil's test users hold in AAT and preview, which the local users are given too.
+  environment 'CIVIL_CFTLIB_ORG_ROLES_SCRIPT', file('bin/shared/add-org-roles-to-users.sh').path
   environment 'CIVIL_CFTLIB_WA_DMNS_DIR', System.getenv('CIVIL_WA_DMNS_DIR') ?: cftlibDir.get().dir('wa-dmn').asFile.path
 
   // This service
@@ -1221,6 +1227,9 @@ tasks.withType(CftlibExec).configureEach {
   environment 'HMC_HEARINGS_TOPIC_NAME', 'hmc-to-cft'
   environment 'HMC_HEARINGS_TOPIC_SUBSCRIPTION_NAME', 'hmc-to-civil-subscription'
   environment 'STITCHING_API_ENABLED', 'false'
+  // As in preview and AAT: civil-ccd-definition's API tests assign case roles and wait on business processes
+  // through the testing-support endpoints.
+  environment 'TESTING_SUPPORT_ENABLED', 'true'
   // Robotics emails go to SendGrid, which civil-wiremock-mappings stubs; test mode sends them over plain HTTP.
   environment 'SENDGRID_API_KEY', 'cftlib'
   environment 'SENDGRID_HOST', 'localhost:8765'
