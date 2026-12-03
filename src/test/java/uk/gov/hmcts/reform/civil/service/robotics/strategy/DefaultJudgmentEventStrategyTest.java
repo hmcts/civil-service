@@ -69,6 +69,11 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
+    void supportsReturnsFalseWhenCaseDataIsNull() {
+        assertThat(strategy.supports(null)).isFalse();
+    }
+
+    @Test
     void supportsReturnsFalseWhenDefendantDetailsMissing() {
         assertThat(strategy.supports(CaseDataBuilder.builder().build())).isFalse();
     }

@@ -335,4 +335,64 @@ public class JudgmentsOnlineHelperTest {
     void hasGrantedJudgmentIsFalseWhenCaseDataIsNull() {
         assertThat(JudgmentsOnlineHelper.hasGrantedJudgment(null)).isFalse();
     }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsTrueWhileTheJudgmentIsRequested() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isTrue();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsTrueWhileTheJudgmentIsPendingIssue() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isTrue();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseOnceTheJudgmentIsIssued() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isFalse();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseWhenThereIsNoJudgmentRecord() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(CaseDataBuilder.builder().build())).isFalse();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseWhenCaseDataIsNull() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(null)).isFalse();
+    }
+
+    @Test
+    void hasGrantedJudgmentIsFalseForEveryUngrantedState() {
+        for (JudgmentState state : new JudgmentState[]{JudgmentState.REQUESTED, JudgmentState.PENDING_ISSUE}) {
+            CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+                .activeJudgment(new JudgmentDetails().setState(state))
+                .build();
+
+            assertThat(JudgmentsOnlineHelper.hasGrantedJudgment(caseData)).isFalse();
+        }
+    }
+
+    @Test
+    void hasGrantedJudgmentIsTrueForStatesBeyondIssued() {
+        for (JudgmentState state : new JudgmentState[]{JudgmentState.ISSUED, JudgmentState.MODIFIED,
+            JudgmentState.SATISFIED, JudgmentState.CANCELLED}) {
+            CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+                .activeJudgment(new JudgmentDetails().setState(state))
+                .build();
+
+            assertThat(JudgmentsOnlineHelper.hasGrantedJudgment(caseData)).isTrue();
+        }
+    }
 }
