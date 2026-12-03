@@ -398,7 +398,7 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
     }
 
     @Test
-    void shouldReturnNotFoundWhenDraftIsExpired() throws Exception {
+    void shouldNotReturnExpiredDraftByIdOrForCase() throws Exception {
         draftStoreRepository.deleteById(draftId);
         OffsetDateTime expiredDate = OffsetDateTime.now().minusDays(RETENTION_DAYS + 1);
         draftStoreRepository.save(draftResponse(
@@ -412,7 +412,7 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
             .andExpect(status().isNotFound());
 
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNoContent());
     }
 
     @Test
