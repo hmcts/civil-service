@@ -1,6 +1,9 @@
 package uk.gov.hmcts.reform.civil.controllers;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +73,9 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private DraftClaimService draftClaimService;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private UUID draftId;
 
@@ -376,6 +382,27 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
         assertThat(updatedEntity.getCreatedAt()).isEqualTo(initialCreatedAt);
         assertThat(updatedEntity.getExpiresAt()).isEqualTo(initialExpiresAt);
+    }
+
+    @Test
+    void shouldReadAndWriteTheDraftOnceWhenDraftIsUpdated() throws Exception {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        try {
+            doDraftPut(BEARER_TOKEN, new DraftClaimRequest(null, Map.of("step", "updated-step")), draftId)
+                .andExpect(status().isOk());
+
+            // One SELECT to load the owned draft and one UPDATE. Saving through a new transaction used to
+            // merge (a second SELECT and UPDATE) and then flush the same dirty entity again on commit.
+            assertThat(statistics.getEntityUpdateCount()).isEqualTo(1);
+            assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+
+        assertThat(draftStoreRepository.findById(draftId).orElseThrow().getPayload())
+            .extracting("step").isEqualTo("updated-step");
     }
 
     @Test
