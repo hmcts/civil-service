@@ -1164,6 +1164,8 @@ dependencies {
 
 tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
+  // cftlib runs every service in one Java 21 JVM by default, which can't load this service's Java 25 classes.
+  javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 

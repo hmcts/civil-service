@@ -76,6 +76,14 @@ final class CivilTestUsers {
         user(JUDGES, "Local", "Judge", "judge-civil-02@example.com", JUDGE),
         user(JUDGES, "Leadership", "Judge", "EMP47622@ejudiciary.net", JUDGE),
         user(JUDGES, "Fee-paid", "Judge", "49932114EMP-@ejudiciary.net", JUDGE),
+        // District judges, one per region, that bin/shared/add-org-roles-to-users.sh gives roles to.
+        user(JUDGES, "District Judge", "Region 1", "judge_reg1@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 2", "judge_reg2@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 3", "judge_reg3@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 4", "judge_reg4@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 5", "judge_reg5@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 6", "judge_reg6@hmcts.net", JUDGE),
+        user(JUDGES, "District Judge", "Region 7", "judge_reg7@hmcts.net", JUDGE),
 
         user(HEARING_CENTRE_ADMINS, "Civil", "Admin", "civil-admin@mailnesia.com", ADMIN),
         user(HEARING_CENTRE_ADMINS, "Hearing Centre Admin", "Region 1", "hearing_center_admin_reg1@justice.gov.uk",
@@ -203,7 +211,14 @@ final class CivilTestUsers {
         Map.entry("DJ.Angel.Morgan@ejudiciary.net", "9000006"),
         Map.entry("judge-civil-02@example.com", "9000007"),
         Map.entry("EMP47622@ejudiciary.net", "47622"),
-        Map.entry("49932114EMP-@ejudiciary.net", "49932114")
+        Map.entry("49932114EMP-@ejudiciary.net", "49932114"),
+        Map.entry("judge_reg1@hmcts.net", "9000011"),
+        Map.entry("judge_reg2@hmcts.net", "9000012"),
+        Map.entry("judge_reg3@hmcts.net", "9000013"),
+        Map.entry("judge_reg4@hmcts.net", "9000014"),
+        Map.entry("judge_reg5@hmcts.net", "9000015"),
+        Map.entry("judge_reg6@hmcts.net", "9000016"),
+        Map.entry("judge_reg7@hmcts.net", "9000017")
     );
 
     private CivilTestUsers() {
