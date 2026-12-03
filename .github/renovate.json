@@ -57,8 +57,8 @@
         "net.bytebuddy:byte-buddy",
         "net.bytebuddy:byte-buddy-agent"
       ],
-      "allowedVersions": "!/^1\\.18\\.1[67](-|$)/",
-      "description": "Byte Buddy 1.18.16 and 1.18.17 stop Mockito mocking CaseData on Java 25 ('Could not modify all classes'), aborting EventHistoryMapperTest. 1.18.15 fails the same way (ASM LimitExceededException: Too many operations). Later versions are still offered, in their own Byte Buddy group, so CI can confirm a fix"
+      "allowedVersions": "!/^1\\.18\\.1[5-7](-|$)/",
+      "description": "Byte Buddy 1.18.16 and 1.18.17 stop Mockito mocking CaseData on Java 25 ('Could not modify all classes'), aborting EventHistoryMapperTest. 1.18.15 fails the same way (ASM LimitExceededException: Too many operations), so 1.18.15 to 1.18.17 (and their -jdk5 variants) are excluded (#8723). Later versions are still offered, in their own Byte Buddy group, so CI can confirm a fix"
     },
     {
       "matchDatasources": [
