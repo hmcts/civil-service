@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -620,23 +621,23 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
      * Counts Hibernate work on {@link DraftStoreEntity} only. The statistics belong to the whole
      * SessionFactory, which other threads share (schedulers, async handlers), but none of them load or
      * update draft entities. The previous statistics setting is restored for later tests in the fork.
+     *
+     * <p>{@code request} is a {@link Callable} rather than a nested functional interface on purpose: Gradle
+     * deals test class files out to the CI forks in turn, so one extra class file here changes which fork
+     * runs every class after it. The forks share one database in CI, and the dashboard tests then run in
+     * both at once and delete each other's rows.
      */
-    private EntityStatistics recordDraftStatistics(ThrowingRunnable request) throws Exception {
+    private EntityStatistics recordDraftStatistics(Callable<?> request) throws Exception {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         boolean wasEnabled = statistics.isStatisticsEnabled();
         statistics.setStatisticsEnabled(true);
         statistics.clear();
         try {
-            request.run();
+            request.call();
             return statistics.getEntityStatistics(DraftStoreEntity.class.getName());
         } finally {
             statistics.setStatisticsEnabled(wasEnabled);
         }
-    }
-
-    @FunctionalInterface
-    private interface ThrowingRunnable {
-        void run() throws Exception;
     }
 
     private DraftStoreEntity saveInProgressDraft(UUID id) {
