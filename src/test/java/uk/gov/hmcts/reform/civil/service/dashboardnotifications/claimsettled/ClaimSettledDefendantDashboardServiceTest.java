@@ -99,6 +99,30 @@ class ClaimSettledDefendantDashboardServiceTest {
     }
 
     @Test
+    void shouldRecordScenarioAndInactiveGAItemsWhenCaseManagementLocationIsNull() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .respondent1Represented(YesOrNo.NO)
+            .ccdCaseReference(1234L)
+            .caseManagementLocation(null)
+            .build();
+
+        when(featureToggleService.isLocationWhiteListed(null)).thenReturn(false);
+
+        service.notifyClaimSettled(caseData, AUTH_TOKEN);
+
+        verify(dashboardNotificationService).deleteByReferenceAndCitizenRole("1234", "DEFENDANT");
+        verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate(
+            "1234", "DEFENDANT", "Application.View"
+        );
+        verify(dashboardScenariosService).recordScenarios(
+            eq(AUTH_TOKEN),
+            eq(SCENARIO_AAA6_CLAIMANT_INTENT_CLAIM_SETTLE_EVENT_DEFENDANT.getScenario()),
+            eq("1234"),
+            any(ScenarioRequestParams.class)
+        );
+    }
+
+    @Test
     void shouldSkipRepresentedDefendant() {
         CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
             .respondent1Represented(YesOrNo.YES)

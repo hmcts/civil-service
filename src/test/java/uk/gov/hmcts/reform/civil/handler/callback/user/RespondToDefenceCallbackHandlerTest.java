@@ -1791,22 +1791,22 @@ class RespondToDefenceCallbackHandlerTest extends BaseCallbackHandlerTest {
         }
     }
 
-        @Test
-        void shouldNotThrowNullPointerException_whenCaseManagementLocationIsNull() {
-            CaseData caseData = CaseDataBuilder.builder()
-                .atStateApplicantRespondToDefenceAndProceed()
-                .build();
-            caseData.setCaseManagementLocation(null);
+    @Test
+    void shouldNotThrowNullPointerException_whenCaseManagementLocationIsNull() {
+        CaseData caseData = CaseDataBuilder.builder()
+            .atStateApplicantRespondToDefenceAndProceed()
+            .build();
+        caseData.setCaseManagementLocation(null);
 
-            var params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+        var params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            assertThatCode(() -> handler.handle(params)).doesNotThrowAnyException();
+        assertThatCode(() -> handler.handle(params)).doesNotThrowAnyException();
 
-            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
-            assertThat(response.getErrors()).isNullOrEmpty();
-            assertThat(response.getData()).extracting("businessProcess")
-                .extracting("status", "camundaEvent")
-                .containsExactly(READY.name(), CLAIMANT_RESPONSE.name());
-        }
+        assertThat(response.getErrors()).isNullOrEmpty();
+        assertThat(response.getData()).extracting("businessProcess")
+            .extracting("status", "camundaEvent")
+            .containsExactly(READY.name(), CLAIMANT_RESPONSE.name());
+    }
 }

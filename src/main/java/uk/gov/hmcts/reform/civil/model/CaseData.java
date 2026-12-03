@@ -1682,4 +1682,11 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
             && (ClaimTypeUnspec.DAMAGES_AND_OTHER_REMEDY.equals(this.getClaimTypeUnSpec())
             || ClaimTypeUnspec.HOUSING_DISREPAIR.equals(this.getClaimTypeUnSpec()));
     }
+
+    @JsonIgnore
+    public static String baseLocationOf(CaseData caseData) {
+        return Optional.ofNullable(caseData.getCaseManagementLocation())
+            .map(CaseLocationCivil::getBaseLocation)
+            .orElse(null);
+    }
 }
