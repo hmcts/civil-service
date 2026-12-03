@@ -1,6 +1,6 @@
 #!groovy
 
-@Library("Infrastructure@2.15.0")
+@Library("Infrastructure@2.16.0")
 
 import uk.gov.hmcts.contino.AppPipelineConfig
 import uk.gov.hmcts.contino.AppPipelineDsl
@@ -132,6 +132,24 @@ def runCcdDefinitionSpecs() {
   }
 }
 
+// A PR that changes the CCD definitions also runs civil-ccd-definition's own PR checks, its UI journeys
+// (@civil-ccd-master-pr-smoke and @civil-ccd-pr), alongside this repo's. The Playwright runner scripts come from
+// civil-ccd-definition with the rest of the test code (bin/pull-latest-civil-ccd-files.sh) and read
+// PLAYWRIGHT_RUN_CIVIL_CCD_PR_TESTS. Compared with the merge base, as previewCheckRequired() does.
+def ccdDefinitionsChanged() {
+  def definitionPaths = 'ccd-definition/civil ccd-definition/generalapplication ccd-definition/exclusions.json'
+  sh 'git fetch --no-tags origin "refs/heads/$CHANGE_TARGET"'
+  def base = sh(script: 'git merge-base HEAD FETCH_HEAD', returnStdout: true).trim()
+  def changed = sh(script: "git diff --name-only ${base} HEAD -- ${definitionPaths}", returnStdout: true).readLines()
+  if (changed.isEmpty()) {
+    echo 'No CCD definition changes: running only the civil-service Playwright tests'
+    return false
+  }
+  echo "${changed.size()} CCD definition file(s) changed: running civil-ccd-definition's PR checks too. The first 10:"
+  sh "git diff --name-only ${base} HEAD -- ${definitionPaths} | head -n 10"
+  return true
+}
+
 withPipeline(type, product, component) {
   pipelineConf = config
   disableLegacyDeployment()
@@ -181,7 +199,7 @@ withPipeline(type, product, component) {
 
     setPreviewUrls(product, component)
 
-    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER, AppPipelineDsl.PactRoles.CONSUMER_DEPLOY_CHECK])
   }
 
   // Every branch's before('build') steps go here. The library keeps one closure per hook, so a second
@@ -229,10 +247,11 @@ withPipeline(type, product, component) {
       sh """
       ./bin/validate-migration-files.sh ${env.CHANGE_BRANCH} ${env.CHANGE_TARGET} --jenkins
        """
-    }
 
-    afterFailure('highleveldatasetup') {
-      saveHighLevelDataSetupPodsLogs(product, component)
+      // PR previews only: master's data setup runs against AAT and prod, where there is no preview to read logs from
+      afterFailure('highleveldatasetup') {
+        saveHighLevelDataSetupPodsLogs(product, component)
+      }
     }
   }
 
@@ -270,7 +289,7 @@ withPipeline(type, product, component) {
       runStagingHighLevelDataSetup()
     }
 
-    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+    enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER, AppPipelineDsl.PactRoles.CONSUMER_DEPLOY_CHECK])
   }
 
   onDemo {
@@ -316,6 +335,7 @@ withPipeline(type, product, component) {
   }
 
   before('smoketest:preview') {
+    env.PLAYWRIGHT_RUN_CIVIL_CCD_PR_TESTS = ccdDefinitionsChanged().toString()
     copyPrevPlaywrightLastRunAndTestFilesReport()
   }
 
