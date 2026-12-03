@@ -24,7 +24,6 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.FixedCosts;
 import uk.gov.hmcts.reform.civil.model.Party;
-import uk.gov.hmcts.reform.civil.model.breathing.BreathingSpaceEnterInfo;
 import uk.gov.hmcts.reform.civil.model.breathing.BreathingSpaceInfo;
 import uk.gov.hmcts.reform.civil.model.breathing.BreathingSpaceLiftInfo;
 import uk.gov.hmcts.reform.civil.model.caseflags.Flags;
@@ -108,11 +107,9 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
     class AboutToStartCallback {
 
         @Test
-        void shouldReturnError_WhenAboutToStartIsInvoked() {
-            BreathingSpaceLiftInfo breathingSpaceLiftInfo = new BreathingSpaceLiftInfo();
-            breathingSpaceLiftInfo.setExpectedEnd(LocalDate.now().minusDays(5));
+        void shouldReturnError_WhenAboutToStartIsInvoked_AndCaseIsInBreathingSpace() {
             BreathingSpaceInfo breathingSpaceInfo = new BreathingSpaceInfo();
-            breathingSpaceInfo.setLift(breathingSpaceLiftInfo);
+            breathingSpaceInfo.setActive(YES);
 
             CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
             caseData.setBreathing(breathingSpaceInfo);
@@ -123,11 +120,9 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
         }
 
         @Test
-        void shouldNotReturnError_WhenAboutToStartIsInvokedOneDefendant() {
-            BreathingSpaceLiftInfo breathingSpaceLiftInfo = new BreathingSpaceLiftInfo();
-            breathingSpaceLiftInfo.setExpectedEnd(LocalDate.now().minusDays(5));
+        void shouldNotReturnError_WhenAboutToStartIsInvoked_AndCaseIsNotInBreathingSpace() {
             BreathingSpaceInfo breathingSpaceInfo = new BreathingSpaceInfo();
-            breathingSpaceInfo.setLift(breathingSpaceLiftInfo);
+            breathingSpaceInfo.setActive(NO);
             CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
             caseData.setBreathing(breathingSpaceInfo);
             caseData.setRespondent1ResponseDeadline(LocalDateTime.now().minusDays(15));
@@ -173,11 +168,10 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
         }
 
         @Test
-        void shouldReturnError_WhenAboutToStartAndInBreathingSpace() {
-            BreathingSpaceEnterInfo breathingSpaceEnterInfo = new BreathingSpaceEnterInfo();
-            breathingSpaceEnterInfo.setStart(LocalDate.now().minusDays(10));
+        void shouldReturnError_WhenAboutToStartAndInBreathingSpaceAndFlagOn() {
+            when(featureToggleService.isBreathingSpaceEnabled()).thenReturn(true);
             BreathingSpaceInfo breathingSpaceInfo = new BreathingSpaceInfo();
-            breathingSpaceInfo.setEnter(breathingSpaceEnterInfo);
+            breathingSpaceInfo.setActive(YES);
 
             CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
             caseData.setBreathing(breathingSpaceInfo);
@@ -187,6 +181,24 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
                 .handle(params);
             assertThat(response.getErrors()).contains("Default judgment cannot be applied for while claim is "
                 + "in breathing space");
+        }
+
+        @Test
+        void shouldNotReturnError_WhenAboutToStartAndInBreathingSpaceAndFlagOff() {
+            when(featureToggleService.isBreathingSpaceEnabled()).thenReturn(false);
+            BreathingSpaceInfo breathingSpaceInfo = new BreathingSpaceInfo();
+            breathingSpaceInfo.setActive(YES);
+
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+            caseData.setBreathing(breathingSpaceInfo);
+
+            CallbackParams params = CallbackParamsBuilder.builder().of(ABOUT_TO_START, caseData).build();
+            var response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(params);
+            assertThat(response.getErrors())
+                .isNotEmpty()
+                .doesNotContain("Default judgment cannot be applied for while claim is "
+                                    + "in breathing space");
         }
 
         @Test
@@ -1355,6 +1367,9 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             caseDataBefore.setCaseNameHmctsInternal("Mr. John Rambo v Dis Guy");
             caseDataBefore.setCaseNamePublic("'John Rambo' v 'Dis Guy'");
 
+            // The judgment buffer scheduler compares joDJCreatedDate by calendar day, so it must be the UK local clock value
+            LocalDateTime requestedAt = LocalDateTime.of(2026, 11, 27, 23, 30, 15);
+            when(time.now()).thenReturn(requestedAt);
             when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(true);
             when(addressMapper.toRoboticsAddress(any())).thenReturn(new RoboticsAddress());
 
@@ -1381,6 +1396,7 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             assertThat(updatedData.getBusinessProcess()).isNotNull();
             assertThat(updatedData.getBusinessProcess().getCamundaEvent()).isEqualTo(JUDGMENT_REQUESTED_SPEC.name());
             assertThat(response.getState()).isEqualTo(CaseState.JUDGMENT_REQUESTED.name());
+            assertThat(updatedData.getJoDJCreatedDate()).isEqualTo(requestedAt);
             assertThat(updatedData.getIsJoRequested()).isEqualTo(YES);
             assertThat(updatedData.getActiveJudgment().getState()).hasToString("PENDING_ISSUE");
             assertThat(updatedData.getActiveJudgment().getOrderedAmount()).isNull();

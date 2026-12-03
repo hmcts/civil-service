@@ -1,16 +1,29 @@
 package uk.gov.hmcts.reform.civil.service.notification.robotics;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.service.robotics.RoboticsNotificationService;
+import uk.gov.hmcts.reform.civil.service.robotics.utils.RoboticsDataUtil;
 
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
 
+@Slf4j
 @Component
 public class DefaultJudgmentRoboticsNotifier extends RoboticsNotifier {
 
     public DefaultJudgmentRoboticsNotifier(RoboticsNotificationService roboticsNotificationService) {
         super(roboticsNotificationService);
+    }
+
+    @Override
+    public void notifyRobotics(CaseData caseData, String authToken) {
+        // DJ RPA is not handed-offline / adhoc BS transfer — omit Breathing Space from the payload.
+        log.info(
+            "Notifying RPA for default judgment for case: {} (Breathing Space omitted from payload)",
+            caseData.getLegacyCaseReference()
+        );
+        super.notifyRobotics(RoboticsDataUtil.withoutBreathingSpace(caseData), authToken);
     }
 
     @Override
