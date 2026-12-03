@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.civil.handler.tasks;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.camunda.bpm.client.task.ExternalTask;
-import org.camunda.bpm.engine.RuntimeService;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.Event;
@@ -16,6 +15,7 @@ import uk.gov.hmcts.reform.civil.model.ExternalTaskData;
 import uk.gov.hmcts.reform.civil.model.InvalidHearingNoticeProcessed;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.CoreCaseEventDataService;
+import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
 import uk.gov.hmcts.reform.civil.service.data.ExternalTaskInput;
 import uk.gov.hmcts.reform.civil.service.hearingnotice.InvalidHearingNoticeService;
 
@@ -32,7 +32,7 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
 
     private static final String INVALID_HEARING_NOTICE_PENDING = "invalidHearingNoticePending";
 
-    private final RuntimeService runtimeService;
+    private final CamundaRuntimeClient camundaRuntimeClient;
     private final CoreCaseEventDataService coreCaseEventDataService;
     private final CoreCaseDataService coreCaseDataService;
     private final CaseDetailsConverter caseDetailsConverter;
@@ -45,7 +45,7 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         CoreCaseDataService coreCaseDataService,
         CaseDetailsConverter caseDetailsConverter,
         ObjectMapper mapper,
-        RuntimeService runtimeService,
+        CamundaRuntimeClient camundaRuntimeClient,
         CoreCaseEventDataService coreCaseEventDataService,
         InvalidHearingNoticeService invalidHearingNoticeService
     ) {
@@ -53,7 +53,7 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         this.coreCaseDataService = coreCaseDataService;
         this.caseDetailsConverter = caseDetailsConverter;
         this.mapper = mapper;
-        this.runtimeService = runtimeService;
+        this.camundaRuntimeClient = camundaRuntimeClient;
         this.coreCaseEventDataService = coreCaseEventDataService;
         this.invalidHearingNoticeService = invalidHearingNoticeService;
     }
@@ -73,7 +73,7 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         if (businessProcess.getStatusOrDefault() != BusinessProcessStatus.FINISHED) {
             if (hearingNoticeSkipped) {
                 // Persist before ending the business process so event failures can be recovered on retry.
-                runtimeService.setVariable(externalTask.getProcessInstanceId(), INVALID_HEARING_NOTICE_PENDING, true);
+                camundaRuntimeClient.setProcessVariable(externalTask.getProcessInstanceId(), INVALID_HEARING_NOTICE_PENDING, true);
                 hearingNoticePending = true;
             }
             coreCaseDataService.submitUpdate(caseId, caseDataContent(startEventResponse, businessProcess));
@@ -98,7 +98,7 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
                                                     "Invalid hearing notice", eventDescription);
                 }
             }
-            runtimeService.setVariable(externalTask.getProcessInstanceId(), INVALID_HEARING_NOTICE_PENDING, false);
+            camundaRuntimeClient.setProcessVariable(externalTask.getProcessInstanceId(), INVALID_HEARING_NOTICE_PENDING, false);
         }
         return new ExternalTaskData();
     }

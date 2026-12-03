@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.civil.handler.tasks;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;
-import org.camunda.bpm.engine.RuntimeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +21,7 @@ import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.InvalidHearingNoticeProcessed;
+import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
 import uk.gov.hmcts.reform.civil.service.hearingnotice.InvalidHearingNoticeService;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDetailsBuilder;
@@ -66,7 +66,7 @@ class EndBusinessProcessTaskHandlerTest {
     private CoreCaseDataService coreCaseDataService;
 
     @Mock
-    private RuntimeService runtimeService;
+    private CamundaRuntimeClient camundaRuntimeClient;
 
     @Mock
     private CoreCaseEventDataService coreCaseEventDataService;
@@ -86,7 +86,7 @@ class EndBusinessProcessTaskHandlerTest {
             coreCaseDataService,
             caseDetailsConverter,
             objectMapper,
-            runtimeService,
+            camundaRuntimeClient,
             coreCaseEventDataService,
             invalidHearingNoticeService
         );
@@ -152,7 +152,7 @@ class EndBusinessProcessTaskHandlerTest {
         verify(coreCaseDataService).submitUpdate(CASE_ID, getCaseDataContent(caseDetails, startEventResponse));
         verify(coreCaseDataService, never()).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                 Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verifyNoInteractions(runtimeService, coreCaseEventDataService, invalidHearingNoticeService);
+        verifyNoInteractions(camundaRuntimeClient, coreCaseEventDataService, invalidHearingNoticeService);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
@@ -175,12 +175,12 @@ class EndBusinessProcessTaskHandlerTest {
 
         handler.execute(mockExternalTask, externalTaskService);
 
-        var ordered = inOrder(runtimeService, coreCaseDataService, externalTaskService);
-        ordered.verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
+        var ordered = inOrder(camundaRuntimeClient, coreCaseDataService, externalTaskService);
+        ordered.verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
         ordered.verify(coreCaseDataService).submitUpdate(eq(CASE_ID), any(CaseDataContent.class));
         ordered.verify(coreCaseDataService).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                 Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        ordered.verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        ordered.verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         ordered.verify(externalTaskService).complete(mockExternalTask, null);
     }
 
@@ -199,7 +199,7 @@ class EndBusinessProcessTaskHandlerTest {
         verify(coreCaseDataService, never()).submitUpdate(anyString(), any(CaseDataContent.class));
         verify(coreCaseDataService, never()).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                 Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verifyNoInteractions(runtimeService, coreCaseEventDataService);
+        verifyNoInteractions(camundaRuntimeClient, coreCaseEventDataService);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
@@ -230,8 +230,8 @@ class EndBusinessProcessTaskHandlerTest {
         verify(externalTaskService, never()).complete(mockExternalTask, null);
         verify(externalTaskService).handleFailure(eq(mockExternalTask), eq("CCD event failed"),
                                                 anyString(), anyInt(), anyLong());
-        verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
-        verify(runtimeService, never()).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
+        verify(camundaRuntimeClient, never()).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
 
         // The successful END_BUSINESS_PROCESS update is persisted before the failed event call.
         stubSkippedProcess(BusinessProcessStatus.FINISHED);
@@ -243,16 +243,16 @@ class EndBusinessProcessTaskHandlerTest {
         verify(coreCaseDataService, times(1)).submitUpdate(eq(CASE_ID), any(CaseDataContent.class));
         verify(coreCaseDataService, times(2)).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                 Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
     @Test
     void shouldNotRepeatSuccessfulEvent_whenClearingPendingFlagFails() {
         stubSkippedProcess(BusinessProcessStatus.READY);
-        doNothing().when(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
+        doNothing().when(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
         doThrow(new RuntimeException("Camunda unavailable")).doNothing()
-            .when(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+            .when(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         when(coreCaseEventDataService.getEventsForCase(CASE_ID)).thenReturn(List.of())
             .thenReturn(List.of(CaseEventDetail.builder().id(INVALID_HEARING_NOTICE.name())
                                    .description(EVENT_DESCRIPTION).build()));
@@ -267,7 +267,7 @@ class EndBusinessProcessTaskHandlerTest {
 
         verify(coreCaseDataService).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                                                Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verify(runtimeService, times(2)).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient, times(2)).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
@@ -281,7 +281,7 @@ class EndBusinessProcessTaskHandlerTest {
 
         verify(coreCaseDataService, never()).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                                                        Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
@@ -310,7 +310,7 @@ class EndBusinessProcessTaskHandlerTest {
 
         verify(coreCaseDataService, never()).triggerEvent(Long.valueOf(CASE_ID), INVALID_HEARING_NOTICE,
                                                        Map.of(), "Invalid hearing notice", EVENT_DESCRIPTION);
-        verifyNoInteractions(runtimeService);
+        verifyNoInteractions(camundaRuntimeClient);
         verify(externalTaskService, never()).complete(mockExternalTask, null);
         verify(externalTaskService).handleFailure(eq(mockExternalTask), eq("History unavailable"),
                                                 anyString(), anyInt(), anyLong());
@@ -323,11 +323,11 @@ class EndBusinessProcessTaskHandlerTest {
 
         handler.execute(mockExternalTask, externalTaskService);
 
-        var ordered = inOrder(coreCaseDataService, invalidHearingNoticeService, runtimeService, externalTaskService);
-        ordered.verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
+        var ordered = inOrder(coreCaseDataService, invalidHearingNoticeService, camundaRuntimeClient, externalTaskService);
+        ordered.verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", true);
         ordered.verify(coreCaseDataService).submitUpdate(eq(CASE_ID), any(CaseDataContent.class));
         ordered.verify(invalidHearingNoticeService).recordAndTriggerEvent(CASE_ID, response, EVENT_DESCRIPTION);
-        ordered.verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        ordered.verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         ordered.verify(externalTaskService).complete(mockExternalTask, null);
         verify(coreCaseDataService, never()).triggerEvent(anyLong(), eq(INVALID_HEARING_NOTICE), any(), anyString(), anyString());
     }
@@ -341,13 +341,13 @@ class EndBusinessProcessTaskHandlerTest {
 
         handler.execute(mockExternalTask, externalTaskService);
 
-        verify(runtimeService, never()).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient, never()).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         verify(externalTaskService, never()).complete(mockExternalTask, null);
 
         handler.execute(mockExternalTask, externalTaskService);
 
         verify(invalidHearingNoticeService, times(2)).recordAndTriggerEvent(CASE_ID, response, EVENT_DESCRIPTION);
-        verify(runtimeService).setVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
+        verify(camundaRuntimeClient).setProcessVariable(PROCESS_INSTANCE_ID, "invalidHearingNoticePending", false);
         verify(externalTaskService).complete(mockExternalTask, null);
     }
 
