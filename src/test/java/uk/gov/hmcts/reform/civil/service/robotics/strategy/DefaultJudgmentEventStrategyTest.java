@@ -89,6 +89,20 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
+    void supportsReturnsFalseWhenTheJudgmentWasCancelledAfterTheDefendantResponded() {
+        // Case 000JE020 on preview pr-8664. Default judgment was requested, the defendant then filed a
+        // defence, so clearJOCaseData removed activeJudgment and the other judgment fields. Only
+        // defendantDetailsSpec survives, because the cleanup does not clear it. Before this guard a case
+        // note was enough to report a judgment of 1500 to Caseman on a defended case where none existed.
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(null)
+            .build();
+
+        assertThat(caseData.getDefendantDetailsSpec()).isNotNull();
+        assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
     void supportsReturnsTrueOnceTheJudgmentHasBeenIssued() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
             .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))

@@ -93,20 +93,38 @@ public class JudgmentsOnlineHelper {
     }
 
     /**
-     * A judgment that has been requested but not yet granted. The judgment buffer holds a judgment in
-     * REQUESTED until it is released, at which point it becomes ISSUED. Reporting it before then tells
-     * downstream consumers a judgment exists when it does not, and it may never be granted at all if the
-     * defendant responds inside the buffer window.
+     * A judgment that the judgment buffer is still holding, so it has been requested but not yet granted.
      *
-     * <p>This deliberately keys off the judgment rather than the case state. A case can leave
-     * JUDGMENT_REQUESTED for unrelated reasons, a stay being the obvious one, while the judgment itself is
-     * still awaiting release.</p>
+     * <p>Weaker than {@link #hasGrantedJudgment}, which also treats an absent judgment record as not
+     * granted. Use this where a judgment record is not reliably present for cases that should still be
+     * reported.</p>
      */
     public static boolean isJudgmentAwaitingRelease(CaseData caseData) {
         return caseData != null
             && ofNullable(caseData.getActiveJudgment())
             .map(judgment -> JudgmentState.REQUESTED.equals(judgment.getState())
                 || JudgmentState.PENDING_ISSUE.equals(judgment.getState()))
+            .orElse(false);
+    }
+
+    /**
+     * Whether a judgment has actually been granted, as opposed to merely requested or since cancelled.
+     *
+     * <p>Two cases must not be reported downstream. A judgment held by the judgment buffer sits in
+     * REQUESTED until it is released, when it becomes ISSUED. And if the defendant responds inside that
+     * window the judgment is cancelled, at which point {@link #clearJOCaseData} nulls activeJudgment and
+     * the other judgment fields. Neither is a granted judgment.</p>
+     *
+     * <p>This keys off activeJudgment rather than defendantDetailsSpec, which records that the claimant
+     * started the request journey and is never cleared, so it survives a cancellation and cannot tell the
+     * two apart. It also keys off the judgment rather than the case state, because a case can leave
+     * JUDGMENT_REQUESTED for unrelated reasons such as a stay.</p>
+     */
+    public static boolean hasGrantedJudgment(CaseData caseData) {
+        return caseData != null
+            && ofNullable(caseData.getActiveJudgment())
+            .map(judgment -> !JudgmentState.REQUESTED.equals(judgment.getState())
+                && !JudgmentState.PENDING_ISSUE.equals(judgment.getState()))
             .orElse(false);
     }
 

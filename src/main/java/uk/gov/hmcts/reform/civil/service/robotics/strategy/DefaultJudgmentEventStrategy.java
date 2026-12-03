@@ -52,7 +52,7 @@ public class DefaultJudgmentEventStrategy implements EventHistoryStrategy {
     public boolean supports(CaseData caseData) {
         return caseData != null
                 && caseData.getDefendantDetailsSpec() != null
-                && !JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData);
+                && JudgmentsOnlineHelper.hasGrantedJudgment(caseData);
     }
 
     @Override
