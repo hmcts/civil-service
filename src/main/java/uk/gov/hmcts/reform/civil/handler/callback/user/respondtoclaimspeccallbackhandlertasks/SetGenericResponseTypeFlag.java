@@ -50,6 +50,7 @@ import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.Defendan
 import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.DefendantResponseShowTag.WHEN_WILL_CLAIM_BE_PAID;
 import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.DefendantResponseShowTag.WHY_1_DOES_NOT_PAY_IMMEDIATELY;
 import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.DefendantResponseShowTag.WHY_2_DOES_NOT_PAY_IMMEDIATELY;
+import static uk.gov.hmcts.reform.civil.utils.RespondingDefendantUtils.isRespondingForDefendant;
 
 @Component
 @RequiredArgsConstructor
@@ -221,7 +222,8 @@ public class SetGenericResponseTypeFlag implements CaseTask {
 
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
         if (ONE_V_TWO_TWO_LEGAL_REP.equals(multiPartyScenario)) {
-            if (coreCaseUserService.userHasCaseRole(caseData.getCcdCaseReference().toString(), userInfo.getUid(), RESPONDENTSOLICITORTWO)) {
+            if (isRespondingForDefendant(caseData, RESPONDENTSOLICITORTWO,
+                role -> coreCaseUserService.userHasCaseRole(caseData.getCcdCaseReference().toString(), userInfo.getUid(), role))) {
                 caseData.setRespondentClaimResponseTypeForSpecGeneric(caseData.getRespondent2ClaimResponseTypeForSpec());
                 log.debug("CaseId {}: Set respondent claim response type for spec generic to Respondent 2", caseData.getCcdCaseReference());
             } else {

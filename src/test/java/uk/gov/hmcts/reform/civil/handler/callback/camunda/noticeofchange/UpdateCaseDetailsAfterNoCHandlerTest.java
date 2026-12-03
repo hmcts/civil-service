@@ -828,6 +828,26 @@ public class UpdateCaseDetailsAfterNoCHandlerTest extends BaseCallbackHandlerTes
         }
 
         @Test
+        void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1AfterOnlyRespondent2HasRespondedUnspec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+            caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(YES);
+        }
+
+        @Test
         void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1BeforeAnyResponseSpec() {
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateClaimIssued()
