@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.draftstore.services;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.draftstore.DraftType;
 import uk.gov.hmcts.reform.draftstore.entities.DraftStoreEntity;
 import uk.gov.hmcts.reform.draftstore.repositories.DraftStoreRepository;
 
+import java.sql.SQLException;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -36,6 +38,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 
 @ExtendWith(MockitoExtension.class)
 class DraftStoreServiceTest {
@@ -380,8 +383,9 @@ class DraftStoreServiceTest {
     class UpdateDraftTests {
 
         @Test
-        void shouldUpdateDraftWhenOwnedUnexpiredDraftExists() {
+        void shouldUpdateDraftAndLinkCaseWhenOwnedUnexpiredBlankDraftExists() {
             DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
             Map<String, Object> payload = new HashMap<>(Map.of("step", "updated"));
             when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
                 eq(DRAFT_ID),
@@ -430,6 +434,99 @@ class DraftStoreServiceTest {
 
             assertThat(result).contains(existingDraft);
             assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+        }
+
+        @Test
+        void shouldSaveDraftWhenUpdateSendsTheCaseItIsAlreadyLinkedTo() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+            when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+            Optional<DraftStoreEntity> result = draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            );
+
+            assertThat(result).contains(existingDraft);
+            assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+            assertThat(existingDraft.getPayload()).containsEntry("step", "updated");
+        }
+
+        @Test
+        void shouldRejectUpdateThatMovesDraftToDifferentCase() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                NEW_CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT));
+
+            assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+            assertThat(existingDraft.getPayload()).containsEntry("step", "existing");
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+        }
+
+        @Test
+        void shouldReturnConflictWhenCaseIsAlreadyLinkedToAnotherDraft() {
+            DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
+            givenOwnedDraft(existingDraft);
+            DataIntegrityViolationException violation = integrityViolation("uq_draft_store_user_case");
+            when(draftStoreRepository.saveAndFlush(existingDraft)).thenThrow(violation);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT);
+                    assertThat(ex.getCause()).isSameAs(violation);
+                });
+        }
+
+        @Test
+        void shouldRethrowOtherIntegrityViolationsWhenUpdatingDraft() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+            DataIntegrityViolationException violation = integrityViolation("some_other_constraint");
+            when(draftStoreRepository.saveAndFlush(existingDraft)).thenThrow(violation);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                null,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            )).isSameAs(violation);
+        }
+
+        private void givenOwnedDraft(DraftStoreEntity draft) {
+            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+                eq(DRAFT_ID),
+                eq(USER_ID),
+                eq(DRAFT_TYPE),
+                any(OffsetDateTime.class)
+            )).thenReturn(Optional.of(draft));
+        }
+
+        private DataIntegrityViolationException integrityViolation(String constraintName) {
+            return new DataIntegrityViolationException(
+                "could not execute statement",
+                new ConstraintViolationException("duplicate key", new SQLException("duplicate key"), constraintName)
+            );
         }
 
         @Test

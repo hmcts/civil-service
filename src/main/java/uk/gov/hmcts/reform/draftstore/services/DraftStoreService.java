@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.draftstore.services;
 
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,6 +34,7 @@ public class DraftStoreService {
     private static final String DRAFT_ID_NOT_NULL = "draftId must not be null";
     private static final String SUBMISSION_ID_NOT_NULL = "submissionId must not be null";
     private static final ZoneId EXPIRY_ZONE = ZoneId.of("Europe/London");
+    private static final String USER_CASE_CONSTRAINT = "uq_draft_store_user_case";
     static final String TTL_DAYS_FIELD = "draftClaimCacheTtlDays";
 
     private final DraftStoreRepository draftStoreRepository;
@@ -361,12 +363,39 @@ public class DraftStoreService {
                                               String caseId,
                                               Map<String, Object> payload) {
         if (caseId != null) {
-            existingDraft.setCaseId(caseId);
+            linkToCase(existingDraft, caseId);
         }
         existingDraft.setPayload(copyPayload(payload));
         existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         log.info("Updating draft type={} draftId={}", existingDraft.getDraftType(), existingDraft.getId());
-        return draftStoreRepository.saveAndFlush(existingDraft);
+        try {
+            return draftStoreRepository.saveAndFlush(existingDraft);
+        } catch (DataIntegrityViolationException ex) {
+            if (violates(ex, USER_CASE_CONSTRAINT)) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Another draft for this user is already linked to the case",
+                    ex
+                );
+            }
+            throw ex;
+        }
+    }
+
+    /**
+     * Callers send the case id on every save once the case exists, so the same id again is a no-op. A
+     * draft already linked to one case is never moved to another: {@code linkCaseId} has the same rule.
+     */
+    private static void linkToCase(DraftStoreEntity draft, String caseId) {
+        if (draft.getCaseId() != null && !draft.getCaseId().equals(caseId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Draft is already linked to a different case");
+        }
+        draft.setCaseId(caseId);
+    }
+
+    private static boolean violates(DataIntegrityViolationException ex, String constraintName) {
+        return ex.getCause() instanceof ConstraintViolationException violation
+            && constraintName.equalsIgnoreCase(violation.getConstraintName());
     }
 
     private Map<String, Object> copyPayload(Map<String, Object> payload) {

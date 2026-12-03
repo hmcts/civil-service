@@ -615,6 +615,46 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldReturnConflictAndKeepCaseLinkWhenUpdateMovesDraftToAnotherCase() throws Exception {
+        draftStoreRepository.deleteAll();
+        OffsetDateTime now = OffsetDateTime.now();
+        draftStoreRepository.save(draftClaim(draftId, now, now.plusDays(RETENTION_DAYS), "payment-step", "12345"));
+
+        // A stale tab still holding a different claim
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("67890", Map.of("step", "stale-tab")), draftId)
+            .andExpect(status().isConflict());
+
+        DraftStoreEntity unchanged = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(unchanged.getCaseId()).isEqualTo("12345");
+        assertThat(unchanged.getPayload()).containsEntry("step", "payment-step");
+
+        // The UI sends the linked case id again on every save
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", Map.of("step", "paid")), draftId)
+            .andExpect(status().isOk());
+        assertThat(draftStoreRepository.findById(draftId).orElseThrow().getPayload())
+            .containsEntry("step", "paid");
+    }
+
+    @Test
+    void shouldReturnConflictWhenUpdateLinksCaseAlreadyLinkedToAnotherDraft() throws Exception {
+        OffsetDateTime now = OffsetDateTime.now();
+        draftStoreRepository.save(draftClaim(
+            UUID.randomUUID(),
+            now,
+            now.plusDays(RETENTION_DAYS),
+            "payment-step",
+            "12345"
+        ));
+
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", Map.of("step", "second-claim")), draftId)
+            .andExpect(status().isConflict());
+
+        DraftStoreEntity blankDraft = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(blankDraft.getCaseId()).isNull();
+        assertThat(blankDraft.getPayload()).containsEntry("step", "active-test");
+    }
+
+    @Test
     void shouldKeepSubmissionClaimThatCommitsWhileDraftUpdateIsInFlight() {
         OffsetDateTime now = OffsetDateTime.now();
 
