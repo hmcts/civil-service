@@ -129,7 +129,7 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
         updateOrgPolicyReferences(caseData, replacedSolicitorCaseRole);
 
         if (!is1v1(caseData)) {
-            if (isSameSolicitorScenario(caseData)) {
+            if (isSameSolicitorScenario(caseData) && !isOnlyOneDefendantResponded(caseData)) {
                 caseData.setRespondent2SameLegalRepresentative(YES);
             } else {
                 caseData.setRespondent2SameLegalRepresentative(NO);
@@ -367,6 +367,10 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
 
     private boolean is1v1(CaseData caseData) {
         return caseData.getRespondent2() == null;
+    }
+
+    private boolean isOnlyOneDefendantResponded(CaseData caseData) {
+        return (caseData.getRespondent1ResponseDate() != null) != (caseData.getRespondent2ResponseDate() != null);
     }
 
     private boolean isSameSolicitorScenario(CaseData caseData) {
