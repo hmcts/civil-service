@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>On any {@code >= 300} response the client parses the body as {@code EngineRestExceptionDto}.
  * When an ingress or gateway serves an HTML or plain-text 502/503/504 page instead, Jackson throws
- * {@code JsonParseException} and the client wraps it as
+ * {@code StreamReadException} and the client wraps it as
  * {@code EngineClientException TASK/CLIENT-02004 "parsing json object"} - an error that reads like a
  * civil-service bug and carries no HTTP status, so it cannot be categorised or backed off on
  * (EXC-CS-020).

@@ -3,7 +3,7 @@ package uk.gov.hmcts.reform.civil.service.hearings;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.SneakyThrows;
 import org.camunda.bpm.client.exception.NotFoundException;
@@ -16,7 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -84,7 +85,8 @@ import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
 
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = {
-    Jackson2AutoConfiguration.class
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class
 })
 public class HearingValuesServiceTest {
 

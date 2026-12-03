@@ -1,12 +1,13 @@
 package uk.gov.hmcts.reform.civil.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -43,7 +44,8 @@ import static uk.gov.hmcts.reform.civil.service.GenAppStateHelperService.Require
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = {
     GenAppStateHelperService.class,
-    Jackson2AutoConfiguration.class,
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class,
     CaseDetailsConverter.class
 })
 class GenAppStateHelperServiceTest {

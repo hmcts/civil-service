@@ -1,8 +1,6 @@
 package uk.gov.hmcts.reform.civil.sampledata;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.lang.Collections;
 import uk.gov.hmcts.reform.ccd.model.Organisation;
 import uk.gov.hmcts.reform.ccd.model.OrganisationPolicy;
@@ -67,6 +65,8 @@ import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.VARY_PA
 import static uk.gov.hmcts.reform.civil.model.Party.Type.INDIVIDUAL;
 import static uk.gov.hmcts.reform.civil.model.common.DynamicList.fromList;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 @SuppressWarnings("unchecked")
 public class GeneralApplicationDetailsBuilder {
@@ -79,8 +79,7 @@ public class GeneralApplicationDetailsBuilder {
     public static final LocalDate APP_DATE_EPOCH = EPOCH;
     public static final DynamicList PBALIST = new DynamicList();
 
-    private final ObjectMapper mapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
 
     public static GeneralApplicationDetailsBuilder builder() {
         return new GeneralApplicationDetailsBuilder();

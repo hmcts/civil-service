@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.http;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +25,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(SpringExtension.class)
 @SuppressWarnings("unchecked")
@@ -36,8 +36,7 @@ class HttpResponseHeadersServiceTest {
 
     @BeforeEach
     void setupTests() {
-        mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         responseHeadersService = new HttpResponseHeadersService(mapper);
     }
 

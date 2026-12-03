@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class UploadTranslatedDocumentCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -37,8 +38,7 @@ public class UploadTranslatedDocumentCallbackHandlerTest extends GeneralApplicat
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules();
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new UploadTranslatedDocumentCallbackHandler(objectMapper, idamClient, uploadTranslatedDocumentService);
         when(idamClient.getUserInfo(any())).thenReturn(UserInfo.builder().uid("uid").givenName("").familyName("translator").build());
     }

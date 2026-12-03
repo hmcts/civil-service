@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,6 +29,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.PARTIAL_REMISSION_HWF
 import static uk.gov.hmcts.reform.civil.ga.handler.callback.user.GaPartialRemissionHWFCallbackHandler.ERR_MSG_REMISSION_AMOUNT_LESS_THAN_ADDITIONAL_FEE;
 import static uk.gov.hmcts.reform.civil.ga.handler.callback.user.GaPartialRemissionHWFCallbackHandler.ERR_MSG_REMISSION_AMOUNT_LESS_THAN_GA_FEE;
 import static uk.gov.hmcts.reform.civil.ga.handler.callback.user.GaPartialRemissionHWFCallbackHandler.ERR_MSG_REMISSION_AMOUNT_LESS_THAN_ZERO;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class GaPartialRemissionHWFCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -38,8 +39,7 @@ public class GaPartialRemissionHWFCallbackHandlerTest extends GeneralApplication
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules();
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new GaPartialRemissionHWFCallbackHandler(objectMapper);
     }
 

@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -58,6 +57,7 @@ import static uk.gov.hmcts.reform.civil.enums.sendandreply.SendAndReplyOption.SE
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.unwrapElements;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
+import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("unchecked")
 @ExtendWith(MockitoExtension.class)
@@ -87,7 +87,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     void  setup() {
-        handler = new SendAndReplyCallbackHandler(messageService, new ObjectMapper(), userService, featureToggleService, taskManagementService);
+        handler = new SendAndReplyCallbackHandler(messageService, JsonMapper.builderWithJackson2Defaults().build(), userService, featureToggleService, taskManagementService);
     }
 
     @Test
@@ -109,7 +109,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(responseCaseData.getSendAndReplyOption()).isNull();
         }
@@ -126,7 +126,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(responseCaseData.getBilingualHint()).isEqualTo(YesOrNo.YES);
         }
@@ -148,7 +148,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(responseCaseData.getBilingualHint()).isEqualTo(YesOrNo.YES);
         }
@@ -166,7 +166,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
 
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(responseCaseData.getMessagesToReplyTo()).isEqualTo(expectedMessages);
 
@@ -219,7 +219,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
 
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(responseCaseData.getMessageHistory()).isEqualTo(expectedTableMarkup);
 
@@ -256,7 +256,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -293,7 +293,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -331,7 +331,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -368,7 +368,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -405,7 +405,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -442,7 +442,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -480,7 +480,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -518,7 +518,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getSendMessageMetadata()).isNull();
@@ -578,7 +578,7 @@ class SendAndReplyCallbackHandlerTest extends BaseCallbackHandlerTest {
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
                 .handle(params);
 
-            CaseData responseCaseData = new ObjectMapper().convertValue(response.getData(), CaseData.class);
+            CaseData responseCaseData = JsonMapper.builderWithJackson2Defaults().build().convertValue(response.getData(), CaseData.class);
 
             assertThat(response.getErrors()).isNull();
             assertThat(responseCaseData.getMessageReplyMetadata()).isNull();

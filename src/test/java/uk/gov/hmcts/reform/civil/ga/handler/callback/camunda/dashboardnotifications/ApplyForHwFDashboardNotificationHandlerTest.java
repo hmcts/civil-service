@@ -10,7 +10,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.NOTIFY_HELP_WITH_FEE;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_GENERAL_APPS_HWF_REQUESTED_APPLICANT;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -39,6 +39,7 @@ import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
 
 import java.util.HashMap;
 import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class ApplyForHwFDashboardNotificationHandlerTest
@@ -64,8 +65,7 @@ public class ApplyForHwFDashboardNotificationHandlerTest
 
         @BeforeEach
         void setup() {
-            objectMapper = new ObjectMapper();
-            objectMapper.findAndRegisterModules();
+            objectMapper = JsonMapper.builderWithJackson2Defaults().build();
             handler =
                     new ApplyForHwFDashboardNotificationHandler(
                             objectMapper, dashboardApiClient, mapper);

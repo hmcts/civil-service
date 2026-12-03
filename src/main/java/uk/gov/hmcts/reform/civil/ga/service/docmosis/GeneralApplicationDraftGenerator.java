@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.ga.service.docmosis;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -208,7 +207,6 @@ public class GeneralApplicationDraftGenerator implements TemplateDataGenerator<G
         if (generalAppSubmittedDate != null) {
             return generalAppSubmittedDate.toLocalDate();
         } else if (nonNull(civilMainCase.getData().get("generalAppSubmittedDateGAspec"))) {
-            objectMapper.registerModule(new JavaTimeModule());
             LocalDateTime submittedDate = objectMapper.convertValue(civilMainCase.getData().get("generalAppSubmittedDateGAspec"), new TypeReference<>() {
             });
             return submittedDate.toLocalDate();

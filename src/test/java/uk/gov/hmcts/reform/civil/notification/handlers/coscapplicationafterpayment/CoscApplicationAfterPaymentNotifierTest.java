@@ -1,7 +1,5 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.coscapplicationafterpayment;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -30,6 +28,7 @@ import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @SuppressWarnings("removal")
 class CoscApplicationAfterPaymentNotifierTest {
@@ -51,7 +50,7 @@ class CoscApplicationAfterPaymentNotifierTest {
             .applicantSolicitor1UserDetails(solicitor)
             .businessProcess(new BusinessProcess().setActivityId("CoscApplicationAfterPaymentNotifyParties")).build();
         var handler = new NotificationHandler(new NotifierFactory(notifier), mock(CoreCaseDataService.class),
-            new ObjectMapper().registerModule(new JavaTimeModule()));
+            JsonMapper.builderWithJackson2Defaults().build());
         var params = CallbackParamsBuilder.builder().of(ABOUT_TO_SUBMIT, data).build();
 
         handler.handle(params);
@@ -83,7 +82,7 @@ class CoscApplicationAfterPaymentNotifierTest {
                 new CoscApplicationAfterPaymentAppSolOneEmailDTOGenerator(templates, signatures, toggles)));
         var factory = new NotifierFactory(notifier);
         var handler = new NotificationHandler(factory, mock(CoreCaseDataService.class),
-            new ObjectMapper().registerModule(new JavaTimeModule()));
+            JsonMapper.builderWithJackson2Defaults().build());
 
         assertThat(factory.getNotifier(data.getBusinessProcess().getActivityId())).isSameAs(notifier);
         handler.handle(params);

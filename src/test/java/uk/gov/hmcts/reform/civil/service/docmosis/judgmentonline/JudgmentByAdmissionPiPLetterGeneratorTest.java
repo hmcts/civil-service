@@ -3,7 +3,8 @@ package uk.gov.hmcts.reform.civil.service.docmosis.judgmentonline;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.test.context.ContextConfiguration;
@@ -52,7 +53,8 @@ import static uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates.JUDGM
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {
     JudgmentByAdmissionPiPLetterGenerator.class,
-    Jackson2AutoConfiguration.class
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class
 })
 class JudgmentByAdmissionPiPLetterGeneratorTest {
 

@@ -1,21 +1,22 @@
 package uk.gov.hmcts.reform.civil.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.module.SimpleModule;
 
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 @Configuration
+@Import(NonEmptyJacksonInclusionConfiguration.class)
 public class JacksonConfiguration {
 
     public static final String DATE_FORMAT = "yyyy-MM-dd";
@@ -26,39 +27,18 @@ public class JacksonConfiguration {
         .ofPattern(DATE_TIME_FORMAT, Locale.UK);
 
     @Bean
-    public Jackson2ObjectMapperBuilderCustomizer jsonDateTimeFormatCustomizer() {
+    public JsonMapperBuilderCustomizer jsonDateTimeFormatCustomizer() {
         return builder -> {
-            builder.featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-            builder.simpleDateFormat(DATE_TIME_FORMAT);
-            builder.serializers(new LocalDateSerializer(DATE_FORMATTER));
-            builder.serializers(new LocalDateTimeSerializer(DATE_TIME_FORMATTER));
+            builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+            builder.defaultDateFormat(new SimpleDateFormat(DATE_TIME_FORMAT, Locale.UK));
+            builder.addModule(javaTimeModule());
         };
     }
 
-    @Bean
-    public static BeanPostProcessor objectMapperJavaTimePostProcessor() {
-        return new BeanPostProcessor() {
-            @Override
-            public Object postProcessAfterInitialization(Object bean, String beanName) {
-                if (bean instanceof ObjectMapper objectMapper) {
-                    configureObjectMapper(objectMapper);
-                }
-                return bean;
-            }
-        };
-    }
-
-    private static void configureObjectMapper(ObjectMapper objectMapper) {
-        objectMapper.registerModule(new Jdk8Module());
-        objectMapper.registerModule(javaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.setDateFormat(new SimpleDateFormat(DATE_TIME_FORMAT, Locale.UK));
-    }
-
-    private static JavaTimeModule javaTimeModule() {
-        JavaTimeModule module = new JavaTimeModule();
-        module.addSerializer(new LocalDateSerializer(DATE_FORMATTER));
-        module.addSerializer(new LocalDateTimeSerializer(DATE_TIME_FORMATTER));
+    private static SimpleModule javaTimeModule() {
+        SimpleModule module = new SimpleModule();
+        module.addSerializer(LocalDate.class, new LocalDateSerializer(DATE_FORMATTER));
+        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DATE_TIME_FORMATTER));
         return module;
     }
 }

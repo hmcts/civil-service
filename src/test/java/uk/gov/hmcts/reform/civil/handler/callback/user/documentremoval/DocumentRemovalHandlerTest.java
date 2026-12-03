@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.documentremoval;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -32,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
@@ -45,8 +45,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
 
         handler = new DocumentRemovalHandler(mapper, documentRemovalService);
     }

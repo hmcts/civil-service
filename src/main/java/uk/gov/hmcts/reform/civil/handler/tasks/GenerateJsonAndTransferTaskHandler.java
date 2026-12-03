@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.tasks;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import lombok.extern.slf4j.Slf4j;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.springframework.stereotype.Component;
@@ -142,7 +142,7 @@ public class GenerateJsonAndTransferTaskHandler extends GenerateMediationFileAnd
         return mediationJsonService.generateJsonContent(caseData);
     }
 
-    private MediationDTO convertToMediationDTO(List<MediationCase> list) throws JsonProcessingException {
+    private MediationDTO convertToMediationDTO(List<MediationCase> list) throws JacksonException {
         MediationCases cases = new MediationCases(list);
         return new MediationDTO(cases.toJsonString().getBytes());
     }

@@ -1,11 +1,11 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import uk.gov.hmcts.reform.civil.config.NonEmptyJacksonInclusionConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
@@ -16,10 +16,12 @@ import java.time.LocalDate;
 
 import static org.junit.Assert.assertNull;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(classes = {
     ManageStayWATaskCallbackHandler.class,
-    Jackson2AutoConfiguration.class
+    JacksonAutoConfiguration.class,
+    NonEmptyJacksonInclusionConfiguration.class
 })
 class ManageStayWATaskCallbackHandlerTest extends BaseCallbackHandlerTest {
 
@@ -35,9 +37,7 @@ class ManageStayWATaskCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
-        ObjectMapper mapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .findAndRegisterModules();
+        ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
         CaseData updatedData = mapper.convertValue(response.getData(), CaseData.class);
 

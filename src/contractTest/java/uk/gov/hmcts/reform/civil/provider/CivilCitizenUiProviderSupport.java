@@ -4,9 +4,9 @@ import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,8 +17,8 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.ResourceHttpMessageConverter;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -208,8 +208,8 @@ abstract class CivilCitizenUiProviderSupport {
         FlightController flightController = new FlightController(airlineEpimsDataLoader);
         stateVerification = () -> { };
         rawOcmcResponse = false;
-        ObjectMapper mapper = buildObjectMapper();
-        MappingJackson2HttpMessageConverter messageConverter = new MappingJackson2HttpMessageConverter(mapper);
+        JsonMapper mapper = buildObjectMapper();
+        JacksonJsonHttpMessageConverter messageConverter = new JacksonJsonHttpMessageConverter(mapper);
         mockMvc = MockMvcBuilders.standaloneSetup(
                 paymentController, feesController, casesController, assignmentController, dashboardController,
                 documentController, locationController, flightController)
@@ -1444,11 +1444,9 @@ abstract class CivilCitizenUiProviderSupport {
         return UUID.fromString("10000000-0000-4000-8000-000000000001");
     }
 
-    private ObjectMapper buildObjectMapper() {
-        Jackson2ObjectMapperBuilder builder = new Jackson2ObjectMapperBuilder();
+    private JsonMapper buildObjectMapper() {
+        JsonMapper.Builder builder = JsonMapper.builderWithJackson2Defaults();
         new JacksonConfiguration().jsonDateTimeFormatCustomizer().customize(builder);
-        ObjectMapper mapper = builder.build();
-        JacksonConfiguration.objectMapperJavaTimePostProcessor().postProcessAfterInitialization(mapper, "objectMapper");
-        return mapper;
+        return builder.build();
     }
 }

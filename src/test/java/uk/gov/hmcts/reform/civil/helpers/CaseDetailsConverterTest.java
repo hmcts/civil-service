@@ -1,7 +1,5 @@
 package uk.gov.hmcts.reform.civil.helpers;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
@@ -17,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.CASE_TYPE;
 import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_ISSUED;
+import tools.jackson.databind.json.JsonMapper;
 
 class CaseDetailsConverterTest {
 
@@ -24,7 +23,7 @@ class CaseDetailsConverterTest {
     public static final String DETAILS_OF_CLAIM = "Details of Claim";
     private static final LocalDateTime DATE_IN_2025 = LocalDateTime.of(2025, 10, 23, 0, 0);
     private final CaseDetailsConverter caseDetailsConverter = new CaseDetailsConverter(
-        new ObjectMapper().registerModule(new JavaTimeModule()));
+        JsonMapper.builderWithJackson2Defaults().build());
 
     @Test
     public void shouldIdentifyGeneralApplicationCaseTypeAndReturnGeneralApplicationCaseData() {

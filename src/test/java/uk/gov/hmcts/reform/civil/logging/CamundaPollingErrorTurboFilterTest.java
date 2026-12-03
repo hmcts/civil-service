@@ -6,7 +6,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import ch.qos.logback.core.spi.FilterReply;
-import com.fasterxml.jackson.core.JsonParseException;
+import tools.jackson.core.exc.StreamReadException;
 import org.apache.hc.core5.http.NoHttpResponseException;
 import org.camunda.bpm.client.exception.ConnectionLostException;
 import org.camunda.bpm.client.exception.RestException;
@@ -86,7 +86,7 @@ class CamundaPollingErrorTurboFilterTest {
         String parseMsg = "TASK/CLIENT-02004 Exception while parsing json object to response dto class 'x'";
 
         FilterReply reply = filter.decide(null, camundaLogger, Level.ERROR, parseMsg, null,
-            wrapped(new JsonParseException(null, "Unexpected character ('<' (code 60))")));
+            wrapped(new StreamReadException(null, "Unexpected character ('<' (code 60))")));
 
         assertThat(reply).isEqualTo(FilterReply.DENY);
     }

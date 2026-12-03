@@ -6,7 +6,6 @@ import com.azure.messaging.servicebus.ServiceBusClientBuilder.ServiceBusProcesso
 import com.azure.messaging.servicebus.ServiceBusProcessorClient;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessageContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +27,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ServiceBusConfigurationTest {
@@ -43,7 +43,7 @@ class ServiceBusConfigurationTest {
 
     @BeforeEach
     void setUp() {
-        configuration = new ServiceBusConfiguration(new ObjectMapper(), handler);
+        configuration = new ServiceBusConfiguration(JsonMapper.builderWithJackson2Defaults().build(), handler);
     }
 
     @Test

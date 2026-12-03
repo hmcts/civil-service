@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,6 +41,7 @@ import static uk.gov.hmcts.reform.civil.model.welshenhancements.PreferredLanguag
 import static uk.gov.hmcts.reform.civil.model.welshenhancements.PreferredLanguage.WELSH;
 import static uk.gov.hmcts.reform.civil.model.welshenhancements.UserType.CLAIMANT;
 import static uk.gov.hmcts.reform.civil.model.welshenhancements.UserType.DEFENDANT;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ChangeLanguagePreferenceCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -55,7 +56,7 @@ class ChangeLanguagePreferenceCallbackHandlerTest extends BaseCallbackHandlerTes
 
     @BeforeEach
     void setup() {
-        mapper = new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new ChangeLanguagePreferenceCallbackHandler(
             uploadTranslatedDocumentStrategyFactory,
             mapper

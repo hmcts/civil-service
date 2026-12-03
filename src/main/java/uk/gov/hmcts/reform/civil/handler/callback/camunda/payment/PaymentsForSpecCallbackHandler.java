@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.payment;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -118,7 +118,7 @@ public class PaymentsForSpecCallbackHandler extends CallbackHandler {
             paymentDetails.setErrorMessage(statusHistory.getErrorMessage());
 
             caseData.setClaimIssuedPaymentDetails(paymentDetails);
-        } catch (JsonProcessingException jsonException) {
+        } catch (JacksonException jsonException) {
             log.error(String.format("Unknown payment error for case: %s, response body: %s",
                                     caseData.getCcdCaseReference(), e.contentUTF8()
             ));

@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.service.stitching;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class BundleRequestExecutorTest {
@@ -46,7 +46,7 @@ class BundleRequestExecutorTest {
             evidenceManagementApiClient,
             serviceAuthTokenGenerator,
             caseDetailsConverter,
-            new ObjectMapper()
+            JsonMapper.builderWithJackson2Defaults().build()
         );
     }
 

@@ -2,7 +2,7 @@ package uk.gov.hmcts.reform.civil.model.message;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 

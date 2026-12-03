@@ -4,7 +4,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.turbo.TurboFilter;
 import ch.qos.logback.core.spi.FilterReply;
-import com.fasterxml.jackson.core.JsonParseException;
+import tools.jackson.core.exc.StreamReadException;
 import org.apache.hc.core5.http.NoHttpResponseException;
 import org.camunda.bpm.client.exception.ConnectionLostException;
 import org.camunda.bpm.client.exception.RestException;
@@ -99,7 +99,7 @@ public class CamundaPollingErrorTurboFilter extends TurboFilter {
                 || cause instanceof ConnectException
                 || cause instanceof NoHttpResponseException
                 || cause instanceof ConnectionLostException
-                || cause instanceof JsonParseException) {
+                || cause instanceof StreamReadException) {
                 return true;
             }
             if (cause instanceof RestException restException) {

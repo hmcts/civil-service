@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.task.createclaim;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class CalculateTotalClaimAmountTaskTest {
@@ -32,7 +32,7 @@ class CalculateTotalClaimAmountTaskTest {
 
     @BeforeEach
     public void setUp() {
-        calculateTotalClaimAmountTask = new CalculateTotalClaimAmountTask(featureToggleService, new ObjectMapper());
+        calculateTotalClaimAmountTask = new CalculateTotalClaimAmountTask(featureToggleService, JsonMapper.builderWithJackson2Defaults().build());
     }
 
     @Test

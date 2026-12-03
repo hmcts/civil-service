@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.helpers;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
@@ -24,8 +24,11 @@ public class CaseDetailsConverter {
     private final ObjectMapper objectMapper;
 
     public CaseDetailsConverter(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-        this.objectMapper.setSerializationInclusion(JsonInclude.Include.NON_EMPTY);
+        this.objectMapper = objectMapper.rebuild()
+            .changeDefaultPropertyInclusion(inclusion -> inclusion
+                .withValueInclusion(JsonInclude.Include.NON_EMPTY)
+                .withContentInclusion(JsonInclude.Include.NON_EMPTY))
+            .build();
     }
 
     public BaseCaseData toBaseCaseData(CaseDetails caseDetails) {

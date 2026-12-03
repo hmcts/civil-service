@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.cftlib;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.CASE_PROCEEDS_IN_CASEMAN;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.MOVE_TO_DECISION_OUTCOME;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Case events that run through cftlib's Camunda, HMC and work allocation, as they would in an environment.
@@ -54,7 +55,7 @@ class CivilIntegrationsCftlibTest extends CftlibTest {
     private CoreCaseDataService coreCaseDataService;
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
     private String systemUpdate;
 
     @BeforeAll

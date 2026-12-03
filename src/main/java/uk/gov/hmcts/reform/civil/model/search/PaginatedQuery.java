@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.model.search;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import org.elasticsearch.index.query.QueryBuilder;
 

@@ -14,7 +14,6 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.NOTIFY_EVENT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RECORD_NOTIFICATIONS;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
@@ -31,6 +30,7 @@ import uk.gov.hmcts.reform.civil.notification.handlers.Notifier;
 
 import java.util.HashMap;
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 class GaNotificationHandlerTest {
 
@@ -51,7 +51,7 @@ class GaNotificationHandlerTest {
         gaNotifierFactory = mock(GaNotifierFactory.class);
         notifier = mock(Notifier.class);
         gaCoreCaseDataService = mock(GaCoreCaseDataService.class);
-        handler = new GaNotificationHandler(gaNotifierFactory, new GaNotificationHistoryService(gaCoreCaseDataService), new ObjectMapper());
+        handler = new GaNotificationHandler(gaNotifierFactory, new GaNotificationHistoryService(gaCoreCaseDataService), JsonMapper.builderWithJackson2Defaults().build());
 
         BusinessProcess businessProcess = new BusinessProcess();
         businessProcess.setActivityId(TASK_ID);

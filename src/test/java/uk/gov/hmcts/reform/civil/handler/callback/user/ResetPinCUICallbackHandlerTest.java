@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class ResetPinCUICallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -40,13 +41,12 @@ public class ResetPinCUICallbackHandlerTest extends BaseCallbackHandlerTest {
     @Mock
     private PinInPostConfiguration pipInPostConfiguration;
 
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private ResetPinCUICallbackHandler handler;
 
     @BeforeEach
     public void setUpTest() {
-        objectMapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         handler = new ResetPinCUICallbackHandler(
             defendantPinToPostLRspecService,
             resetPinDefendantLipNotifier,

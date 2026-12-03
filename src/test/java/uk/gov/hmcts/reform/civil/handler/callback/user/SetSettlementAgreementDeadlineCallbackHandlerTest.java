@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.SET_SETTLEMENT_AGREEMENT_DEADLINE;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.DeadlinesCalculator;
 
 import static org.mockito.Mockito.when;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 public class SetSettlementAgreementDeadlineCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -39,8 +40,7 @@ public class SetSettlementAgreementDeadlineCallbackHandlerTest extends BaseCallb
 
     @BeforeEach
     void setUp() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules();
+        ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new SetSettlementAgreementDeadlineCallbackHandler(deadlinesCalculator, objectMapper);
     }
 

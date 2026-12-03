@@ -1,8 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -51,6 +49,8 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.MID;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.COURT_OFFICER_ORDER;
 import static uk.gov.hmcts.reform.civil.handler.callback.user.CourtOfficerOrderHandler.HEADER;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 @ExtendWith(MockitoExtension.class)
 public class CourtOfficerOrderHandlerTest extends BaseCallbackHandlerTest {
@@ -66,7 +66,7 @@ public class CourtOfficerOrderHandlerTest extends BaseCallbackHandlerTest {
     @Spy
     private AssignCategoryId assignCategoryId;
     @Spy
-    private ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
     @Mock
     private CourtOfficerOrderGenerator courtOfficerOrderGenerator;
     @Mock
@@ -92,7 +92,7 @@ public class CourtOfficerOrderHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     void setup() {
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        objectMapper = objectMapper.rebuild().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
     }
 
     @Nested
@@ -252,8 +252,7 @@ public class CourtOfficerOrderHandlerTest extends BaseCallbackHandlerTest {
             caseData = CaseDataBuilder.builder().atStateClaimDraft().build();
             params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
             userId = UUID.randomUUID().toString();
-            objectMapper = new ObjectMapper();
-            objectMapper.findAndRegisterModules();
+            objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         }
 
         @Test

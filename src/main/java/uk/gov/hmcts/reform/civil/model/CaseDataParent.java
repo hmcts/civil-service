@@ -271,6 +271,9 @@ public class CaseDataParent extends CaseDataCaseProgression implements MappableO
     private  List<EmploymentTypeCheckboxFixedListLRspec> respondToClaimAdmitPartEmploymentTypeLRspec2;
     private  UnemployedComplexTypeLRspec respondToClaimAdmitPartUnemployedLRspec2;
     private  Respondent1EmployerDetailsLRspec responseClaimAdmitPartEmployer2;
+    // Also declared on Respondent2DQ, which is unwrapped onto CaseData. Jackson 3 will not
+    // serialise two properties with this name; the directions-questionnaire copy keeps it.
+    @JsonIgnore
     private  YesOrNo respondent2DQCarerAllowanceCredit;
 
     @Deprecated

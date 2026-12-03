@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.strategy.translateddocuments;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,6 +51,7 @@ import static uk.gov.hmcts.reform.civil.model.citizenui.TranslatedDocumentType.C
 import static uk.gov.hmcts.reform.civil.model.citizenui.TranslatedDocumentType.HEARING_NOTICE;
 
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class UploadTranslatedDocumentDefaultStrategyTest {
@@ -74,8 +74,7 @@ class UploadTranslatedDocumentDefaultStrategyTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         uploadTranslatedDocumentDefaultStrategy = new UploadTranslatedDocumentDefaultStrategy(systemGeneratedDocumentService,
                                                                                               objectMapper, assignCategoryId,
                                                                                               featureToggleService,

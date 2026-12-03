@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.automatedhearingnotice;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,13 +28,14 @@ import java.util.Map;
 
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UpdateHmcPartiesNotifiedHandler extends CallbackHandler {
 
-    private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private static final List<CaseEvent> EVENTS = List.of(
         CaseEvent.UPDATE_PARTIES_NOTIFIED_HMC
@@ -109,7 +109,7 @@ public class UpdateHmcPartiesNotifiedHandler extends CallbackHandler {
         try {
             log.info("Request payload {}, for caseId {} and hearingId {}",
                      mapper.writeValueAsString(payload), caseId, hearingId);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             log.warn("Failed to serialize PartiesNotified payload for caseId {}, hearingId {}",
                      caseId, hearingId, ex);
         }

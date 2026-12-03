@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.robotics;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import com.google.common.collect.Lists;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -92,7 +92,7 @@ public class RoboticsNotificationService {
                                        SPEC_CLAIM.equals(params.getCaseData().getCaseAccessCategory())
                                    ))
                                    .setAttachments(of(json(roboticsJsonData, fileName))));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RoboticsDataException(e.getMessage(), e);
         }
     }
@@ -101,7 +101,7 @@ public class RoboticsNotificationService {
         return String.format("CaseData_%s.json", caseData.getLegacyCaseReference());
     }
 
-    private RoboticsCaseDataDTO getRoboticsCaseDataDTO(CaseData caseData, String authToken) throws JsonProcessingException {
+    private RoboticsCaseDataDTO getRoboticsCaseDataDTO(CaseData caseData, String authToken) throws JacksonException {
         RoboticsCaseDataDTO roboticsCaseDataDTO;
         if (SPEC_CLAIM.equals(caseData.getCaseAccessCategory())) {
             roboticsCaseDataDTO = getRoboticsCaseDataDTOForSpec(caseData, authToken);
@@ -118,7 +118,7 @@ public class RoboticsNotificationService {
         return roboticsCaseDataDTO;
     }
 
-    private RoboticsCaseDataDTO getRoboticsCaseDataDTOForSpec(CaseData caseData, String authToken) throws JsonProcessingException {
+    private RoboticsCaseDataDTO getRoboticsCaseDataDTOForSpec(CaseData caseData, String authToken) throws JacksonException {
         RoboticsCaseDataDTO roboticsCaseDataDTO;
         RoboticsCaseDataSpec roboticsCaseDataSpec = roboticsDataMapperForSpec.toRoboticsCaseData(caseData, authToken);
         if (roboticsCaseDataSpec.getBreathingSpace() != null) {
@@ -269,7 +269,7 @@ public class RoboticsNotificationService {
                                        roboticsCaseDataDTO.getJsonRawData(),
                                        getFileName(params.getCaseData())
                                    ))));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RoboticsDataException(e.getMessage(), e);
         }
     }

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpHeaders;
@@ -72,7 +72,7 @@ import static uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates.N1;
 @SpringBootTest(classes = {
     Application.class,
     JacksonConfiguration.class,
-    Jackson2AutoConfiguration.class})
+    JacksonAutoConfiguration.class})
 public class DocumentControllerTest extends BaseIntegrationTest {
 
     protected static final int DOC_UUID_LENGTH = 36;

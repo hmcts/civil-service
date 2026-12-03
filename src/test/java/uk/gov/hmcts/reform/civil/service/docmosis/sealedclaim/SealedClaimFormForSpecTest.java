@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.service.docmosis.sealedclaim;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.civil.model.TimelineOfEventDetails;
@@ -13,21 +12,22 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 
 public class SealedClaimFormForSpecTest {
 
-    private ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private String eventAsJson = "{\"timelineDate\":\"2020-02-01\",\"timelineDescription\":\"asdf\"}";
 
     @Test
-    public void canDeserializeAsFromFront() throws JsonProcessingException {
+    public void canDeserializeAsFromFront() throws JacksonException {
         TimelineOfEventDetails object = objectMapper.readerFor(TimelineOfEventDetails.class).readValue(eventAsJson);
         Assertions.assertEquals(object.getTimelineDate(), LocalDate.of(2020, 2, 1));
     }
 
     @Test
-    public void serializesAsExpectedByDocmosis() throws JsonProcessingException {
+    public void serializesAsExpectedByDocmosis() throws JacksonException {
         SealedClaimFormForSpec form = new SealedClaimFormForSpec()
             .setTimeline(Collections.singletonList(
                 new TimelineEventDetailsDocmosis(

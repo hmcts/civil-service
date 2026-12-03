@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.controllers.testingsupport;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import feign.FeignException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -204,7 +204,7 @@ public class TestingSupportController {
         value = "/testing-support/rpaJson",
         produces = "application/json")
     public String getRPAJsonInformationForCaseData(
-        @RequestBody CaseData caseData) throws JsonProcessingException {
+        @RequestBody CaseData caseData) throws JacksonException {
         return roboticsDataMapper.toRoboticsCaseData(caseData, getSystemUserToken()).toJsonString();
     }
 
@@ -212,7 +212,7 @@ public class TestingSupportController {
         value = "/testing-support/rpaJsonSpec",
         produces = "application/json")
     public String getRPAJsonInformationForSpecCaseData(
-        @RequestBody CaseData caseData) throws JsonProcessingException {
+        @RequestBody CaseData caseData) throws JacksonException {
         return roboticsSpecDataMapper.toRoboticsCaseData(caseData, getSystemUserToken()).toJsonString();
     }
 

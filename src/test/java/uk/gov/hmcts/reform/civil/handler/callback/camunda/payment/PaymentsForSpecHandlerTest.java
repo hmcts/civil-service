@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.camunda.payment;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import feign.Request;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +35,8 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.MAKE_PBA_PAYMENT_SPEC;
 import static uk.gov.hmcts.reform.civil.enums.PaymentStatus.FAILED;
 import static uk.gov.hmcts.reform.civil.enums.PaymentStatus.SUCCESS;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentsForSpecHandlerTest extends BaseCallbackHandlerTest {
@@ -56,8 +57,8 @@ class PaymentsForSpecHandlerTest extends BaseCallbackHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        objectMapper = new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        objectMapper = JsonMapper.builderWithJackson2Defaults().build();
+        objectMapper = objectMapper.rebuild().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
         handler = new PaymentsForSpecCallbackHandler(paymentsService, objectMapper, time);
     }
 
@@ -98,7 +99,7 @@ class PaymentsForSpecHandlerTest extends BaseCallbackHandlerTest {
         }
 
         @Test
-        void testAboutToSubmit_handlerWith400Error() throws JsonProcessingException {
+        void testAboutToSubmit_handlerWith400Error() throws JacksonException {
             when(paymentsService.createCreditAccountPayment(any(), anyString())).thenThrow((buildFeignException(400)));
             params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
@@ -117,7 +118,7 @@ class PaymentsForSpecHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response.getErrors()).contains("Technical error occurred");
         }
 
-        private FeignException buildFeignException(int status) throws JsonProcessingException {
+        private FeignException buildFeignException(int status) throws JacksonException {
             return buildFeignClientException(status, objectMapper.writeValueAsBytes(
                 PaymentDto.builder()
                     .statusHistories(new StatusHistoryDto[]{

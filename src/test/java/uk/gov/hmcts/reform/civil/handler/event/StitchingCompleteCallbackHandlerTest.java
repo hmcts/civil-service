@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.event;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +29,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.asyncStitchingComplete;
+import tools.jackson.databind.json.JsonMapper;
 
 public class StitchingCompleteCallbackHandlerTest extends BaseCallbackHandlerTest {
 
@@ -39,9 +39,7 @@ public class StitchingCompleteCallbackHandlerTest extends BaseCallbackHandlerTes
 
     @BeforeEach
     void setup() {
-        mapper = new ObjectMapper();
-        mapper.registerModule(new Jdk8Module());
-        mapper.findAndRegisterModules();
+        mapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new StitchingCompleteCallbackHandler(mapper);
     }
 

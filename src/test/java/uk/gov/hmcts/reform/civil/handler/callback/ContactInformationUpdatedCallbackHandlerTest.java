@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.callback;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +25,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.CONTACT_INFORMATION_UPDATED;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ContactInformationUpdatedCallbackHandlerTest extends BaseCallbackHandlerTest {
@@ -36,7 +37,7 @@ class ContactInformationUpdatedCallbackHandlerTest extends BaseCallbackHandlerTe
 
     @BeforeEach
     void setup() {
-        ObjectMapper objectMapper = new ObjectMapper();
+        ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         handler = new ContactInformationUpdatedCallbackHandler(camundaRuntimeClient, objectMapper);
     }
 

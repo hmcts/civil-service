@@ -1,9 +1,8 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.businessprocess;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -56,9 +55,7 @@ public class EndHearingScheduledBusinessProcessCallbackHandlerTest extends Gener
     }
 
     private CallbackParams getCallbackParams(GeneralApplicationCaseData caseData) {
-        ObjectMapper objectMapper = JsonMapper.builder()
-                .addModule(new JavaTimeModule())
-                .build();
+        ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
         return new CallbackParams()
                               .type(ABOUT_TO_SUBMIT)
                               .pageId(null)

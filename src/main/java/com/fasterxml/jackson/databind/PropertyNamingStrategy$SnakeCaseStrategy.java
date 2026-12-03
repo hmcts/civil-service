@@ -1,4 +1,4 @@
-package com.fasterxml.jackson.databind;
+package tools.jackson.databind;
 
 /**
  * Compatibility alias for clients compiled against Jackson's removed legacy
