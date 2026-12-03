@@ -22,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.civil.BaseIntegrationTest;
 import uk.gov.hmcts.reform.dashboard.data.DraftClaimRequest;
@@ -78,6 +80,12 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private DraftStoreService draftStoreService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private UUID draftId;
 
@@ -604,6 +612,26 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
         );
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.expiresAt"))
             .isNotBlank();
+    }
+
+    @Test
+    void shouldKeepSubmissionClaimThatCommitsWhileDraftUpdateIsInFlight() {
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // The steps of a draft PUT, with a submission claim committing between its read and its write
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            DraftStoreEntity draft = draftStoreRepository.findById(draftId).orElseThrow();
+            assertThat(draftStoreService.claimSubmission(draftId, USER_ID, "submission-1", DRAFT_TYPE)).isTrue();
+            draft.setPayload(new HashMap<>(Map.of("step", "edited")));
+            draft.setUpdatedAt(now);
+            draftStoreRepository.saveAndFlush(draft);
+        });
+
+        // Writing every column back would have set submission_id to the null this transaction read, so the
+        // CCD create callback could no longer find the draft to link
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getSubmissionId()).isEqualTo("submission-1");
+        assertThat(after.getPayload()).containsEntry("step", "edited");
     }
 
     @Test
