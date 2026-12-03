@@ -11,6 +11,8 @@ import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTimeLRspec;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CCJPaymentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.PaymentBySetDate;
@@ -69,6 +71,24 @@ class JudgmentByAdmissionStrategyTest {
         CaseData caseData = CaseDataBuilder.builder().build();
 
         assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
+    void supportsReturnsFalseWhileTheJudgmentIsStillAwaitingRelease() {
+        CaseData caseData = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
+        caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED));
+
+        assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
+    void supportsIsUnaffectedOnceTheJudgmentHasBeenIssued() {
+        CaseData issued = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
+        issued.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
+
+        CaseData noJudgmentRecord = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
+
+        assertThat(strategy.supports(issued)).isEqualTo(strategy.supports(noJudgmentRecord));
     }
 
     @Test

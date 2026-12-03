@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.dto.RepaymentDecisionType;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.PaymentBySetDate;
 import uk.gov.hmcts.reform.civil.model.robotics.EventDetails;
 import uk.gov.hmcts.reform.civil.model.robotics.EventHistory;
@@ -76,6 +77,37 @@ class DefaultJudgmentEventStrategyTest {
     void supportsReturnsTrueWhenDefendantDetailsPresent() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Case();
         assertThat(strategy.supports(caseData)).isTrue();
+    }
+
+    @Test
+    void supportsReturnsFalseWhileTheJudgmentIsStillAwaitingRelease() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .build();
+
+        assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
+    void supportsReturnsTrueOnceTheJudgmentHasBeenIssued() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))
+            .build();
+
+        assertThat(strategy.supports(caseData)).isTrue();
+    }
+
+    @Test
+    void contributesNothingWhileTheJudgmentIsStillAwaitingRelease() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .build();
+
+        EventHistory builder = new EventHistory();
+        strategy.contribute(builder, caseData, null);
+
+        assertThat(builder.getDefaultJudgment()).isNullOrEmpty();
+        assertThat(builder.getMiscellaneous()).isNullOrEmpty();
     }
 
     @Test

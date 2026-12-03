@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.model.CCJPaymentDetails;
+import uk.gov.hmcts.reform.civil.helpers.judgmentsonline.JudgmentsOnlineHelper;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.PaymentBySetDate;
 import uk.gov.hmcts.reform.civil.model.RepaymentPlanLRspec;
@@ -47,7 +48,9 @@ public class JudgmentByAdmissionStrategy implements EventHistoryStrategy {
 
     @Override
     public boolean supports(CaseData caseData) {
-        return caseData != null && caseData.isCcjRequestJudgmentByAdmission();
+        return caseData != null
+            && caseData.isCcjRequestJudgmentByAdmission()
+            && !JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData);
     }
 
     @Override

@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentAddress;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.PaymentPlanSelection;
 import uk.gov.hmcts.reform.civil.model.robotics.RoboticsAddress;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -89,6 +90,24 @@ public class JudgmentsOnlineHelper {
     public static boolean isDefaultJudgmentRequested(CaseData caseData) {
         return caseData != null
             && CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState());
+    }
+
+    /**
+     * A judgment that has been requested but not yet granted. The judgment buffer holds a judgment in
+     * REQUESTED until it is released, at which point it becomes ISSUED. Reporting it before then tells
+     * downstream consumers a judgment exists when it does not, and it may never be granted at all if the
+     * defendant responds inside the buffer window.
+     *
+     * <p>This deliberately keys off the judgment rather than the case state. A case can leave
+     * JUDGMENT_REQUESTED for unrelated reasons, a stay being the obvious one, while the judgment itself is
+     * still awaiting release.</p>
+     */
+    public static boolean isJudgmentAwaitingRelease(CaseData caseData) {
+        return caseData != null
+            && ofNullable(caseData.getActiveJudgment())
+            .map(judgment -> JudgmentState.REQUESTED.equals(judgment.getState())
+                || JudgmentState.PENDING_ISSUE.equals(judgment.getState()))
+            .orElse(false);
     }
 
     public static BigDecimal getClaimFeeOfJudgmentForDJ(CaseData data) {

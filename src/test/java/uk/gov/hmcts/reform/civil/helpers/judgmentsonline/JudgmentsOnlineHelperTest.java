@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.DJPaymentTypeSelection;
 import uk.gov.hmcts.reform.civil.enums.RepaymentFrequencyDJ;
 import uk.gov.hmcts.reform.civil.model.Address;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.RegistrationInformation;
 import uk.gov.hmcts.reform.civil.model.common.DynamicList;
@@ -287,5 +288,51 @@ public class JudgmentsOnlineHelperTest {
         assertThat(clearedCaseData.getRepaymentSuggestion()).isNull();
         assertThat(clearedCaseData.getRepaymentSummaryObject()).isNull();
         assertThat(clearedCaseData.getShowOldDJFixedCostsScreen()).isNull();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsTrueWhileTheJudgmentIsOnlyRequested() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isTrue();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsTrueWhileTheJudgmentIsPendingIssue() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isTrue();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseOnceTheJudgmentIsIssued() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isFalse();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseWhenThereIsNoActiveJudgment() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(CaseDataBuilder.builder().build())).isFalse();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseWhenTheJudgmentHasNoState() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(new JudgmentDetails())
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(caseData)).isFalse();
+    }
+
+    @Test
+    void isJudgmentAwaitingReleaseIsFalseWhenCaseDataIsNull() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentAwaitingRelease(null)).isFalse();
     }
 }
