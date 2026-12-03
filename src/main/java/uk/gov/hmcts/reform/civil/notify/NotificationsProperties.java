@@ -401,6 +401,33 @@ public class NotificationsProperties {
     private String notifyLipUpdateTemplateBilingual;
 
     @NotEmpty
+    private String notifyLipJudgmentVariedDeterminationOfMeansTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentClaimantTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentDefendantTemplate;
+
+    @NotEmpty
+    private String notifyLipHearingFeeUnpaidTemplate;
+
+    @NotEmpty
+    private String notifyLipJudgmentVariedDeterminationOfMeansBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentClaimantBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLipHearingFeeUnpaidBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLiPClaimantTranslatedDocumentUploadedTemplate;
+
+    @NotEmpty
+    private String notifyLiPDefendantTranslatedDocumentUploadedTemplate;
+
+    @NotEmpty
     private String notifyUpdateTemplate;
 
     @NotEmpty
@@ -425,10 +452,16 @@ public class NotificationsProperties {
     private String notifyApplicant1EnteredBreathingSpaceLip;
 
     @NotEmpty
+    private String notifyApplicant1EnteredBreathingSpaceLipWelsh;
+
+    @NotEmpty
     private String notifyLiPClaimantClaimSubmittedAndHelpWithFeeTemplate;
 
     @NotEmpty
     private String notifyEnteredBreathingSpaceForDefendantLip;
+
+    @NotEmpty
+    private String notifyEnteredBreathingSpaceForDefendantLipWelsh;
 
     @NotEmpty
     private String notifyDefendantLrTemplate;
@@ -440,7 +473,13 @@ public class NotificationsProperties {
     private String notifyLiPApplicantBreathingSpaceLifted;
 
     @NotEmpty
+    private String notifyLiPApplicantBreathingSpaceLiftedWelsh;
+
+    @NotEmpty
     private String notifyLiPRespondentBreathingSpaceLifted;
+
+    @NotEmpty
+    private String notifyLiPRespondentBreathingSpaceLiftedWelsh;
 
     @NotEmpty
     private String claimantLipDeadlineExtension;
@@ -812,6 +851,8 @@ public class NotificationsProperties {
     private String notifyApplicantForNoRemission;
     @NotEmpty
     private String notifyApplicantForHwfPaymentOutcome;
+    @NotEmpty
+    private String notifyApplicantForHwfPaymentOutcomeBilingual;
     @NotEmpty
     private String notifyApplicantLiPTranslatedDocumentUploadedWhenParentCaseInBilingual;
     @NotEmpty
