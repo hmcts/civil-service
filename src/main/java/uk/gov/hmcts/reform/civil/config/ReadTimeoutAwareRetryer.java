@@ -89,7 +89,7 @@ public class ReadTimeoutAwareRetryer implements Retryer {
      * "connect" message check only covers a bare {@code SocketTimeoutException} from another
      * client. With no message at all it counts as a read timeout, so the write is not replayed.
      */
-    private static boolean hasReadTimeoutCause(Throwable throwable) {
+    public static boolean hasReadTimeoutCause(Throwable throwable) {
         boolean readTimeout = false;
         Throwable current = throwable.getCause();
         for (int depth = 0; current != null && depth < MAX_CAUSE_DEPTH; depth++) {

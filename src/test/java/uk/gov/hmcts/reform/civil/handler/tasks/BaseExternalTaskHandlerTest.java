@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.civil.handler.tasks;
 
 import feign.FeignException;
 import feign.Request;
+import feign.RetryableException;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;
 import org.camunda.bpm.engine.delegate.BpmnError;
@@ -22,6 +23,7 @@ import uk.gov.hmcts.reform.civil.model.ExternalTaskData;
 import uk.gov.hmcts.reform.civil.service.ExternalTaskCompletionService;
 import uk.gov.hmcts.reform.civil.service.TelemetryService;
 
+import java.net.SocketTimeoutException;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -261,6 +263,48 @@ class BaseExternalTaskHandlerTest {
             );
             verify(externalTaskCompletionService, never()).completeTask(any(), any(), any(), any());
             verify(telemetryService, never()).trackEvent(anyString(), anyMap());
+        }
+
+        @Test
+        void shouldCallHandleTaskFailureNotRetryable_whenUnguardedHandlerHitsReadTimeoutOnEventSubmit() {
+            handler.throwRetryable(readTimeoutOnEventSubmit());
+
+            handler.execute(externalTask, externalTaskService);
+
+            verify(externalTaskService).handleFailure(
+                eq(externalTask),
+                anyString(),
+                anyString(),
+                eq(0),
+                eq(1000L)
+            );
+            verify(externalTaskCompletionService, never()).completeTask(any(), any(), any(), any());
+        }
+
+        @Test
+        void shouldCallHandleTaskFailure_whenGuardedHandlerHitsReadTimeoutOnEventSubmit() {
+            handler.setRetryGuarded(true);
+            when(externalTask.getRetries()).thenReturn(null);
+            handler.throwRetryable(readTimeoutOnEventSubmit());
+
+            handler.execute(externalTask, externalTaskService);
+
+            verify(externalTaskService).handleFailure(
+                eq(externalTask),
+                anyString(),
+                anyString(),
+                eq(RETRY_COUNT - 1),
+                anyLong()
+            );
+            verify(externalTaskCompletionService, never()).completeTask(any(), any(), any(), any());
+        }
+
+        private RetryableException readTimeoutOnEventSubmit() {
+            Request request = Request.create(
+                Request.HttpMethod.POST, CCD_EVENT_SUBMIT_URL, Map.of(), null, null, null);
+            return new RetryableException(
+                -1, "Read timed out", Request.HttpMethod.POST,
+                new SocketTimeoutException("Read timed out"), (Long) null, request);
         }
 
         @Test

@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.Event;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
+import uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus;
 import uk.gov.hmcts.reform.civil.exceptions.InvalidCaseDataException;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.ga.service.GaCoreCaseDataService;
@@ -77,9 +78,23 @@ public class GaSpecExternalCaseEventTaskHandler extends BaseExternalTaskHandler 
             return startEventData;
         }
 
-        businessProcess.setActivityId(externalTask.getActivityId());
+        businessProcess.updateActivityId(externalTask.getActivityId());
+        if (shouldStampProcessInstanceId(externalTask, businessProcess)) {
+            businessProcess.updateProcessInstanceId(externalTask.getProcessInstanceId());
+        }
         CaseDataContent caseDataContent = gaCaseDataContent(startEventResponse, businessProcess);
         return coreCaseDataService.submitGaUpdate(caseId, caseDataContent);
+    }
+
+    /**
+     * The case updated here is often the parent claim, whose {@code businessProcess} may belong to
+     * a claim process that is still running. Its {@code processInstanceId} is used by that process
+     * (process variables, stuck-case lookups), so it is only replaced when no process is STARTED
+     * on the case, or when it already holds this task's id.
+     */
+    private static boolean shouldStampProcessInstanceId(ExternalTask externalTask, BusinessProcess businessProcess) {
+        return !businessProcess.hasSameProcessInstanceId(externalTask.getProcessInstanceId())
+            && businessProcess.getStatusOrDefault() != BusinessProcessStatus.STARTED;
     }
 
     @Override
@@ -106,11 +121,12 @@ public class GaSpecExternalCaseEventTaskHandler extends BaseExternalTaskHandler 
     }
 
     /**
-     * Guarded by {@code isEventAlreadyProcessed} in {@code handleTask}. Unlike the other guarded
-     * handlers, this one never writes {@code processInstanceId} itself: the guard only matches
-     * because {@code GaStartGeneralApplicationBusinessProcessTaskHandler} sets it earlier in the
-     * same process. If that stops being true, the guard silently stops matching and a re-run after
-     * a 502/503/504 submits the event again.
+     * Guarded by {@code isEventAlreadyProcessed} in {@code processCaseEvent}. This handler writes
+     * {@code activityId} on every submit and {@code processInstanceId} unless another process is
+     * STARTED on the case, so the guard matches on a re-run after a 502/503/504 even in processes
+     * that never run {@code GaStartGeneralApplicationBusinessProcessTaskHandler} (for example the GA
+     * initiate process). When another process is STARTED on the case its id is left alone and the
+     * guard cannot match, so a re-run submits the event again, as it did before this guard existed.
      */
     @Override
     protected boolean isRetryGuarded() {
