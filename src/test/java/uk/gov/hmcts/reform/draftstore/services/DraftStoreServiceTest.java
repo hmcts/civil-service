@@ -447,6 +447,8 @@ class DraftStoreServiceTest {
             );
 
             assertThat(result).isEmpty();
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+            verifyNoInteractions(draftStoreTransactionService);
         }
     }
 

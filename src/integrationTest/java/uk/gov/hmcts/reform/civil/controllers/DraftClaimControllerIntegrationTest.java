@@ -2,7 +2,9 @@ package uk.gov.hmcts.reform.civil.controllers;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.hibernate.SessionFactory;
+import org.hibernate.stat.EntityStatistics;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -386,23 +388,45 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldReadAndWriteTheDraftOnceWhenDraftIsUpdated() throws Exception {
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.setStatisticsEnabled(true);
-        statistics.clear();
-        try {
+        EntityStatistics draftStatistics = recordDraftStatistics(() ->
             doDraftPut(BEARER_TOKEN, new DraftClaimRequest(null, Map.of("step", "updated-step")), draftId)
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+        );
 
-            // One SELECT to load the owned draft and one UPDATE. Saving through a new transaction used to
-            // merge (a second SELECT and UPDATE) and then flush the same dirty entity again on commit.
-            assertThat(statistics.getEntityUpdateCount()).isEqualTo(1);
-            assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
-        } finally {
-            statistics.setStatisticsEnabled(false);
-        }
-
+        // One load of the owned draft and one UPDATE. Saving through a new transaction used to merge it into
+        // a second persistence context (a second load and UPDATE) and then flush it again on commit.
+        assertThat(draftStatistics.getLoadCount()).isEqualTo(1);
+        assertThat(draftStatistics.getUpdateCount()).isEqualTo(1);
         assertThat(draftStoreRepository.findById(draftId).orElseThrow().getPayload())
             .extracting("step").isEqualTo("updated-step");
+    }
+
+    @Test
+    void shouldReadAndWriteTheDraftOnceWhenUpdateLinksCaseWithNestedPayload() throws Exception {
+        // Nested objects, decimals and integers go through the jsonb round trip that Hibernate's dirty check
+        // compares against. A value that came back as a different type would leave the draft dirty after
+        // the flush and the commit would write it a second time.
+        Map<String, Object> payload = Map.of(
+            "step", "payment",
+            "draftClaimCacheTtlDays", RETENTION_DAYS,
+            "totalClaimAmount", 1234.56,
+            "claimant", Map.of("name", "Jane", "address", Map.of("postCode", "SW1A 1AA")),
+            "claimAmountBreakup", List.of(Map.of("reason", "rent", "amount", 1000), Map.of("amount", 234.56))
+        );
+
+        EntityStatistics draftStatistics = recordDraftStatistics(() ->
+            doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", payload), draftId)
+                .andExpect(status().isOk())
+        );
+
+        assertThat(draftStatistics.getLoadCount()).isEqualTo(1);
+        assertThat(draftStatistics.getUpdateCount()).isEqualTo(1);
+        DraftStoreEntity updated = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(updated.getCaseId()).isEqualTo("12345");
+        assertThat(((Number) updated.getPayload().get("totalClaimAmount")).doubleValue()).isEqualTo(1234.56);
+        assertThat(updated.getPayload())
+            .extractingByKey("claimant").asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("name", "Jane");
     }
 
     @Test
@@ -590,6 +614,29 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(toJson(request))
         );
+    }
+
+    /**
+     * Counts Hibernate work on {@link DraftStoreEntity} only. The statistics belong to the whole
+     * SessionFactory, which other threads share (schedulers, async handlers), but none of them load or
+     * update draft entities. The previous statistics setting is restored for later tests in the fork.
+     */
+    private EntityStatistics recordDraftStatistics(ThrowingRunnable request) throws Exception {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean wasEnabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        try {
+            request.run();
+            return statistics.getEntityStatistics(DraftStoreEntity.class.getName());
+        } finally {
+            statistics.setStatisticsEnabled(wasEnabled);
+        }
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
     }
 
     private DraftStoreEntity saveInProgressDraft(UUID id) {
