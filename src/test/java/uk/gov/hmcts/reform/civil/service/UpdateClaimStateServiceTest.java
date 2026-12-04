@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.civil.model.citizenui.dto.RepaymentDecisionType;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,6 +146,52 @@ class UpdateClaimStateServiceTest {
         String actualState = service.setUpCaseState(caseData);
 
         assertEquals(CaseState.IN_MEDIATION.name(), actualState);
+    }
+
+    @Test
+    void shouldUpdateCaseStateToInMediation_WhenClaimAlreadyMovedToMediationEvenIfCarmToggleNowFalse() {
+        CaseData caseData = fullDefenceSmallClaimDefendantDeclinedFreeMediation();
+        caseData.setClaimMovedToMediationOn(LocalDate.of(2026, 4, 1));
+
+        String actualState = service.setUpCaseState(caseData);
+
+        assertEquals(CaseState.IN_MEDIATION.name(), actualState);
+    }
+
+    @Test
+    void shouldUpdateCaseStateToJudicialReferral_WhenClaimNotMovedToMediationAndCarmToggleFalse() {
+        when(featureToggleService.isCarmEnabledForCase(any())).thenReturn(false);
+        CaseData caseData = fullDefenceSmallClaimDefendantDeclinedFreeMediation();
+
+        String actualState = service.setUpCaseState(caseData);
+
+        assertEquals(CaseState.JUDICIAL_REFERRAL.name(), actualState);
+    }
+
+    @Test
+    void shouldNotUpdateCaseStateToInMediation_WhenFullAdmissionEvenIfClaimMovedToMediationOnSet() {
+        CaseData caseData = CaseDataBuilder.builder()
+            .atStateClaimIssued()
+            .atStateRespondentRespondToClaimSpec(RespondentResponseTypeSpec.FULL_ADMISSION)
+            .build();
+        caseData.setResponseClaimTrack(SMALL_CLAIM.name());
+        caseData.setClaimMovedToMediationOn(LocalDate.of(2026, 4, 1));
+
+        String actualState = service.setUpCaseState(caseData);
+
+        assertThat(actualState).isNotEqualTo(CaseState.IN_MEDIATION.name());
+    }
+
+    private CaseData fullDefenceSmallClaimDefendantDeclinedFreeMediation() {
+        CaseData caseData = CaseDataBuilder.builder()
+            .atStateClaimIssued()
+            .atStateRespondentRespondToClaimSpec(RespondentResponseTypeSpec.FULL_DEFENCE)
+            .applicant1ProceedWithClaim(YES)
+            .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+            .build();
+        caseData.setResponseClaimTrack(SMALL_CLAIM.name());
+        caseData.setResponseClaimMediationSpecRequired(NO);
+        return caseData;
     }
 
     @Test

@@ -26,7 +26,8 @@ public class UpdateClaimStateService {
     public String setUpCaseState(CaseData updatedData) {
         if (shouldNotChangeStateMinti(updatedData)) {
             return updatedData.getCcdState().name();
-        } else if (shouldMoveToInMediationState(updatedData, featureToggleService)) {
+        } else if (hasAlreadyMovedToMediation(updatedData)
+            || shouldMoveToInMediationState(updatedData, featureToggleService)) {
             return CaseState.IN_MEDIATION.name();
         } else if (isJudicialReferralAllowed(updatedData)) {
             return CaseState.JUDICIAL_REFERRAL.name();
@@ -41,6 +42,15 @@ public class UpdateClaimStateService {
         } else {
             return updatedData.getCcdState().name();
         }
+    }
+
+    /**
+     * The claimant response submission already decided this case goes to mediation and recorded the date.
+     * Reuse that decision rather than re-evaluating the CARM toggle, which can return a different answer
+     * a few seconds later and send the case to judicial referral instead.
+     */
+    private boolean hasAlreadyMovedToMediation(CaseData caseData) {
+        return caseData.getClaimMovedToMediationOn() != null && !caseData.isFullAdmitClaimSpec();
     }
 
     private boolean isCaseSettledAllowed(CaseData caseData) {
