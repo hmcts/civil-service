@@ -76,6 +76,7 @@ public class ClaimSettledDefendantLiPLetterGenerator {
             .setAddressLine1(caseData.getRespondent1().getPrimaryAddress().getAddressLine1())
             .setAddressLine2(caseData.getRespondent1().getPrimaryAddress().getAddressLine2())
             .setAddressLine3(caseData.getRespondent1().getPrimaryAddress().getAddressLine3())
+            .setPostTown(caseData.getRespondent1().getPrimaryAddress().getPostTown())
             .setPostCode(caseData.getRespondent1().getPrimaryAddress().getPostCode())
             .setDateOfEvent(LocalDate.now());
     }

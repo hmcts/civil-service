@@ -26,6 +26,7 @@ public class ClaimSettledDefendantLiPLetter implements MappableObject {
     private String addressLine1;
     private String addressLine2;
     private String addressLine3;
+    private String postTown;
     private String postCode;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd MMMM yyyy")
     @JsonSerialize(using = LocalDateSerializer.class)

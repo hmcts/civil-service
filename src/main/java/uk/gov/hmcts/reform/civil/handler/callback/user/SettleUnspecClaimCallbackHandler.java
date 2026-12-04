@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
+import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UNSPEC_CLAIM_SETTLED_NOTIFICATION;
@@ -45,6 +46,7 @@ public class SettleUnspecClaimCallbackHandler extends CallbackHandler {
     @Override
     protected Map<String, Callback> callbacks() {
         return new ImmutableMap.Builder<String, Callback>()
+            .put(callbackKey(ABOUT_TO_START), this::validateFeatureEnabled)
             .put(callbackKey(ABOUT_TO_SUBMIT), this::submitChanges)
             .put(callbackKey(SUBMITTED), this::buildConfirmation)
             .build();
@@ -53,6 +55,15 @@ public class SettleUnspecClaimCallbackHandler extends CallbackHandler {
     @Override
     public List<CaseEvent> handledEvents() {
         return EVENTS;
+    }
+
+    private CallbackResponse validateFeatureEnabled(CallbackParams callbackParams) {
+        if (!featureToggleService.isEarlyClaimTerminationEnabled()) {
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(List.of(EVENT_NOT_ALLOWED))
+                .build();
+        }
+        return emptyCallbackResponse(callbackParams);
     }
 
     private CallbackResponse submitChanges(CallbackParams callbackParams) {
@@ -71,6 +82,9 @@ public class SettleUnspecClaimCallbackHandler extends CallbackHandler {
                      caseData.getCcdCaseReference());
             responseBuilder.state(CASE_SETTLED.name());
         } else {
+            // Intended: when the claimant's LR settles, the case is stayed (not moved to CASE_SETTLED) and
+            // preStayState is kept, so a caseworker can lift the stay and the claim goes back to where it was.
+            // The settled notifications (Defendant LiP letter / Defendant LR email) run from this process.
             caseData.setPreStayState(caseData.getCcdState().toString());
             caseData.setBusinessProcess(BusinessProcess.ready(UNSPEC_CLAIM_SETTLED_NOTIFICATION));
             log.info("Unspec claim settled by claimant for caseId {}, preStayState {}, starting {}",

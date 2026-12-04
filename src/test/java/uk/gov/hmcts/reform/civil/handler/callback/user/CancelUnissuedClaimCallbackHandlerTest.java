@@ -6,6 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
@@ -16,6 +18,7 @@ import uk.gov.hmcts.reform.civil.enums.CaseCategory;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
+import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -185,6 +188,29 @@ class CancelUnissuedClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
             assertThat(response.getErrors()).containsExactly(CancelUnissuedClaimCallbackHandler.EVENT_NOT_ALLOWED);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = BusinessProcessStatus.class, names = {"READY", "DISPATCHED", "STARTED"})
+        void shouldReturnError_whenAnotherBusinessProcessInProgress(BusinessProcessStatus status) {
+            CaseData caseData = eligibleCaseData();
+            caseData.setBusinessProcess(new BusinessProcess().setStatus(status).setCamundaEvent("CITIZEN_CLAIM_ISSUE_PAYMENT"));
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_START);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors()).containsExactly(CancelUnissuedClaimCallbackHandler.EVENT_NOT_ALLOWED);
+        }
+
+        @Test
+        void shouldReturnNoError_whenPreviousBusinessProcessFinished() {
+            CaseData caseData = eligibleLrCaseData(CaseCategory.UNSPEC_CLAIM);
+            caseData.setBusinessProcess(new BusinessProcess().setStatus(BusinessProcessStatus.FINISHED).setCamundaEvent("CREATE_CLAIM"));
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_START);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors()).isEmpty();
         }
     }
 

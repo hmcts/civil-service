@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UNSPEC_CLAIM_SETTLED_NOTIFICATION;
@@ -56,6 +57,35 @@ class SettleUnspecClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
     @Test
     void handledEventsReturnsTheExpectedCallbackEvent() {
         assertThat(handler.handledEvents()).containsOnly(SETTLE_CLAIM_UNSPEC);
+    }
+
+    @Nested
+    class AboutToStartCallback {
+
+        @Test
+        void should_return_error_when_early_claim_termination_flag_is_off() {
+            when(featureToggleService.isEarlyClaimTerminationEnabled()).thenReturn(false);
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimIssued().build();
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_START);
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(params);
+
+            assertThat(response.getErrors()).containsExactly(SettleUnspecClaimCallbackHandler.EVENT_NOT_ALLOWED);
+            verifyNoInteractions(userService);
+        }
+
+        @Test
+        void should_return_no_error_when_early_claim_termination_flag_is_on() {
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimIssued().build();
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_START);
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(params);
+
+            assertThat(response.getErrors()).isNullOrEmpty();
+            verifyNoInteractions(userService);
+        }
     }
 
     @Nested

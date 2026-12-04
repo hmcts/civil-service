@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.civil.callback.Callback;
 import uk.gov.hmcts.reform.civil.callback.CallbackHandler;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
+import uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
@@ -63,10 +64,18 @@ public class CancelUnissuedClaimCallbackHandler extends CallbackHandler {
         boolean isEligible = featureToggleService.isEarlyClaimTerminationEnabled()
             && CaseState.PENDING_CASE_ISSUED == caseData.getCcdState()
             && caseData.getIssueDate() == null
+            && !isBusinessProcessInProgress(caseData)
             && (isLipClaimantEligible(caseData) || isLrClaimantEligible(caseData));
         return AboutToStartOrSubmitCallbackResponse.builder()
             .errors(isEligible ? Collections.emptyList() : List.of(EVENT_NOT_ALLOWED))
             .build();
+    }
+
+    private boolean isBusinessProcessInProgress(CaseData caseData) {
+        BusinessProcess businessProcess = caseData.getBusinessProcess();
+        return businessProcess != null
+            && businessProcess.getStatus() != null
+            && businessProcess.getStatus() != BusinessProcessStatus.FINISHED;
     }
 
     private boolean isLipClaimantEligible(CaseData caseData) {
