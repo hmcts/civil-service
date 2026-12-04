@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.enums.CaseCategory;
+import uk.gov.hmcts.reform.civil.enums.CaseRole;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.IdamUserDetails;
@@ -33,6 +34,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.CLAIMANT_CLAIM_FORM;
@@ -886,6 +888,47 @@ public class UpdateCaseDetailsAfterNoCHandlerTest extends BaseCallbackHandlerTes
             assertThat(updatedCaseData.getRespondent1LRIndividuals()).isNull();
             assertThat(updatedCaseData.getRespondent2LRIndividuals()).isNull();
             assertThat(updatedCaseData.getAnyRepresented()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldUnassignEveryDefendantCitizen_afterNoCForDefendantLipWithoutDefendantUserDetails() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued1v1LiP()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .changeOfRepresentation(false, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.DEFENDANT))
+                .thenReturn(List.of("citizen1", "citizen2"));
+
+            handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            verify(coreCaseUserService).unassignCase(caseId, "citizen1", null, CaseRole.DEFENDANT);
+            verify(coreCaseUserService).unassignCase(caseId, "citizen2", null, CaseRole.DEFENDANT);
+        }
+
+        @Test
+        void shouldUnassignClaimantCitizen_afterNoCForClaimantLip() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .changeOfRepresentation(true, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .claimantUserDetails(new IdamUserDetails().setEmail("xyz@hmcts.com").setId("1234"))
+                .applicant1Represented(NO)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.CLAIMANT))
+                .thenReturn(List.of("claimantCitizen"));
+
+            handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            verify(coreCaseUserService).unassignCase(caseId, "claimantCitizen", null, CaseRole.CLAIMANT);
         }
 
         @Test
