@@ -23,12 +23,4 @@ public class CommonQueryConstructs {
         }
         return stateQuery;
     }
-
-    public BoolQueryBuilder haveNoOngoingBusinessProcess() {
-        return boolQuery()
-            .minimumShouldMatch(1)
-            .should(boolQuery().mustNot(existsQuery("data.businessProcess")))
-            .should(boolQuery().mustNot(existsQuery("data.businessProcess.status")))
-            .should(boolQuery().must(matchQuery("data.businessProcess.status", "FINISHED")));
-    }
 }
