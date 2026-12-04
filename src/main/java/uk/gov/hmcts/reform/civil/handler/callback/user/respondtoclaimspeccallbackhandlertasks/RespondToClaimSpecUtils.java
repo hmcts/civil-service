@@ -49,6 +49,7 @@ import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.Defendan
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.TWO_RESPONDENT_REPRESENTATIVES;
 import static uk.gov.hmcts.reform.civil.utils.CaseServiceUtil.getCaseServiceId;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.buildElemCaseDocument;
+import static uk.gov.hmcts.reform.civil.utils.RespondingDefendantUtils.isRespondingForDefendant;
 
 @Component
 @RequiredArgsConstructor
@@ -106,11 +107,11 @@ public class RespondToClaimSpecUtils {
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
 
         return stateFlowEngine.evaluate(caseData).isFlagSet(TWO_RESPONDENT_REPRESENTATIVES)
-                && coreCaseUserService.userHasCaseRole(
+                && isRespondingForDefendant(caseData, caseRole, role -> coreCaseUserService.userHasCaseRole(
                 caseData.getCcdCaseReference().toString(),
                 userInfo.getUid(),
-                caseRole
-        );
+                role
+        ));
     }
 
     public Set<DefendantResponseShowTag> whoDisputesBcoPartAdmission(CaseData caseData) {

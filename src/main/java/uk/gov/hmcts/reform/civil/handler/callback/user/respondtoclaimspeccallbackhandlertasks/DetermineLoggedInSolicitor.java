@@ -20,6 +20,7 @@ import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORONE;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORTWO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import static uk.gov.hmcts.reform.civil.utils.RespondingDefendantUtils.isRespondingForDefendant;
 
 @Component
 @RequiredArgsConstructor
@@ -109,11 +110,11 @@ public class DetermineLoggedInSolicitor implements CaseTask {
         log.info("Checking if solicitor has case role '{}' for caseId: {}", caseRole, caseData.getCcdCaseReference());
 
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
-        boolean hasRole = coreCaseUserService.userHasCaseRole(
+        boolean hasRole = isRespondingForDefendant(caseData, caseRole, role -> coreCaseUserService.userHasCaseRole(
                 caseData.getCcdCaseReference().toString(),
                 userInfo.getUid(),
-                caseRole
-        );
+                role
+        ));
 
         log.info("Solicitor has case role '{}' for caseId {}: {}", caseRole, caseData.getCcdCaseReference(), hasRole);
         return hasRole;

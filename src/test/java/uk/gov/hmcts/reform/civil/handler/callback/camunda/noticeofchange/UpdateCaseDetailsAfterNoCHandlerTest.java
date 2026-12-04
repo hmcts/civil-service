@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.civil.service.CoreCaseUserService;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.OrganisationService;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -781,6 +782,89 @@ public class UpdateCaseDetailsAfterNoCHandlerTest extends BaseCallbackHandlerTes
             assertThat(updatedCaseData.getApplicant1LRIndividuals()).isNotNull();
             assertThat(updatedCaseData.getRespondent1LRIndividuals()).isNotNull();
             assertThat(updatedCaseData.getRespondent2LRIndividuals()).isNull();
+        }
+
+        @Test
+        void shouldKeepTwoLegalReps_whenRespondent2SolicitorTakesRespondent1AfterOnlyRespondent2HasRespondedSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+            caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(NO);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_TWO_LEGAL_REP);
+            assertThat(updatedCaseData.getRespondentSolicitor1EmailAddress()).isEqualTo("requester@example.com");
+        }
+
+        @Test
+        void shouldKeepTwoLegalReps_whenRespondent1SolicitorTakesRespondent2AfterOnlyRespondent1HasRespondedSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, true, "QWERTY R", "QWERTY R2", null)
+                .changeOrganisationRequestField(false, true, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, true, "QWERTY R")
+                .build();
+            caseData.setRespondent1ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(NO);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_TWO_LEGAL_REP);
+        }
+
+        @Test
+        void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1AfterOnlyRespondent2HasRespondedUnspec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+            caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1BeforeAnyResponseSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(YES);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_ONE_LEGAL_REP);
         }
 
         @Test
