@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
@@ -199,6 +201,27 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
                 .isNotEmpty()
                 .doesNotContain("Default judgment cannot be applied for while claim is "
                                     + "in breathing space");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void shouldAllowDefaultJudgmentOnlyAfterUnansweredExtensionExpires(String language) {
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+            caseData.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+                new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+            caseData.setRespondent1TimeExtensionDate(LocalDateTime.now().minusWeeks(2));
+            caseData.setRespondent1ResponseDeadline(LocalDateTime.now().plusDays(1));
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
+            assertThat(response.getErrors()).isNotEmpty();
+
+            caseData.setRespondent1ResponseDeadline(LocalDateTime.now().minusDays(1));
+            response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
+            assertThat(response.getErrors()).isEmpty();
+
+            caseData.setRespondent1ResponseDate(LocalDateTime.now());
+            response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
+            assertThat(response.getErrors()).contains("The Claim is not eligible for Default Judgment.");
         }
 
         @Test
