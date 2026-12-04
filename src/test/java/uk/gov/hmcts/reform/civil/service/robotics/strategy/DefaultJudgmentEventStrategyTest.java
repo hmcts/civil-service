@@ -85,9 +85,9 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
-    void supportsReturnsFalseWhileTheJudgmentIsStillAwaitingRelease() {
+    void supportsReturnsFalseWhileTheBufferHoldsTheJudgment() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
-            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
             .build();
 
         assertThat(strategy.supports(caseData)).isFalse();
@@ -101,6 +101,7 @@ class DefaultJudgmentEventStrategyTest {
         // note was enough to report a judgment of 1500 to Caseman on a defended case where none existed.
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
             .activeJudgment(null)
+            .joDJCreatedDate(null)
             .build();
 
         assertThat(caseData.getDefendantDetailsSpec()).isNotNull();
@@ -108,7 +109,7 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
-    void supportsReturnsTrueOnceTheJudgmentHasBeenIssued() {
+    void supportsReturnsTrueOnceTheJudgmentIsIssued() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
             .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))
             .build();
@@ -117,9 +118,9 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
-    void contributesNothingWhileTheJudgmentIsStillAwaitingRelease() {
+    void contributesNothingWhileTheBufferHoldsTheJudgment() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
-            .activeJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED))
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
             .build();
 
         EventHistory builder = new EventHistory();

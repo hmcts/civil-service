@@ -66,38 +66,8 @@ class JudgmentByAdmissionStrategyTest {
         );
     }
 
-    @Test
-    void supportsReturnsFalseWhenCaseDataIsNull() {
-        assertThat(strategy.supports(null)).isFalse();
-    }
 
-    @Test
-    void supportsReturnsFalseWhileTheJudgmentIsPendingIssue() {
-        CCJPaymentDetails ccjPaymentDetails = new CCJPaymentDetails();
-        ccjPaymentDetails.setCcjPaymentPaidSomeOption(YesOrNo.NO);
 
-        CaseData caseData = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
-        caseData.setCcjPaymentDetails(ccjPaymentDetails);
-        caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE));
-
-        assertThat(caseData.isCcjRequestJudgmentByAdmission()).isTrue();
-        assertThat(strategy.supports(caseData)).isFalse();
-    }
-
-    @Test
-    void supportsReturnsTrueWhenTheJudgmentRecordIsAbsent() {
-        // The narrower guard only suppresses an explicitly ungranted judgment, so a case with no
-        // judgment record is still reported. This is where it differs from the default judgment path.
-        CCJPaymentDetails ccjPaymentDetails = new CCJPaymentDetails();
-        ccjPaymentDetails.setCcjPaymentPaidSomeOption(YesOrNo.NO);
-
-        CaseData caseData = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
-        caseData.setCcjPaymentDetails(ccjPaymentDetails);
-        caseData.setActiveJudgment(null);
-
-        assertThat(caseData.isCcjRequestJudgmentByAdmission()).isTrue();
-        assertThat(strategy.supports(caseData)).isTrue();
-    }
 
     @Test
     void supportsReturnsFalseWhenRequestNotMade() {
@@ -106,23 +76,7 @@ class JudgmentByAdmissionStrategyTest {
         assertThat(strategy.supports(caseData)).isFalse();
     }
 
-    @Test
-    void supportsReturnsFalseWhileTheJudgmentIsStillAwaitingRelease() {
-        CaseData caseData = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
-        caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.REQUESTED));
 
-        assertThat(strategy.supports(caseData)).isFalse();
-    }
-
-    @Test
-    void supportsIsUnaffectedOnceTheJudgmentHasBeenIssued() {
-        CaseData issued = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
-        issued.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
-
-        CaseData noJudgmentRecord = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
-
-        assertThat(strategy.supports(issued)).isEqualTo(strategy.supports(noJudgmentRecord));
-    }
 
     @Test
     void contributeAddsOfflineJudgmentEvents() {

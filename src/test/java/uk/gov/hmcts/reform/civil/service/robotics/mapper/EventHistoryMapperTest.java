@@ -10378,6 +10378,7 @@ class EventHistoryMapperTest {
 
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
             caseData.setRespondent2SameLegalRepresentative(YES);
@@ -10399,6 +10400,7 @@ class EventHistoryMapperTest {
 
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
             caseData.setRespondent2SameLegalRepresentative(YES);
@@ -10422,9 +10424,8 @@ class EventHistoryMapperTest {
         @Test
         public void shouldgenerateRPAfeedfor_DJNoDivergent() {
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            // A granted default judgment always carries an issued judgment record in production.
-            caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRepaymentSuggestion("100");
             caseData.setRepaymentFrequency(RepaymentFrequencyDJ.ONCE_ONE_MONTH);
@@ -10466,9 +10467,8 @@ class EventHistoryMapperTest {
         @Test
         public void shouldgenerateRPAfeedfor_DJWithDivergent() {
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            // A granted default judgment always carries an issued judgment record in production.
-            caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
@@ -10512,8 +10512,6 @@ class EventHistoryMapperTest {
 
             given(featureToggleService.isJOLiveFeedActive()).willReturn(true);
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            // A granted default judgment always carries an issued judgment record in production.
-            caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
             caseData.setCcdState(CaseState.All_FINAL_ORDERS_ISSUED);
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRepaymentSuggestion("100");
@@ -10572,8 +10570,6 @@ class EventHistoryMapperTest {
 
             given(featureToggleService.isJOLiveFeedActive()).willReturn(true);
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            // A granted default judgment always carries an issued judgment record in production.
-            caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
             caseData.setCcdState(CaseState.PROCEEDS_IN_HERITAGE_SYSTEM);
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRepaymentSuggestion("100");
@@ -10632,8 +10628,6 @@ class EventHistoryMapperTest {
 
             given(featureToggleService.isJOLiveFeedActive()).willReturn(true);
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            // A granted default judgment always carries an issued judgment record in production.
-            caseData.setActiveJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED));
             caseData.setCcdState(CaseState.PROCEEDS_IN_HERITAGE_SYSTEM);
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRepaymentSuggestion("100");

@@ -93,39 +93,33 @@ public class JudgmentsOnlineHelper {
     }
 
     /**
-     * A judgment that the judgment buffer is still holding, so it has been requested but not yet granted.
+     * Whether a default judgment should be withheld from downstream consumers because it has not been
+     * made, or was withdrawn before it ever was.
      *
-     * <p>Weaker than {@link #hasGrantedJudgment}, which also treats an absent judgment record as not
-     * granted. Use this where a judgment record is not reliably present for cases that should still be
-     * reported.</p>
+     * <p>Only two situations qualify, and everything else reports:</p>
+     * <ul>
+     *   <li>The judgment buffer is holding it, so the judgment sits in PENDING_ISSUE.</li>
+     *   <li>The judgment was cancelled, typically by the defendant filing a defence inside the buffer
+     *       window. {@link #clearJOCaseData} nulls activeJudgment and joDJCreatedDate together, so both
+     *       being absent is the signature of a cancellation. defendantDetailsSpec is deliberately not
+     *       used, because it only records that the claimant started the request journey and survives a
+     *       cancellation, which is what caused the original defect.</li>
+     * </ul>
+     *
+     * <p>Deliberately reports in three cases that an earlier, stricter version wrongly withheld:
+     * a divergent judgment, whose terminal state is REQUESTED rather than ISSUED; a judgment set aside,
+     * where activeJudgment moves to historicJudgment leaving it null; and older cases that carry no
+     * judgment record at all. In each the judgment was genuinely made.</p>
      */
-    public static boolean isJudgmentAwaitingRelease(CaseData caseData) {
-        return caseData != null
-            && ofNullable(caseData.getActiveJudgment())
-            .map(judgment -> JudgmentState.REQUESTED.equals(judgment.getState())
-                || JudgmentState.PENDING_ISSUE.equals(judgment.getState()))
-            .orElse(false);
-    }
-
-    /**
-     * Whether a judgment has actually been granted, as opposed to merely requested or since cancelled.
-     *
-     * <p>Two cases must not be reported downstream. A judgment held by the judgment buffer sits in
-     * REQUESTED until it is released, when it becomes ISSUED. And if the defendant responds inside that
-     * window the judgment is cancelled, at which point {@link #clearJOCaseData} nulls activeJudgment and
-     * the other judgment fields. Neither is a granted judgment.</p>
-     *
-     * <p>This keys off activeJudgment rather than defendantDetailsSpec, which records that the claimant
-     * started the request journey and is never cleared, so it survives a cancellation and cannot tell the
-     * two apart. It also keys off the judgment rather than the case state, because a case can leave
-     * JUDGMENT_REQUESTED for unrelated reasons such as a stay.</p>
-     */
-    public static boolean hasGrantedJudgment(CaseData caseData) {
-        return caseData != null
-            && ofNullable(caseData.getActiveJudgment())
-            .map(judgment -> !JudgmentState.REQUESTED.equals(judgment.getState())
-                && !JudgmentState.PENDING_ISSUE.equals(judgment.getState()))
-            .orElse(false);
+    public static boolean isJudgmentWithheld(CaseData caseData) {
+        if (caseData == null) {
+            return false;
+        }
+        JudgmentDetails activeJudgment = caseData.getActiveJudgment();
+        if (activeJudgment != null) {
+            return JudgmentState.PENDING_ISSUE.equals(activeJudgment.getState());
+        }
+        return caseData.getJoDJCreatedDate() == null;
     }
 
     public static BigDecimal getClaimFeeOfJudgmentForDJ(CaseData data) {
