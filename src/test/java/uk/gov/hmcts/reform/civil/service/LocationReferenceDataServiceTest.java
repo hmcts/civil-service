@@ -71,6 +71,14 @@ class LocationReferenceDataServiceTest {
             .setIsHearingLocation("Y");
     }
 
+    @Test
+    void hearingNoticeLookupPropagatesCourtDirectoryFailures() {
+        var failure = new IllegalStateException("Court directory unavailable");
+        when(courtVenueService.getHearingLocationCourts(generatedAuth, auth, "AAA7")).thenThrow(failure);
+
+        assertThatThrownBy(() -> service.fetchHearingCourtLocations(auth, "AAA7")).isSameAs(failure);
+    }
+
     @ParameterizedTest
     @CsvSource({"AAA6", "AAA7"})
     void shouldReturnCNBcLocation(String serviceId) {
