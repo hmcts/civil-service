@@ -108,9 +108,10 @@ class CcjParamsBuilderTest {
         HashMap<String, Object> params = new HashMap<>();
         builder.addParams(caseData, params);
 
-        assertThat(params).containsEntry("ccjDefendantAdmittedAmount", new BigDecimal("300.00"));
-        assertThat(params).containsEntry("ccjPaymentMessageEn", "");
-        assertThat(params).containsEntry("ccjPaymentMessageCy", "");
+        assertThat(params)
+            .containsEntry("ccjDefendantAdmittedAmount", new BigDecimal("300.00"))
+            .containsEntry("ccjPaymentMessageEn", "")
+            .containsEntry("ccjPaymentMessageCy", "");
     }
 
     @Test
