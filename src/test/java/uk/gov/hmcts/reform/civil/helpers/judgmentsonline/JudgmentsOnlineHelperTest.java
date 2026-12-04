@@ -290,19 +290,6 @@ public class JudgmentsOnlineHelperTest {
         assertThat(clearedCaseData.getShowOldDJFixedCostsScreen()).isNull();
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
     @Test
     void judgmentIsWithheldWhileTheBufferHoldsItInPendingIssue() {
         assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(withJudgment(JudgmentState.PENDING_ISSUE))).isTrue();

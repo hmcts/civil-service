@@ -11,8 +11,6 @@ import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTimeLRspec;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CCJPaymentDetails;
-import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
-import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.PaymentBySetDate;
@@ -66,17 +64,12 @@ class JudgmentByAdmissionStrategyTest {
         );
     }
 
-
-
-
     @Test
     void supportsReturnsFalseWhenRequestNotMade() {
         CaseData caseData = CaseDataBuilder.builder().build();
 
         assertThat(strategy.supports(caseData)).isFalse();
     }
-
-
 
     @Test
     void contributeAddsOfflineJudgmentEvents() {
