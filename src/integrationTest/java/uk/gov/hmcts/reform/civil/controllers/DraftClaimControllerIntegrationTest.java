@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.controllers;
 
 import com.jayway.jsonpath.JsonPath;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.hibernate.SessionFactory;
@@ -22,6 +23,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.civil.BaseIntegrationTest;
 import uk.gov.hmcts.reform.dashboard.data.DraftClaimRequest;
@@ -33,6 +36,9 @@ import uk.gov.hmcts.reform.draftstore.repositories.DraftStoreRepository;
 import uk.gov.hmcts.reform.draftstore.services.DraftStoreService;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,6 +85,15 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private DraftStoreService draftStoreService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private DataSource dataSource;
 
     private UUID draftId;
 
@@ -607,6 +622,113 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
             .isNotBlank();
     }
 
+    @Test
+    void shouldCreateClaimLinkAndDeleteDraftWithOneConnectionFromThePool() throws Exception {
+        draftStoreRepository.deleteAll();
+        // With every pooled connection but one held, an operation that kept a connection in an outer
+        // transaction while a REQUIRES_NEW write waited for a second would time out and fail
+        List<Connection> held = holdAllButOnePooledConnection();
+        try {
+            MvcResult created = doPost(BEARER_TOKEN, new DraftClaimRequest(null, PAYLOAD), DRAFT_CLAIMS_URL)
+                .andExpect(status().isCreated())
+                .andReturn();
+            UUID createdId = UUID.fromString(JsonPath.read(created.getResponse().getContentAsString(), "$.draftId"));
+
+            assertThat(draftStoreService.claimSubmission(createdId, USER_ID, "submission-1", DRAFT_TYPE)).isTrue();
+            assertThat(draftStoreService.linkCaseId(createdId, USER_ID, "12345", DRAFT_TYPE))
+                .hasValueSatisfying(linked -> assertThat(linked.getCaseId()).isEqualTo("12345"));
+            doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, createdId)
+                .andExpect(status().isOk());
+            doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, createdId)
+                .andExpect(status().isNoContent());
+        } finally {
+            for (Connection connection : held) {
+                connection.close();
+            }
+        }
+
+        assertThat(draftStoreRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldReturnConflictAndKeepCaseLinkWhenUpdateMovesDraftToAnotherCase() throws Exception {
+        draftStoreRepository.deleteAll();
+        OffsetDateTime now = OffsetDateTime.now();
+        draftStoreRepository.save(draftClaim(draftId, now, now.plusDays(RETENTION_DAYS), "payment-step", "12345"));
+
+        // A stale tab still holding a different claim
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("67890", Map.of("step", "stale-tab")), draftId)
+            .andExpect(status().isConflict());
+
+        DraftStoreEntity unchanged = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(unchanged.getCaseId()).isEqualTo("12345");
+        assertThat(unchanged.getPayload()).containsEntry("step", "payment-step");
+
+        // The UI sends the linked case id again on every save
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", Map.of("step", "paid")), draftId)
+            .andExpect(status().isOk());
+        assertThat(draftStoreRepository.findById(draftId).orElseThrow().getPayload())
+            .containsEntry("step", "paid");
+    }
+
+    @Test
+    void shouldReturnConflictWhenUpdateLinksCaseAlreadyLinkedToAnotherDraft() throws Exception {
+        OffsetDateTime now = OffsetDateTime.now();
+        draftStoreRepository.save(draftClaim(
+            UUID.randomUUID(),
+            now,
+            now.plusDays(RETENTION_DAYS),
+            "payment-step",
+            "12345"
+        ));
+
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", Map.of("step", "second-claim")), draftId)
+            .andExpect(status().isConflict());
+
+        DraftStoreEntity blankDraft = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(blankDraft.getCaseId()).isNull();
+        assertThat(blankDraft.getPayload()).containsEntry("step", "active-test");
+    }
+
+    @Test
+    void shouldKeepSubmissionClaimThatCommitsWhileDraftUpdateIsInFlight() {
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // The steps of a draft PUT, with a submission claim committing between its read and its write
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            DraftStoreEntity draft = draftStoreRepository.findById(draftId).orElseThrow();
+            assertThat(draftStoreService.claimSubmission(draftId, USER_ID, "submission-1", DRAFT_TYPE)).isTrue();
+            draft.setPayload(new HashMap<>(Map.of("step", "edited")));
+            draft.setUpdatedAt(now);
+            draftStoreRepository.saveAndFlush(draft);
+        });
+
+        // Writing every column back would have set submission_id to the null this transaction read, so the
+        // CCD create callback could no longer find the draft to link
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getSubmissionId()).isEqualTo("submission-1");
+        assertThat(after.getPayload()).containsEntry("step", "edited");
+    }
+
+    @Test
+    void shouldWriteOnlyTheExpiryWhenApplyingPaymentRetention() throws Exception {
+        EntityStatistics draftStatistics = recordDraftStatistics(() ->
+            doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, draftId)
+                .andExpect(status().isOk())
+        );
+
+        // The expiry is written by one targeted UPDATE, which entity statistics do not count. Changing the
+        // loaded draft as well used to flush a second, whole-row UPDATE on commit, writing back the payload
+        // as it was when this request read it.
+        assertThat(draftStatistics.getLoadCount()).isEqualTo(1);
+        assertThat(draftStatistics.getUpdateCount()).isZero();
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getExpiresAt()).isEqualTo(
+            DraftStoreService.calculateExpiresAt(after.getUpdatedAt(), PAYMENT_RETENTION_DAYS)
+        );
+        assertThat(after.getPayload()).containsEntry("step", "active-test");
+    }
+
     private ResultActions doDraftPut(String authorisation, DraftClaimRequest request, UUID draftClaimId)
         throws Exception {
         return mockMvc.perform(
@@ -638,6 +760,22 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
         } finally {
             statistics.setStatisticsEnabled(wasEnabled);
         }
+    }
+
+    private List<Connection> holdAllButOnePooledConnection() throws SQLException {
+        int poolSize = dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize();
+        List<Connection> held = new ArrayList<>();
+        try {
+            for (int i = 1; i < poolSize; i++) {
+                held.add(dataSource.getConnection());
+            }
+        } catch (SQLException ex) {
+            for (Connection connection : held) {
+                connection.close();
+            }
+            throw ex;
+        }
+        return held;
     }
 
     private DraftStoreEntity saveInProgressDraft(UUID id) {
