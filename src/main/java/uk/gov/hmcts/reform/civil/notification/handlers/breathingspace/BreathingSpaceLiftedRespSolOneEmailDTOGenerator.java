@@ -8,8 +8,6 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 
 import java.util.Map;
 
-import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType;
-
 @Component
 public class BreathingSpaceLiftedRespSolOneEmailDTOGenerator extends RespSolOneEmailDTOGenerator {
 
@@ -46,7 +44,7 @@ public class BreathingSpaceLiftedRespSolOneEmailDTOGenerator extends RespSolOneE
     @Override
     protected Map<String, String> addCustomProperties(Map<String, String> properties, CaseData caseData) {
         properties.putAll(Map.of(
-            RESPONDENT_NAME, getPartyNameBasedOnType(caseData.getRespondent1()),
+            RESPONDENT_NAME, helper.defendantNameForLift(caseData, caseData.getRespondent1()),
             CLAIM_DEFENDANT_LEGAL_ORG_NAME_SPEC, helper.getLiftedOrganisationName(caseData.getRespondent1OrganisationPolicy(), null)
         ));
         return properties;
