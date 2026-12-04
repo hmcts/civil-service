@@ -45,7 +45,7 @@ public class CcjParamsBuilder extends DashboardNotificationsParamsBuilder {
         } else if (caseData.getActiveJudgment().getPaymentPlan().getType().equals(PAY_IMMEDIATELY)) {
             params.put(CCJ_PAYMENT_MESSAGE_EN, "immediately");
             params.put(CCJ_PAYMENT_MESSAGE_CY, "ar unwaith");
-        } else {
+        } else if (nonNull(judgmentDetails.getPaymentPlan().getPaymentDeadlineDate())) {
             params.put(
                 CCJ_PAYMENT_MESSAGE_EN,
                 "by " + DateUtils.formatDate(judgmentDetails.getPaymentPlan().getPaymentDeadlineDate())
@@ -54,6 +54,9 @@ public class CcjParamsBuilder extends DashboardNotificationsParamsBuilder {
                 CCJ_PAYMENT_MESSAGE_CY,
                 "erbyn " + DateUtils.formatDateInWelsh(judgmentDetails.getPaymentPlan().getPaymentDeadlineDate(), false)
             );
+        } else {
+            params.put(CCJ_PAYMENT_MESSAGE_EN, "");
+            params.put(CCJ_PAYMENT_MESSAGE_CY, "");
         }
     }
 }

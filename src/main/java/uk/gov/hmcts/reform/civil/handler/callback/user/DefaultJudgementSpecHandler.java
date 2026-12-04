@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.civil.callback.CallbackHandler;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
+import uk.gov.hmcts.reform.civil.enums.DJPaymentTypeSelection;
 import uk.gov.hmcts.reform.civil.enums.MultiPartyScenario;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
@@ -512,6 +513,13 @@ public class DefaultJudgementSpecHandler extends CallbackHandler {
 
     private CallbackResponse generateClaimForm(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
+        if (caseData.isApplicantLiP()
+            && caseData.getPaymentTypeSelection() == DJPaymentTypeSelection.SET_DATE
+            && caseData.getPaymentSetDate() == null) {
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(List.of("Enter the date by which the defendant must pay."))
+                .build();
+        }
         JudgmentDetails activeJudgment;
 
         if (isJudgementBufferEnabledForCase(caseData)) {

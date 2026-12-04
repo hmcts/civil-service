@@ -1295,6 +1295,20 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
     class AboutToSubmitCallback {
 
         @Test
+        void shouldRejectCitizenSetDateRequestWithoutPaymentDate() {
+            CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
+            caseData.setApplicant1Represented(NO);
+            caseData.setPaymentTypeSelection(DJPaymentTypeSelection.SET_DATE);
+            caseData.setPaymentSetDate(null);
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors()).containsExactly("Enter the date by which the defendant must pay.");
+            assertThat(response.getData()).isNull();
+        }
+
+        @Test
         void shouldGenerateDocumentAndContinueOnline_whenIsCalled1v1() {
             Flags respondent1Flags = new Flags();
             respondent1Flags.setPartyName("respondent1name");
