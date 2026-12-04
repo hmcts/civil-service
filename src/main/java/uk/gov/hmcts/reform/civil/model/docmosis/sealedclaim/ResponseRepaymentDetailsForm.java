@@ -247,7 +247,8 @@ public record ResponseRepaymentDetailsForm(String amountToPay,
         return MultiPartyScenario.getMultiPartyScenario(caseData) == MultiPartyScenario.ONE_V_TWO_TWO_LEGAL_REP
             && caseData.getRespondent1ResponseDate() == null
             || (caseData.getRespondent2ResponseDate() != null
-            && caseData.getRespondent2ResponseDate().isAfter(caseData.getRespondent1ResponseDate()));
+            && (caseData.getRespondent1ResponseDate() == null
+            || caseData.getRespondent2ResponseDate().isAfter(caseData.getRespondent1ResponseDate())));
     }
 
     private static final class ResponseRepaymentDetailsFormData {
