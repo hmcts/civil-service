@@ -288,6 +288,18 @@ class CcdClaimStatusDashboardFactoryTest {
     }
 
     @Test
+    void claimantSeesEligibleForCCJAfterUnansweredExtensionExpires() {
+        CaseData claim = CaseData.builder()
+            .ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
+            .respondent1TimeExtensionDate(LocalDateTime.now().minusWeeks(2))
+            .respondent1ResponseDeadline(LocalDateTime.now().minusDays(1))
+            .build();
+
+        var matcher = new CcdDashboardClaimantClaimMatcher(claim, featureToggleService, Collections.emptyList());
+        assertThat(ccdClaimStatusDashboardFactory.getDashboardClaimStatus(matcher)).isEqualTo(DashboardClaimStatus.ELIGIBLE_FOR_CCJ);
+    }
+
+    @Test
     void given_moreTimeRequested_whenGetStatus_thenReturnMoreTimeRequested() {
         CaseData claim = CaseData.builder()
             .ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
