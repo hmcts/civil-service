@@ -173,5 +173,31 @@ class SettleClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             Assertions.assertTrue(response.getConfirmationHeader().contains("# Claim marked as settled"));
             Assertions.assertTrue(response.getConfirmationBody().contains("<br />"));
         }
+
+        @Test
+        void should_disable_task_list_items_when_qmlr_is_on_and_location_null() {
+            when(featureToggleService.isLocationWhiteListed(null)).thenReturn(false);
+            CaseData caseData = CaseDataBuilder.builder().buildJudmentOnlineCaseDataWithPaymentByInstalment();
+            caseData.setCaseManagementLocation(null);
+            caseData.setCcdCaseReference(1234L);
+            caseData.setApplicant1Represented(YesOrNo.NO);
+            caseData.setRespondent1Represented(YesOrNo.NO);
+
+            CallbackParams params = CallbackParamsBuilder.builder().of(SUBMITTED, caseData).build();
+            SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler
+                .handle(params);
+            verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate(
+                caseData.getCcdCaseReference().toString(),
+                "CLAIMANT",
+                "Application.View"
+            );
+            verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate(
+                caseData.getCcdCaseReference().toString(),
+                "DEFENDANT",
+                "Application.View"
+            );
+            Assertions.assertTrue(response.getConfirmationHeader().contains("# Claim marked as settled"));
+            Assertions.assertTrue(response.getConfirmationBody().contains("<br />"));
+        }
     }
 }

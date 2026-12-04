@@ -155,6 +155,28 @@ class UploadHearingDocumentsClaimantServiceTest {
     }
 
     @Test
+    void shouldNotCreateDashboardNotifications_ifNotCaseProgressionEnabledAndLocationNull() {
+
+        when(dashboardDecisionHelper.isDashBoardEnabledForCase(any())).thenReturn(true);
+        when(featureToggleService.isCaseProgressionEnabledAndLocationWhiteListed(null)).thenReturn(false);
+        when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(false);
+
+        DynamicListElement selectedCourt = new DynamicListElement();
+        selectedCourt.setCode(BASE_LOCATION);
+        selectedCourt.setLabel("court 2 - 2 address - Y02 7RB");
+
+        CaseData caseData = CaseDataBuilder.builder().build();
+        caseData.setCaseManagementLocation(null);
+        caseData.setApplicant1Represented(YesOrNo.NO);
+        caseData.setCcdCaseReference(CASE_ID);
+        caseData.setCcdState(CaseState.CASE_PROGRESSION);
+
+        uploadHearingDocumentsClaimantService.notifyUploadHearingDocuments(caseData, AUTH_TOKEN);
+
+        verifyNoInteractions(dashboardScenariosService);
+    }
+
+    @Test
     void shouldNotCreateDashboardNotifications_ifDashBoardDisabled() {
 
         when(dashboardDecisionHelper.isDashBoardEnabledForCase(any())).thenReturn(false);
