@@ -214,6 +214,32 @@ class JudgeDecisionOnReconsiderationRequestCallbackHandlerTest extends BaseCallb
         }
 
         @Test
+        void shouldHydrateLRvLRPreReleaseCaseWhenBothDocumentsAreUnavailableAndRespondent1IsLatestSubmitter() {
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified()
+                .systemGeneratedCaseDocuments(sdoDocList)
+                .reasonForReconsiderationApplicant(
+                    new ReasonForReconsideration("Applicant reasons", "Applicant Solicitor - Claimant Firm")
+                )
+                .reasonForReconsiderationRespondent1(
+                    new ReasonForReconsideration("Respondent comments", "Respondent Solicitor - Defendant Firm")
+                ).build();
+            caseData.setCasePartyRequestForReconsideration("Respondent1");
+            when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(false);
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                callbackParamsOf(caseData, ABOUT_TO_START)
+            );
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updatedCaseData.getReconsiderationRequest())
+                .isEqualTo(new ReasonForReconsideration("Applicant reasons", "Applicant Solicitor - Claimant Firm"));
+            assertThat(updatedCaseData.getReconsiderationResponse())
+                .isEqualTo(new ResponseToReconsideration("Respondent Solicitor - Defendant Firm", "Respondent comments"));
+            assertThat(updatedCaseData.getReconsiderationRequestingParty()).isEqualTo(ReconsiderationParties.APPLICANT);
+            assertThat(updatedCaseData.getIsReconsiderationRoleAgnostic()).isEqualTo(YesOrNo.YES);
+        }
+
+        @Test
         void shouldLeaveLegacyReasonsUnconvertedWhenSubmissionOrderIsUnknown() {
             CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified()
                 .systemGeneratedCaseDocuments(sdoDocList)
@@ -440,6 +466,32 @@ class JudgeDecisionOnReconsiderationRequestCallbackHandlerTest extends BaseCallb
             assertThat(updatedCaseData.getReconsiderationRequest())
                 .isEqualTo(new ReasonForReconsideration("Defendant reasons", "Defendant - Defendant"));
             assertThat(updatedCaseData.getReconsiderationRequestingParty()).isEqualTo(ReconsiderationParties.RESPONDENT1);
+            assertThat(updatedCaseData.getIsReconsiderationRoleAgnostic()).isEqualTo(YesOrNo.YES);
+        }
+
+        @Test
+        void shouldPersistHydratedLRvLRPreReleaseCaseWhenJudgeSubmitsDecision() {
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified()
+                .systemGeneratedCaseDocuments(new ArrayList<>())
+                .reasonForReconsiderationApplicant(
+                    new ReasonForReconsideration("Applicant reasons", "Applicant Solicitor - Claimant Firm")
+                )
+                .reasonForReconsiderationRespondent1(
+                    new ReasonForReconsideration("Respondent comments", "Respondent Solicitor - Defendant Firm")
+                ).build();
+            caseData.setCasePartyRequestForReconsideration("Respondent1");
+            caseData.setDecisionOnRequestReconsiderationOptions(DecisionOnRequestReconsiderationOptions.CREATE_SDO);
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                callbackParamsOf(caseData, ABOUT_TO_SUBMIT)
+            );
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updatedCaseData.getReconsiderationRequest())
+                .isEqualTo(new ReasonForReconsideration("Applicant reasons", "Applicant Solicitor - Claimant Firm"));
+            assertThat(updatedCaseData.getReconsiderationResponse())
+                .isEqualTo(new ResponseToReconsideration("Respondent Solicitor - Defendant Firm", "Respondent comments"));
+            assertThat(updatedCaseData.getReconsiderationRequestingParty()).isEqualTo(ReconsiderationParties.APPLICANT);
             assertThat(updatedCaseData.getIsReconsiderationRoleAgnostic()).isEqualTo(YesOrNo.YES);
         }
 
