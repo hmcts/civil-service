@@ -463,7 +463,7 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
-            when(draftStoreTransactionService.saveInNewTransaction(any(DraftStoreEntity.class)))
+            when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
             Optional<DraftStoreEntity> result = draftStoreService.updateDraft(
@@ -478,7 +478,8 @@ class DraftStoreServiceTest {
             assertThat(existingDraft.getCaseId()).isEqualTo(NEW_CASE_ID);
             assertThat(existingDraft.getPayload()).isEqualTo(payload).isNotSameAs(payload);
             assertThat(existingDraft.getUpdatedAt()).isNotNull();
-            verify(draftStoreTransactionService).saveInNewTransaction(existingDraft);
+            verify(draftStoreRepository).saveAndFlush(existingDraft);
+            verify(draftStoreTransactionService, never()).saveInNewTransaction(any(DraftStoreEntity.class));
         }
 
         @Test
@@ -490,7 +491,7 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
-            when(draftStoreTransactionService.saveInNewTransaction(any(DraftStoreEntity.class)))
+            when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
             Optional<DraftStoreEntity> result = draftStoreService.updateDraft(
@@ -523,6 +524,8 @@ class DraftStoreServiceTest {
             );
 
             assertThat(result).isEmpty();
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+            verifyNoInteractions(draftStoreTransactionService);
         }
     }
 
