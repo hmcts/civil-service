@@ -55,8 +55,8 @@ public class CcjParamsBuilder extends DashboardNotificationsParamsBuilder {
                 "erbyn " + DateUtils.formatDateInWelsh(judgmentDetails.getPaymentPlan().getPaymentDeadlineDate(), false)
             );
         } else {
-            params.put(CCJ_PAYMENT_MESSAGE_EN, "");
-            params.put(CCJ_PAYMENT_MESSAGE_CY, "");
+            params.put(CCJ_PAYMENT_MESSAGE_EN, "as set out in the judgment. Check the judgment for the payment date");
+            params.put(CCJ_PAYMENT_MESSAGE_CY, "fel y nodir yn y dyfarniad. Gwiriwch y dyfarniad am y dyddiad talu");
         }
     }
 }

@@ -94,7 +94,7 @@ class CcjParamsBuilderTest {
     }
 
     @Test
-    void shouldKeepAmountAndOmitPaymentTimingWhenDeadlineMissing() {
+    void shouldReferToJudgmentWhenDeadlineMissing() {
         CaseData caseData = mock(CaseData.class);
         JudgmentDetails judgmentDetails = mock(JudgmentDetails.class);
         JudgmentPaymentPlan paymentPlan = mock(JudgmentPaymentPlan.class);
@@ -110,8 +110,8 @@ class CcjParamsBuilderTest {
 
         assertThat(params)
             .containsEntry("ccjDefendantAdmittedAmount", new BigDecimal("300.00"))
-            .containsEntry("ccjPaymentMessageEn", "")
-            .containsEntry("ccjPaymentMessageCy", "");
+            .containsEntry("ccjPaymentMessageEn", "as set out in the judgment. Check the judgment for the payment date")
+            .containsEntry("ccjPaymentMessageCy", "fel y nodir yn y dyfarniad. Gwiriwch y dyfarniad am y dyddiad talu");
     }
 
     @Test

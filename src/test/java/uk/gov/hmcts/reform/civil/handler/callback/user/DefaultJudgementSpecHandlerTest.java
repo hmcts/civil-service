@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
@@ -16,6 +18,7 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.DJPaymentTypeSelection;
 import uk.gov.hmcts.reform.civil.enums.FeeType;
+import uk.gov.hmcts.reform.civil.enums.RepaymentFrequencyDJ;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
@@ -1294,10 +1297,11 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
     @Nested
     class AboutToSubmitCallback {
 
-        @Test
-        void shouldRejectCitizenSetDateRequestWithoutPaymentDate() {
+        @ParameterizedTest
+        @EnumSource(YesOrNo.class)
+        void shouldRejectSetDateRequestWithoutPaymentDate(YesOrNo represented) {
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
-            caseData.setApplicant1Represented(NO);
+            caseData.setApplicant1Represented(represented);
             caseData.setPaymentTypeSelection(DJPaymentTypeSelection.SET_DATE);
             caseData.setPaymentSetDate(null);
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
@@ -1308,8 +1312,9 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response.getData()).isNull();
         }
 
-        @Test
-        void shouldGenerateDocumentAndContinueOnline_whenIsCalled1v1() {
+        @ParameterizedTest
+        @EnumSource(DJPaymentTypeSelection.class)
+        void shouldGenerateDocumentAndContinueOnline_whenIsCalled1v1(DJPaymentTypeSelection selection) {
             Flags respondent1Flags = new Flags();
             respondent1Flags.setPartyName("respondent1name");
             respondent1Flags.setRoleOnCase("respondent1");
@@ -1335,7 +1340,15 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             caseData.setPartialPaymentAmount("10");
             caseData.setTotalClaimAmount(BigDecimal.valueOf(1010));
             caseData.setPartialPayment(YES);
-            caseData.setPaymentTypeSelection(DJPaymentTypeSelection.IMMEDIATELY);
+            caseData.setApplicant1Represented(YES);
+            caseData.setPaymentTypeSelection(selection);
+            if (selection == DJPaymentTypeSelection.SET_DATE) {
+                caseData.setPaymentSetDate(LocalDate.now());
+            } else if (selection == DJPaymentTypeSelection.REPAYMENT_PLAN) {
+                caseData.setRepaymentSuggestion("5000");
+                caseData.setRepaymentFrequency(RepaymentFrequencyDJ.ONCE_ONE_MONTH);
+                caseData.setRepaymentDate(LocalDate.now().plusMonths(1));
+            }
             CaseLocationCivil caseLocationCivil = new CaseLocationCivil();
             caseLocationCivil.setBaseLocation("0123");
             caseLocationCivil.setRegion("0321");;

@@ -513,8 +513,7 @@ public class DefaultJudgementSpecHandler extends CallbackHandler {
 
     private CallbackResponse generateClaimForm(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
-        if (caseData.isApplicantLiP()
-            && caseData.getPaymentTypeSelection() == DJPaymentTypeSelection.SET_DATE
+        if (caseData.getPaymentTypeSelection() == DJPaymentTypeSelection.SET_DATE
             && caseData.getPaymentSetDate() == null) {
             return AboutToStartOrSubmitCallbackResponse.builder()
                 .errors(List.of("Enter the date by which the defendant must pay."))
