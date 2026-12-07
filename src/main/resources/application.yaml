@@ -555,6 +555,7 @@ notifications:
   notifyDefendantLIPClaimantSettleTheClaimTemplate: "5f3f266f-9a0a-4d55-962c-bc81d257438d"
   notifyDefendantLIPClaimantSettleTheClaimTemplateWelsh: "0bcc3a2a-138d-4c83-b3e9-a212e37df18e"
   notifyDefendantLRClaimantSettleTheClaimTemplate: "034573ca-fece-4ed5-bdb6-4f39065bf60a"
+  notifyDefendantLRClaimantSettleTheUnspecClaimTemplate: "40220216-a224-4df0-8c5a-3e6594f3acbe"
 
   notifyLipUpdateTemplate: "6940ec23-ec6e-4b29-8b78-9cff44b72a48"
   notifyLipUpdateTemplateBilingual: "bf2274db-196c-497c-a696-b8f9639d6307"

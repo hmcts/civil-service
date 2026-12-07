@@ -179,6 +179,10 @@ public class FeatureToggleService {
         return featureToggleApi.isFeatureEnabled("part36-enabled");
     }
   
+    public boolean isEarlyClaimTerminationEnabled() {
+        return featureToggleApi.isFeatureEnabled("early-claim-termination");
+    }
+
     public boolean isBreathingSpaceEnabled() {
         return featureToggleApi.isFeatureEnabled("cui-breathing-space");
     }
