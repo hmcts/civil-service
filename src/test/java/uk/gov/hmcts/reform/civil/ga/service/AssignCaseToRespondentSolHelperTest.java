@@ -18,11 +18,13 @@ import uk.gov.hmcts.reform.civil.service.CoreCaseUserService;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.APPLICANTSOLICITORONE;
@@ -105,6 +107,94 @@ class AssignCaseToRespondentSolHelperTest {
 
         verify(coreCaseUserService).getUserRoles(PARENT_CASE_ID);
         verifyNoMoreInteractions(coreCaseUserService);
+    }
+
+    @Test
+    void shouldAssignFirstRespondentAsCitizen_whenApplicationHasNoMainCaseLink() {
+        GeneralApplicationCaseData application = lipRespondentApplication(respondent("citizen", null))
+            .generalAppParentCaseLink(null);
+
+        helper.assignCaseToRespondentSolicitor(application, GA_CASE_ID);
+
+        verify(coreCaseUserService).assignCase(GA_CASE_ID, "citizen", null, DEFENDANT);
+        verify(coreCaseUserService, never()).getUserRoles(any());
+    }
+
+    @Test
+    void shouldAssignFirstRespondentAsCitizen_whenMainCaseLinkHasNoReference() {
+        GeneralApplicationCaseData application = lipRespondentApplication(respondent("citizen", null))
+            .generalAppParentCaseLink(new GeneralAppParentCaseLink());
+
+        helper.assignCaseToRespondentSolicitor(application, GA_CASE_ID);
+
+        verify(coreCaseUserService).assignCase(GA_CASE_ID, "citizen", null, DEFENDANT);
+        verify(coreCaseUserService, never()).getUserRoles(any());
+    }
+
+    @Test
+    void shouldAssignCitizenWithNoMainCaseRole_whenMainCaseRolesAreEmpty() {
+        parentCaseUsers();
+
+        helper.assignCaseToRespondentSolicitor(lipRespondentApplication(respondent("citizen", null)), GA_CASE_ID);
+
+        verify(coreCaseUserService).assignCase(GA_CASE_ID, "citizen", null, DEFENDANT);
+    }
+
+    @Test
+    void shouldAssignCitizenWithNoMainCaseRole_whenMainCaseRolesAreNotReturned() {
+        when(coreCaseUserService.getUserRoles(PARENT_CASE_ID)).thenReturn(null);
+
+        helper.assignCaseToRespondentSolicitor(lipRespondentApplication(respondent("citizen", null)), GA_CASE_ID);
+
+        verify(coreCaseUserService).assignCase(GA_CASE_ID, "citizen", null, DEFENDANT);
+    }
+
+    @Test
+    void shouldAssignOnlyRespondentWithNoMainCaseRole_whenOthersHoldSolicitorRoles() {
+        parentCaseUsers(user("claimantCitizen", CLAIMANT), user("formerCitizen", RESPONDENTSOLICITORONE));
+
+        helper.assignCaseToRespondentSolicitor(
+            lipRespondentApplication(respondent("formerCitizen", null), respondent("unlinkedCitizen", null)),
+            GA_CASE_ID
+        );
+
+        verify(coreCaseUserService).assignCase(GA_CASE_ID, "unlinkedCitizen", null, DEFENDANT);
+        verify(coreCaseUserService, never()).assignCase(any(), eq("formerCitizen"), any(), any());
+    }
+
+    @Test
+    void shouldThrow_whenRepresentedRespondentsHaveNoOrganisation() {
+        when(gaForLipService.isLipResp(any())).thenReturn(false);
+        GeneralApplicationCaseData application = lipRespondentApplication(respondent("respondentSol", null));
+
+        assertThatThrownBy(() -> helper.assignCaseToRespondentSolicitor(application, GA_CASE_ID))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining(GA_CASE_ID);
+        verifyNoInteractions(coreCaseUserService);
+    }
+
+    @Test
+    void shouldThrow_whenEveryRespondentSharesTheApplicantsOrganisation() {
+        when(gaForLipService.isLipResp(any())).thenReturn(false);
+        GeneralApplicationCaseData application = lipRespondentApplication(respondent("respondentSol", APPLICANT_ORG));
+
+        assertThatThrownBy(() -> helper.assignCaseToRespondentSolicitor(application, GA_CASE_ID))
+            .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(coreCaseUserService);
+    }
+
+    @Test
+    void shouldAssignRepresentedRespondent_andSkipOneWithNoOrganisation() {
+        when(gaForLipService.isLipResp(any())).thenReturn(false);
+
+        helper.assignCaseToRespondentSolicitor(
+            lipRespondentApplication(respondent("lipRespondent", null), respondent("respondentSol", RESPONDENT_ORG)),
+            GA_CASE_ID
+        );
+
+        verify(coreCaseUserService, atLeastOnce())
+            .assignCase(GA_CASE_ID, "respondentSol", RESPONDENT_ORG, RESPONDENTSOLICITORONE);
+        verify(coreCaseUserService, never()).assignCase(any(), eq("lipRespondent"), any(), any());
     }
 
     private void parentCaseUsers(CaseAssignmentUserRole... users) {
