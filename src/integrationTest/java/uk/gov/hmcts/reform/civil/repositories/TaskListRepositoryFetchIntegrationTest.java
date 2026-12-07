@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.civil.BaseIntegrationTest;
 import uk.gov.hmcts.reform.dashboard.data.TaskList;
@@ -19,19 +20,20 @@ import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.context.jdbc.Sql.ExecutionPhase.AFTER_TEST_METHOD;
 
 /**
  * Each task list row has its own template, so loading the templates one by one costs a select per row.
  * These tests count the statements Hibernate prepares to make sure the templates come back in the same query.
+ *
+ * <p>The rows are inserted in the test transaction and rolled back, never committed. In CI the integration test
+ * forks share one database, and {@link uk.gov.hmcts.reform.civil.controllers.DashboardBaseIntegrationTest} runs
+ * {@code deleteAll()} after every test, so committed rows here could vanish mid-test or break the other fork's
+ * clean-up.
  */
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
+@Transactional
 @Sql("/scripts/dashboardNotifications/get_task_list_several_templates.sql")
-@Sql(statements = {
-    "DELETE FROM dbs.task_list WHERE reference = '1700000000000001'",
-    "DELETE FROM dbs.task_item_template WHERE id IN (13001, 13002, 13003)"
-}, executionPhase = AFTER_TEST_METHOD)
 class TaskListRepositoryFetchIntegrationTest extends BaseIntegrationTest {
 
     private static final String REFERENCE = "1700000000000001";

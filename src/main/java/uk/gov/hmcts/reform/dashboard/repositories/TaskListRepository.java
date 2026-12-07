@@ -19,28 +19,26 @@ import java.util.UUID;
 @Repository
 public interface TaskListRepository extends CrudRepository<TaskListEntity, UUID> {
 
-    String TEMPLATE = "taskItemTemplate";
-
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRole(String reference, String role);
 
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRoleAndTaskItemTemplateTemplateName(
         String reference, String role, String templateName);
 
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotIn(
         String reference, String role, Collection<Integer> currentStatus);
 
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplate_IdNotIn(
         String reference, String role, Collection<Integer> currentStatus, Collection<Long> templates);
 
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplateTemplateNameIn(
         String reference, String role, Collection<Integer> currentStatus, Collection<String> templateNames);
 
-    @EntityGraph(attributePaths = TEMPLATE)
+    @EntityGraph(attributePaths = "taskItemTemplate")
     List<TaskListEntity> findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplateTemplateNameNot(
         String reference, String role, Collection<Integer> currentStatus, String excludedTemplate);
 }
