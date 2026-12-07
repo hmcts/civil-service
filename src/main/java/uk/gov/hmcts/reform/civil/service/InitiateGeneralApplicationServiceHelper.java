@@ -70,7 +70,8 @@ public class InitiateGeneralApplicationServiceHelper {
         CaseAssignmentUserRolesResource userRoles = getUserRoles(parentCaseId);
         List<CaseAssignmentUserRole> caseAssignments = withoutReplacedCitizenAssignments(
             Optional.ofNullable(userRoles.getCaseAssignmentUserRoles()).orElse(Collections.emptyList()),
-            userDetails.getId()
+            userDetails.getId(),
+            parentCaseId
         );
         GASolicitorDetailsGAspec applicantBuilder = buildApplicantSolicitorDetails(userDetails);
         List<CaseAssignmentUserRole> applicantSolicitorList = getApplicantSolicitorAssignments(caseAssignments, userDetails.getId());
@@ -119,19 +120,21 @@ public class InitiateGeneralApplicationServiceHelper {
      * The applying user's own assignments are always kept.
      */
     private List<CaseAssignmentUserRole> withoutReplacedCitizenAssignments(List<CaseAssignmentUserRole> caseAssignments,
-                                                                           String applyingUserId) {
+                                                                           String applyingUserId,
+                                                                           String parentCaseId) {
         boolean claimantRepresented = hasCaseRole(caseAssignments, CaseRole.APPLICANTSOLICITORONE);
         boolean defendantRepresented = hasCaseRole(caseAssignments, CaseRole.RESPONDENTSOLICITORONE);
         return caseAssignments.stream()
             .filter(assignment -> Objects.equals(assignment.getUserId(), applyingUserId)
-                || !isReplacedCitizen(assignment.getCaseRole(), claimantRepresented, defendantRepresented))
+                || !isReplacedCitizen(assignment.getCaseRole(), claimantRepresented, defendantRepresented, parentCaseId))
             .toList();
     }
 
-    private boolean isReplacedCitizen(String caseRole, boolean claimantRepresented, boolean defendantRepresented) {
+    private boolean isReplacedCitizen(String caseRole, boolean claimantRepresented, boolean defendantRepresented,
+                                      String parentCaseId) {
         if ((claimantRepresented && CaseRole.CLAIMANT.getFormattedName().equals(caseRole))
             || (defendantRepresented && CaseRole.DEFENDANT.getFormattedName().equals(caseRole))) {
-            log.warn("Ignoring {} assignment on the main case because that party has a solicitor", caseRole);
+            log.warn("Ignoring {} assignment on main case {} because that party has a solicitor", caseRole, parentCaseId);
             return true;
         }
         return false;
