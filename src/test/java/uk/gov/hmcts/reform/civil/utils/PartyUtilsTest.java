@@ -423,6 +423,33 @@ class PartyUtilsTest {
         }
 
         @Test
+        void shouldFallBackToRespondentOneIntention_whenRespondentTwoAcknowledgedWithoutOneFor1v2DifferentSolicitors() {
+            CaseData caseData = CaseData.builder()
+                .respondent2(individual("Mr", "Respondent", "Two"))
+                .respondent2SameLegalRepresentative(YesOrNo.NO)
+                .respondent1ClaimResponseIntentionType(ResponseIntention.FULL_DEFENCE)
+                .respondent2AcknowledgeNotificationDate(LocalDateTime.now())
+                .build();
+
+            assertEquals(PREFIX + ResponseIntention.FULL_DEFENCE.getLabel(),
+                         PartyUtils.getResponseIntentionForEmail(caseData));
+            assertEquals(List.of(ResponseIntention.FULL_DEFENCE.getLabel()),
+                         DocmosisTemplateDataUtils.fetchResponseIntentionsDocmosisTemplate(
+                             caseData.toBuilder().respondent2DocumentGeneration("userRespondent2").build()));
+        }
+
+        @Test
+        void shouldBeBlank_whenNeitherDefendantHasIntentionFor1v2DifferentSolicitors() {
+            CaseData caseData = CaseData.builder()
+                .respondent2(individual("Mr", "Respondent", "Two"))
+                .respondent2SameLegalRepresentative(YesOrNo.NO)
+                .respondent2AcknowledgeNotificationDate(LocalDateTime.now())
+                .build();
+
+            assertEquals(PREFIX, PartyUtils.getResponseIntentionForEmail(caseData));
+        }
+
+        @Test
         void shouldUseAcknowledgingDefendantFor1v2DifferentSolicitors() {
             CaseData.CaseDataBuilder<?, ?> builder = CaseData.builder()
                 .respondent2(individual("Mr", "Respondent", "Two"))
