@@ -1160,6 +1160,12 @@ dependencies {
   cftlibTestImplementation platform("org.junit:junit-bom:${versions.junit}")
   cftlibTestImplementation 'org.junit.jupiter:junit-jupiter'
   cftlibTestImplementation 'org.junit.platform:junit-platform-console'
+  // CivilTestUsersTest checks the local stack's users against bin/shared/add-org-roles-to-users.sh in the unit tests,
+  // so a change to the script fails the pull request that makes it. It needs the cftlib classes and cftlib's API.
+  testImplementation sourceSets.cftlib.output
+  testImplementation(configurations.cftlibImplementation.dependencies.find { it.name == 'bootstrapper' }.copy()) {
+    transitive = false
+  }
 }
 
 tasks.withType(CftlibExec).configureEach {
@@ -1213,9 +1219,12 @@ tasks.withType(CftlibExec).configureEach {
   environment 'CIVIL_PRD_ADMIN_PASSWORD', 'password'
   environment 'CIVIL_CROSS_ACCESS_USERNAME', 'caseworker-caa@mailnesia.com'
   environment 'CIVIL_CROSS_ACCESS_PASSWORD', 'password'
-  ['FEES_API_URL', 'PAYMENTS_API_URL', 'RD_PROFESSIONAL_API_URL', 'RD_COMMONDATA_API_URL', 'GENAPP_LRD_URL',
+  ['FEES_API_URL', 'PAYMENTS_API_URL', 'RD_PROFESSIONAL_API_URL', 'GENAPP_LRD_URL',
    'SEND_LETTER_URL', 'CLAIM_STORE_URL', 'DOCMOSIS_TORNADO_URL', 'EM_CCD_ORCHESTRATOR_URL',
    'PRD_HOST'].each { environment it, wiremock }
+  // cftlib's refData stand-in, which serves the lists of values CivilReferenceData gives it to ExUI and this service
+  // alike: the case types a hearing request's case categories come from, and the hearing channels.
+  environment 'RD_COMMONDATA_API_URL', 'http://localhost:8489'
   // cftlib's hmc-cft-hearing-service, whose updates this service receives on the hmc-to-cft topic. The listener
   // builds its connection string from these parts, which together make the Service Bus emulator's.
   environment 'HMC_API_URL', 'http://localhost:4561'
@@ -1225,6 +1234,7 @@ tasks.withType(CftlibExec).configureEach {
   environment 'HMC_HEARINGS_TOPIC_POLICY_NAME', 'RootManageSharedAccessKey'
   environment 'HMC_HEARINGS_TOPIC_ACCESS_KEY', 'SAS_KEY_VALUE;UseDevelopmentEmulator=true'
   environment 'HMC_HEARINGS_TOPIC_NAME', 'hmc-to-cft'
+  // CivilCftlibBoot gives cftlib this subscription, so the Service Bus emulator creates the one the listener reads.
   environment 'HMC_HEARINGS_TOPIC_SUBSCRIPTION_NAME', 'hmc-to-civil-subscription'
   environment 'STITCHING_API_ENABLED', 'false'
   // As in preview and AAT: civil-ccd-definition's API tests assign case roles and wait on business processes

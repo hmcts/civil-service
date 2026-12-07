@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.cftlib;
 
+import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.rse.ccd.lib.api.CFTLib;
 import uk.gov.hmcts.rse.ccd.lib.api.ListValue;
 
@@ -7,31 +8,35 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 
 import static uk.gov.hmcts.rse.ccd.lib.api.CaseFlag.category;
 import static uk.gov.hmcts.rse.ccd.lib.api.CaseFlag.flag;
 import static uk.gov.hmcts.rse.ccd.lib.api.ListValue.of;
 
 /**
- * The reference data ExUI's hearing journeys and case flags read, which cftlib's refData feature serves. Court venues
- * and hearing channels come from civil-wiremock-mappings, as in civil's other environments; the rest are the values
- * these journeys need, as AAT has them. {@link CivilCftlibConfig} loads it.
+ * The reference data ExUI's hearing journeys and case flags read, which cftlib's refData feature serves. This service
+ * reads its lists of values there too (RD_COMMONDATA_API_URL), such as the case types a hearing request's case
+ * categories come from. Court venues and hearing channels come from civil-wiremock-mappings, as in civil's other
+ * environments; the rest are the values these journeys need, as AAT has them. {@link CivilCftlibConfig} loads it.
  */
+@Slf4j
 final class CivilReferenceData {
 
-    // Unspecified and specified claims.
-    private static final String[] SERVICE_IDS = {"AAA7", "AAA6"};
+    private static final String[] SERVICE_IDS = {
+        CivilCftlibBoot.UNSPECIFIED_SERVICE_ID, CivilCftlibBoot.SPECIFIED_SERVICE_ID
+    };
 
     private CivilReferenceData() {
     }
 
     static void load(CFTLib lib) throws IOException {
-        Path files = Path.of(System.getenv("CIVIL_CFTLIB_WIREMOCK_DIR"), "__files");
-        lib.addCourtVenues(Files.readString(files.resolve("location-ref-data-court-venues.json")));
-        for (var channels : Map.of("AAA6", "hearingChannelResponseAAA6.json",
-            "AAA7", "hearingChannelResponse.json").entrySet()) {
-            lib.setCommonDataList(channels.getKey(), "HearingChannel",
-                Files.readString(files.resolve(channels.getValue())));
+        Path files = Path.of(CivilCftlibConfig.requiredEnv("CIVIL_CFTLIB_WIREMOCK_DIR"), "__files");
+        readMappingsFile(files, "location-ref-data-court-venues.json").ifPresent(lib::addCourtVenues);
+        for (var channels : Map.of(CivilCftlibBoot.SPECIFIED_SERVICE_ID, "hearingChannelResponseAAA6.json",
+            CivilCftlibBoot.UNSPECIFIED_SERVICE_ID, "hearingChannelResponse.json").entrySet()) {
+            readMappingsFile(files, channels.getValue())
+                .ifPresent(json -> lib.setCommonDataList(channels.getKey(), "HearingChannel", json));
         }
 
         for (String serviceId : SERVICE_IDS) {
@@ -89,6 +94,18 @@ final class CivilReferenceData {
         lib.setCommonDataList(null, "ActualPartHeardReasonCodes",
             of("overrun", "Hearing overran"),
             of("other", "Other"));
+    }
+
+    // A civil-wiremock-mappings file, which a branch WIREMOCK_MAPPINGS_BRANCH names may not have. Without it the stack
+    // still starts, and only ExUI's hearing journeys lack that data.
+    private static Optional<String> readMappingsFile(Path files, String name) throws IOException {
+        Path file = files.resolve(name);
+        if (!Files.exists(file)) {
+            log.warn("{} isn't in civil-wiremock-mappings, so ExUI's hearing journeys won't have its reference data",
+                     file);
+            return Optional.empty();
+        }
+        return Optional.of(Files.readString(file));
     }
 
     // Each track, with the one sub-type ExUI's hearing journeys need.

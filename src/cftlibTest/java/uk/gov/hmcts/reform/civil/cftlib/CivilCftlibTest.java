@@ -12,7 +12,13 @@ import uk.gov.hmcts.reform.civil.documentmanagement.SecuredDocumentManagementSer
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.PDF;
+import uk.gov.hmcts.reform.civil.enums.AllocatedTrack;
+import uk.gov.hmcts.reform.civil.enums.CaseCategory;
+import uk.gov.hmcts.reform.civil.enums.hearing.CategoryType;
+import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.hearings.CaseCategoriesService;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
 import uk.gov.hmcts.rse.ccd.lib.Database;
 import uk.gov.hmcts.rse.ccd.lib.test.CftlibTest;
 
@@ -28,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * The local stack bootWithCCD runs civil on: CCD with civil's definitions, Camunda with civil's business processes,
@@ -51,6 +58,9 @@ class CivilCftlibTest extends CftlibTest {
 
     @Autowired
     private SecuredDocumentManagementService documentManagementService;
+
+    @Autowired
+    private CaseCategoriesService caseCategoriesService;
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
@@ -116,26 +126,11 @@ class CivilCftlibTest extends CftlibTest {
     }
 
     @Test
-    @SneakyThrows
     void signsTestsInThroughLoginUser() {
-        HttpResponse<String> login = client.send(
-            HttpRequest.newBuilder(URI.create(RUNTIME + "/loginUser"
-                                                  + "?username=" + URLEncoder.encode(SOLICITOR, StandardCharsets.UTF_8)
-                                                  + "&password=" + PASSWORD))
-                .POST(HttpRequest.BodyPublishers.noBody())
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
-        assertThat(login.statusCode()).isEqualTo(200);
-        String accessToken = mapper.readTree(login.body()).path("access_token").asText();
+        JsonNode user = userInfo(SOLICITOR);
 
-        HttpResponse<String> userInfo = client.send(
-            HttpRequest.newBuilder(URI.create(RUNTIME + "/o/userinfo"))
-                .header("Authorization", "Bearer " + accessToken)
-                .build(),
-            HttpResponse.BodyHandlers.ofString());
-        JsonNode user = mapper.readTree(userInfo.body());
         assertThat(user.path("email").asText()).isEqualTo(SOLICITOR);
-        assertThat(user.path("roles").toString()).contains("caseworker-civil-solicitor");
+        assertThat(roles(user)).contains("caseworker-civil-solicitor");
     }
 
     /**
@@ -157,11 +152,15 @@ class CivilCftlibTest extends CftlibTest {
         );
         for (var user : users.entrySet()) {
             JsonNode details = userInfo(user.getKey());
-            assertThat(details.path("roles").toString()).as(user.getKey()).contains(user.getValue().get(0));
+            assertThat(roles(details)).as(user.getKey()).contains(user.getValue().get(0));
             assertThat(organisationalRoles(details.path("uid").asText())).as(user.getKey())
                 .contains(user.getValue().get(1));
         }
-        assertThat(userInfo("civilmoneyclaimsdemo@gmail.com").path("roles").toString()).contains("citizen");
+        // ExUI puts a user holding a role naming "admin", "judge" or "ctsc" in that category, rather than legal
+        // operations.
+        assertThat(roles(userInfo("tribunal_legal_caseworker_reg1@justice.gov.uk")))
+            .containsExactlyInAnyOrder("caseworker", "caseworker-civil");
+        assertThat(roles(userInfo("civilmoneyclaimsdemo@gmail.com"))).containsExactly("citizen");
     }
 
     @Test
@@ -212,13 +211,36 @@ class CivilCftlibTest extends CftlibTest {
     }
 
     /**
+     * A hearing request's case categories, which this service reads from the same lists of values ExUI's hearing
+     * journeys do (RD_COMMONDATA_API_URL), for each kind of claim. HMC refuses a request without them.
+     */
+    @Test
+    void findsTheCaseCategoriesOfAHearingRequest() {
+        String authorisation = userService.getAccessToken(SYSTEM_UPDATE, PASSWORD);
+        CaseData specified = CaseData.builder().caseAccessCategory(CaseCategory.SPEC_CLAIM)
+            .responseClaimTrack("FAST_CLAIM").build();
+        CaseData unspecified = CaseData.builder().caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+            .allocatedTrack(AllocatedTrack.MULTI_CLAIM).build();
+
+        assertThat(caseCategoriesService.getCaseCategoriesFor(CategoryType.CASE_TYPE, specified, authorisation))
+            .extracting(CaseCategoryModel::getCategoryValue).isEqualTo("AAA6-FAST_CLAIM");
+        assertThat(caseCategoriesService.getCaseCategoriesFor(CategoryType.CASE_SUBTYPE, specified, authorisation))
+            .extracting(CaseCategoryModel::getCategoryValue, CaseCategoryModel::getCategoryParent)
+            .containsExactly("AAA6-FAST_CLAIM", "AAA6-FAST_CLAIM");
+        assertThat(caseCategoriesService.getCaseCategoriesFor(CategoryType.CASE_TYPE, unspecified, authorisation))
+            .extracting(CaseCategoryModel::getCategoryValue).isEqualTo("AAA7-MULTI_CLAIM");
+    }
+
+    /**
      * ExUI shows the Hearings tab for the jurisdictions and case types its UI configuration lists. Its own list has
      * CIVIL only for the CIVIL case type, and {@link CivilCftlibBoot}'s hearings service adds every case type, so
-     * general applications get the tab too.
+     * general applications get the tab too, as AAT's configuration gives it them.
      */
     @Test
     @SneakyThrows
     void exuiShowsTheHearingsTabForEveryCivilCaseType() {
+        // cftlibTest leaves ExUI off when cftlib runs its dependencies as processes, unless RSE_LIB_XUI chooses it.
+        assumeFalse("off".equalsIgnoreCase(String.valueOf(System.getenv("RSE_LIB_XUI")).trim()), "ExUI is off");
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:3000/external/config/ui/")).build();
         HttpResponse<String> response = null;
         // ExUI may still be starting in its container.
@@ -268,6 +290,12 @@ class CivilCftlibTest extends CftlibTest {
                 .build(),
             HttpResponse.BodyHandlers.ofString());
         return mapper.readTree(userInfo.body());
+    }
+
+    private static List<String> roles(JsonNode userInfo) {
+        List<String> roles = new ArrayList<>();
+        userInfo.path("roles").forEach(role -> roles.add(role.asText()));
+        return roles;
     }
 
     @SneakyThrows
