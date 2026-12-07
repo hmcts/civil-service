@@ -134,6 +134,8 @@ final class CivilTestUsers {
 
         user(NATIONAL_BUSINESS_CENTRE, "NBC Admin", "Region 1", "nbc_admin_region1@justice.gov.uk", ADMIN),
         user(NATIONAL_BUSINESS_CENTRE, "NBC Admin", "Region 2", "nbc_admin_region2@justice.gov.uk", ADMIN),
+        user(NATIONAL_BUSINESS_CENTRE, "NBC Admin and Team Leader", "Region 2", "nbc_admin_reg2@justice.gov.uk",
+             ADMIN),
         user(NATIONAL_BUSINESS_CENTRE, "NBC Admin", "Region 4", "nbc_admin_region4@justice.gov.uk", ADMIN),
         user(NATIONAL_BUSINESS_CENTRE, "NBC Team Leader", "Region 1", "nbc_team_lead_reg1@justice.gov.uk", ADMIN),
         user(NATIONAL_BUSINESS_CENTRE, "NBC Team Leader", "Region 4", "nbc_team_leader_region4@justice.gov.uk",
