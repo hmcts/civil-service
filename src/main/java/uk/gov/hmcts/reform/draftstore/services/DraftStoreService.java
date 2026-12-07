@@ -349,6 +349,12 @@ public class DraftStoreService {
         draftStoreTransactionService.deleteInNewTransaction(draft);
     }
 
+    /**
+     * Updates the draft in the caller's transaction, where {@code existingDraft} is already managed, so the
+     * change is written with a single UPDATE. Saving it through {@code saveInNewTransaction} instead merged it
+     * into a second persistence context (a SELECT and an UPDATE) and then the outer transaction flushed the
+     * same dirty entity again: two SELECTs and two full-payload UPDATEs per save.
+     */
     private DraftStoreEntity applyDraftUpdate(DraftStoreEntity existingDraft,
                                               String caseId,
                                               Map<String, Object> payload) {
@@ -357,7 +363,8 @@ public class DraftStoreService {
         }
         existingDraft.setPayload(copyPayload(payload));
         existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        return draftStoreTransactionService.saveInNewTransaction(existingDraft);
+        log.info("Updating draft type={} draftId={}", existingDraft.getDraftType(), existingDraft.getId());
+        return draftStoreRepository.saveAndFlush(existingDraft);
     }
 
     private Map<String, Object> copyPayload(Map<String, Object> payload) {
