@@ -378,13 +378,13 @@ public class DraftStoreService {
     private DraftStoreEntity applyDraftUpdate(DraftStoreEntity existingDraft,
                                               String caseId,
                                               Map<String, Object> payload) {
-        if (caseId != null) {
-            linkToCase(existingDraft, caseId);
-        }
-        existingDraft.setPayload(copyPayload(payload));
-        existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         log.info("Updating draft type={} draftId={}", existingDraft.getDraftType(), existingDraft.getId());
         try {
+            if (caseId != null) {
+                linkToCase(existingDraft, caseId);
+            }
+            existingDraft.setPayload(copyPayload(payload));
+            existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
             return draftStoreRepository.saveAndFlush(existingDraft);
         } catch (DataIntegrityViolationException ex) {
             if (violates(ex, USER_CASE_CONSTRAINT)) {
@@ -401,9 +401,23 @@ public class DraftStoreService {
     /**
      * Callers send the case id on every save once the case exists, so the same id again is a no-op. A
      * draft already linked to one case is never moved to another: {@code linkCaseId} has the same rule.
+     *
+     * <p>A draft this request read as unlinked is linked by a conditional UPDATE, not by the entity's UPDATE.
+     * Another request may have linked it since the read. The conditional UPDATE waits for that request's row
+     * lock and then checks the case id it committed. It also matches no row if the draft was deleted since the
+     * read, which returns 409 as well. Once it succeeds, this transaction holds the row lock until it commits,
+     * so the entity's UPDATE writing the same case id again cannot overwrite another request's link.
      */
-    private static void linkToCase(DraftStoreEntity draft, String caseId) {
-        if (draft.getCaseId() != null && !draft.getCaseId().equals(caseId)) {
+    private void linkToCase(DraftStoreEntity draft, String caseId) {
+        if (caseId.equals(draft.getCaseId())) {
+            return;
+        }
+        if (draft.getCaseId() != null || draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(
+            draft.getId(),
+            draft.getUserId(),
+            draft.getDraftType(),
+            caseId
+        ) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Draft is already linked to a different case");
         }
         draft.setCaseId(caseId);

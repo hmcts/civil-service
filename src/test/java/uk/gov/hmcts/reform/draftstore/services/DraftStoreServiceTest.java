@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -393,6 +395,8 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID))
+                .thenReturn(1);
             when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -408,7 +412,10 @@ class DraftStoreServiceTest {
             assertThat(existingDraft.getCaseId()).isEqualTo(NEW_CASE_ID);
             assertThat(existingDraft.getPayload()).isEqualTo(payload).isNotSameAs(payload);
             assertThat(existingDraft.getUpdatedAt()).isNotNull();
-            verify(draftStoreRepository).saveAndFlush(existingDraft);
+            InOrder inOrder = inOrder(draftStoreRepository);
+            inOrder.verify(draftStoreRepository)
+                .linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID);
+            inOrder.verify(draftStoreRepository).saveAndFlush(existingDraft);
             verify(draftStoreTransactionService, never()).saveInNewTransaction(any(DraftStoreEntity.class));
         }
 
@@ -454,6 +461,7 @@ class DraftStoreServiceTest {
             assertThat(result).contains(existingDraft);
             assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
             assertThat(existingDraft.getPayload()).containsEntry("step", "updated");
+            verify(draftStoreRepository, never()).linkCaseIdUnlessLinkedElsewhere(any(), any(), any(), any());
         }
 
         @Test
@@ -473,6 +481,30 @@ class DraftStoreServiceTest {
 
             assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
             assertThat(existingDraft.getPayload()).containsEntry("step", "existing");
+            verify(draftStoreRepository, never()).linkCaseIdUnlessLinkedElsewhere(any(), any(), any(), any());
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+        }
+
+        @Test
+        void shouldReturnConflictWhenAnotherRequestLinksTheDraftToDifferentCaseFirst() {
+            DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
+            givenOwnedDraft(existingDraft);
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID))
+                .thenReturn(0);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                NEW_CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT));
+
+            assertThat(existingDraft.getCaseId()).isNull();
+            assertThat(existingDraft.getPayload()).containsEntry("step", "existing");
             verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
         }
 
@@ -482,7 +514,8 @@ class DraftStoreServiceTest {
             existingDraft.setCaseId(null);
             givenOwnedDraft(existingDraft);
             DataIntegrityViolationException violation = integrityViolation("uq_draft_store_user_case");
-            when(draftStoreRepository.saveAndFlush(existingDraft)).thenThrow(violation);
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, CASE_ID))
+                .thenThrow(violation);
 
             assertThatThrownBy(() -> draftStoreService.updateDraft(
                 DRAFT_ID,

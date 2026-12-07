@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.civil.BaseIntegrationTest;
 import uk.gov.hmcts.reform.dashboard.data.DraftClaimRequest;
@@ -38,7 +39,10 @@ import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,6 +52,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -76,6 +81,7 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
     private static final DraftType DRAFT_TYPE = DraftType.DRAFT_CLAIM;
     private static final long RETENTION_DAYS = 30L;
     private static final long PAYMENT_RETENTION_DAYS = DRAFT_TYPE.getPaymentRetentionDays();
+    private static final String CONCURRENTLY_LINKED_CASE_ID = "12345";
 
     @Autowired
     private DraftStoreRepository draftStoreRepository;
@@ -711,6 +717,28 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldReturnConflictWhenAnotherCaseLinkCommitsWhileUpdateIsInFlight() {
+        assertThatThrownBy(() -> updateWhileAnotherRequestLinksCase("67890"))
+            .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        // Writing case_id from the draft this update read would have moved it off the case linked meanwhile
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getCaseId()).isEqualTo(CONCURRENTLY_LINKED_CASE_ID);
+        assertThat(after.getPayload()).containsEntry("step", "active-test");
+    }
+
+    @Test
+    void shouldSaveUpdateWhenTheSameCaseLinkCommitsWhileItIsInFlight() throws Exception {
+        DraftStoreEntity updated = updateWhileAnotherRequestLinksCase(CONCURRENTLY_LINKED_CASE_ID);
+
+        assertThat(updated.getCaseId()).isEqualTo(CONCURRENTLY_LINKED_CASE_ID);
+        DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(after.getCaseId()).isEqualTo(CONCURRENTLY_LINKED_CASE_ID);
+        assertThat(after.getPayload()).containsEntry("step", "second-tab");
+    }
+
+    @Test
     void shouldWriteOnlyTheExpiryWhenApplyingPaymentRetention() throws Exception {
         EntityStatistics draftStatistics = recordDraftStatistics(() ->
             doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, draftId)
@@ -760,6 +788,73 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
         } finally {
             statistics.setStatisticsEnabled(wasEnabled);
         }
+    }
+
+    /**
+     * Updates the blank draft with {@code sentCaseId} while another request is linking it to
+     * {@link #CONCURRENTLY_LINKED_CASE_ID}. The update reads the draft before that link commits, so it sees no
+     * case id, and writes after it.
+     */
+    private DraftStoreEntity updateWhileAnotherRequestLinksCase(String sentCaseId) throws Exception {
+        // Resources close in reverse order: the connection's close rolls back an uncommitted link and frees the
+        // row lock before the executor's close waits for the update, so a failed assertion cannot hang the test
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             Connection otherRequest = dataSource.getConnection()) {
+            otherRequest.setAutoCommit(false);
+            try (PreparedStatement link = otherRequest.prepareStatement(
+                "UPDATE dbs.draft_store SET case_id = ? WHERE id = ?")) {
+                link.setString(1, CONCURRENTLY_LINKED_CASE_ID);
+                link.setObject(2, draftId);
+                assertThat(link.executeUpdate()).isEqualTo(1);
+            }
+
+            Future<DraftStoreEntity> update = executor.submit(() -> draftClaimService.updateDraftClaim(
+                draftId,
+                USER_ID,
+                sentCaseId,
+                new HashMap<>(Map.of("step", "second-tab"))
+            ));
+            awaitWriteBlockedBy(otherRequest);
+            otherRequest.commit();
+
+            try {
+                return update.get(10, TimeUnit.SECONDS);
+            } catch (ExecutionException ex) {
+                if (ex.getCause() instanceof Exception cause) {
+                    throw cause;
+                }
+                throw ex;
+            }
+        }
+    }
+
+    /**
+     * Waits until another connection is waiting for a row lock that {@code lockHolder} holds. Matching on the
+     * holder's backend pid ignores lock waits in the other CI fork, which shares this database.
+     */
+    private void awaitWriteBlockedBy(Connection lockHolder) throws SQLException, InterruptedException {
+        int holderPid;
+        try (Statement statement = lockHolder.createStatement();
+             ResultSet pid = statement.executeQuery("SELECT pg_backend_pid()")) {
+            pid.next();
+            holderPid = pid.getInt(1);
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        try (Connection monitor = dataSource.getConnection();
+             PreparedStatement blocked = monitor.prepareStatement(
+                 "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))")) {
+            blocked.setInt(1, holderPid);
+            while (System.nanoTime() < deadline) {
+                try (ResultSet count = blocked.executeQuery()) {
+                    count.next();
+                    if (count.getInt(1) > 0) {
+                        return;
+                    }
+                }
+                TimeUnit.MILLISECONDS.sleep(20);
+            }
+        }
+        throw new AssertionError("The draft update never waited for the other request's row lock");
     }
 
     private List<Connection> holdAllButOnePooledConnection() throws SQLException {
