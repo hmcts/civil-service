@@ -225,6 +225,13 @@ ${dir}/organisational-role-assignment.sh "nbc_admin_region1@justice.gov.uk" "${A
 ${dir}/organisational-role-assignment.sh "nbc_admin_region2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hmcts-admin" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "nbc_admin_region2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,query_work"}' "ADMIN"
 
+# Used by civil-ccd-definition's playwright-tests as its National Business Centre admin, with the roles it has on AAT
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PRIVATE" "hmcts-admin" '{"primaryLocation":"424213"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,query_work"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "nbc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,access_requests"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hearing-manager" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "ADMIN"
+
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "nbc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "task-supervisor" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
