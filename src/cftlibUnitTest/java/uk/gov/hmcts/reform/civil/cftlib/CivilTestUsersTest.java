@@ -88,6 +88,20 @@ class CivilTestUsersTest {
     }
 
     @Test
+    void reportsACallThatDoesNotStartItsCommand() {
+        var script = OrganisationalRoles.parse(List.of(
+            "for r in 1 2 3; do ${dir}/organisational-role-assignment.sh \"judge_reg${r}@hmcts.net\" \"p\" "
+                + "\"PUBLIC\" \"judge\" '{}' \"JUDICIAL\"; done",
+            "if true; then exec ./organisational-role-assignment.sh then@example.com p; fi"
+        ));
+
+        assertThat(script.byUser()).isEmpty();
+        assertThat(script.unreadable()).hasSize(2)
+            .allMatch(difference -> difference.startsWith(
+                "Names organisational-role-assignment.sh but doesn't start with it: "));
+    }
+
+    @Test
     void reportsAStandInForAUserTheScriptNoLongerNames() {
         var roles = OrganisationalRoles.fromScript(SCRIPT).byUser();
         roles.remove("nbc_team_leader_region4@justice.gov.uk");

@@ -18,7 +18,9 @@ import java.util.Set;
  * the local stack gives them the same ones. Each role is built as organisational-role-assignment.sh requests it.
  *
  * <p>The script is read as bash splits it into words: quoted or not, continued over lines with a backslash, followed
- * by a comment or another command, and with the arguments the assignment script defaults left out.
+ * by a comment or another command, and with the arguments the assignment script defaults left out. A command that
+ * names the assignment script anywhere but as the program it runs, such as one inside a one-line loop, is reported as
+ * unreadable rather than skipped.
  */
 final class OrganisationalRoles {
 
@@ -66,6 +68,9 @@ final class OrganisationalRoles {
             for (List<Word> command : commands(line)) {
                 List<Word> arguments = assignmentArguments(command);
                 if (arguments == null) {
+                    if (command.stream().anyMatch(word -> namesScript(word.text()))) {
+                        unreadable.add("Names " + SCRIPT + " but doesn't start with it: " + line.trim());
+                    }
                     continue;
                 }
                 try {
@@ -125,11 +130,14 @@ final class OrganisationalRoles {
         if (start >= command.size()) {
             return null;
         }
-        String program = command.get(start).text();
-        if (!program.equals(SCRIPT) && !program.endsWith("/" + SCRIPT)) {
+        if (!namesScript(command.get(start).text())) {
             return null;
         }
         return command.subList(start + 1, command.size());
+    }
+
+    private static boolean namesScript(String word) {
+        return word.equals(SCRIPT) || word.endsWith("/" + SCRIPT);
     }
 
     private static List<String> joinContinuations(List<String> lines) {
