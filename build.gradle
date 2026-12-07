@@ -19,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2587'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2594'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -133,11 +133,12 @@ allprojects {
       dependency 'org.slf4j:slf4j-nop:2.0.20'
 
       // befta-fw pulls rest-assured 5.4, which breaks on the Groovy 5 that Boot 4 manages
-      dependencySet(group: 'io.rest-assured', version: '6.3.0') {
+      dependencySet(group: 'io.rest-assured', version: '7.0.0') {
         entry 'rest-assured'
         entry 'rest-assured-common'
         entry 'json-path'
         entry 'xml-path'
+        entry 'http-client-apache5'
       }
 
       dependencySet(group: 'org.apache.httpcomponents.core5', version: versions.httpcore5) {
@@ -719,6 +720,8 @@ dependencies {
   implementation "com.github.hmcts.java-logging:logging:8.0.0"
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
   implementation "com.github.hmcts:befta-fw:9.2.12"
+  implementation "io.rest-assured:http-client-apache5"
+  implementation "io.rest-assured:json-path"
   implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
   implementation "com.github.hmcts:document-management-client:10.0.1"
   implementation "com.github.hmcts:send-letter-client:6.0.0"
@@ -757,7 +760,7 @@ dependencies {
   implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
-  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.19.2"
+  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
   implementation "com.azure:azure-core:${versions.azureCore}"
   implementation "com.azure:azure-messaging-servicebus:${versions.azureServiceBus}"
   implementation "org.apache.pdfbox:pdfbox:${versions.pdfbox}"
@@ -793,14 +796,14 @@ dependencies {
   testImplementation "org.mockito:mockito-core:5.25.0"
   testImplementation "org.mockito:mockito-junit-jupiter:5.25.0"
   testImplementation "org.mockito:mockito-inline:5.2.0"
-  testImplementation "net.bytebuddy:byte-buddy:1.18.14-jdk5"
-  testImplementation "net.bytebuddy:byte-buddy-agent:1.18.14-jdk5"
+  testImplementation "net.bytebuddy:byte-buddy:1.18.14"
+  testImplementation "net.bytebuddy:byte-buddy-agent:1.18.14"
   testImplementation libraries.junit5
   testImplementation "org.springframework.boot:spring-boot-starter-test"
   testImplementation "org.springframework.boot:spring-boot-starter-webmvc-test"
   testImplementation "org.springframework.boot:spring-boot-starter-data-jpa-test"
   testImplementation "org.springframework.boot:spring-boot-starter-jdbc-test"
-  testImplementation "io.rest-assured:rest-assured:6.3.0"
+  testImplementation "io.rest-assured:rest-assured"
   testImplementation "org.assertj:assertj-core:${versions.assertj}"
   testImplementation "org.springframework.statemachine:spring-statemachine-test:${versions.springStatemachine}"
   testImplementation 'com.github.hmcts:fortify-client:1.4.10:all'
