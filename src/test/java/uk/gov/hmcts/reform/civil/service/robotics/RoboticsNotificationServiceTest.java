@@ -1,17 +1,19 @@
 package uk.gov.hmcts.reform.civil.service.robotics;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -29,9 +31,15 @@ import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.dq.Respondent1DQ;
 import uk.gov.hmcts.reform.civil.model.robotics.Event;
 import uk.gov.hmcts.reform.civil.model.robotics.EventHistory;
+import uk.gov.hmcts.reform.civil.model.robotics.RoboticsAddress;
+import uk.gov.hmcts.reform.civil.model.robotics.RoboticsAddresses;
+import uk.gov.hmcts.reform.civil.model.robotics.LitigiousParty;
 import uk.gov.hmcts.reform.civil.model.robotics.RoboticsCaseDataSpec;
+import uk.gov.hmcts.reform.civil.model.robotics.RoboticsCaseData;
+import uk.gov.hmcts.reform.civil.service.robotics.exception.JsonSchemaValidationException;
 import uk.gov.hmcts.reform.civil.prd.client.OrganisationApi;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
+import uk.gov.hmcts.reform.civil.postcode.PostcodeLookupService;
 import uk.gov.hmcts.reform.civil.sendgrid.EmailData;
 import uk.gov.hmcts.reform.civil.sendgrid.SendGridClient;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -48,18 +56,22 @@ import uk.gov.hmcts.reform.civil.service.robotics.mapper.EventHistorySequencer;
 import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsAddressMapper;
 import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForUnspec;
 import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForSpec;
+import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsPostcodeMapper;
 import uk.gov.hmcts.reform.civil.stateflow.simplegrammar.SimpleStateFlowBuilder;
 import uk.gov.hmcts.reform.civil.utils.LocationRefDataUtil;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
@@ -73,7 +85,7 @@ import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
     classes = {
         RoboticsEmailConfiguration.class,
         RoboticsNotificationService.class,
-        JacksonAutoConfiguration.class,
+        Jackson2AutoConfiguration.class,
         CaseDetailsConverter.class,
         SimpleStateFlowEngine.class,
         SimpleStateFlowBuilder.class,
@@ -83,6 +95,7 @@ import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
         RoboticsDataMapperForUnspec.class,
         RoboticsAddressMapper.class,
         AddressLinesMapper.class,
+        RoboticsPostcodeMapper.class,
         OrganisationService.class,
         RoboticsNotificationServiceTest.RoboticsStrategyTestConfiguration.class
     },
@@ -112,37 +125,66 @@ class RoboticsNotificationServiceTest {
     RoboticsEmailConfiguration emailConfiguration;
     @Autowired
     RoboticsDataMapperForUnspec roboticsDataMapper;
-    @MockBean
+    @MockitoBean
     FeatureToggleService featureToggleService;
+    @MockitoBean
+    PostcodeLookupService postcodeLookupService;
+    @MockitoBean
+    JsonSchemaValidationService schemaValidationService;
 
     @Captor
     private ArgumentCaptor<EmailData> emailDataArgumentCaptor;
     private static final String BEARER_TOKEN = "Bearer Token";
-    @MockBean
+    @MockitoBean
     SendGridClient sendGridClient;
-    @MockBean
+    @MockitoBean
     OrganisationApi organisationApi;
-    @MockBean
+    @MockitoBean
     AuthTokenGenerator authTokenGenerator;
-    @MockBean
+    @MockitoBean
     UserService userService;
-    @MockBean
+    @MockitoBean
     PrdAdminUserConfiguration userConfig;
-    @MockBean
+    @MockitoBean
     RoboticsDataMapperForSpec roboticsDataMapperForSpec;
-    @MockBean
+    @MockitoBean
     private Time time;
-    @MockBean
+    @MockitoBean
     LocationReferenceDataService locationRefDataService;
-    @MockBean
+    @MockitoBean
     LocationRefDataUtil locationRefDataUtil;
 
     LocalDateTime localDateTime;
 
     @BeforeEach
     void setup() {
+        when(postcodeLookupService.findCountryForPostcode(anyString())).thenReturn(Optional.of("England"));
         localDateTime = LocalDateTime.of(2020, 8, 1, 12, 0, 0);
         when(time.now()).thenReturn(localDateTime);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void invalidFinalPayloadPreventsEmail(boolean specified) {
+        CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+        var unspecMapper = mock(RoboticsDataMapperForUnspec.class);
+        if (specified) {
+            caseData.setCaseAccessCategory(SPEC_CLAIM);
+            when(roboticsDataMapperForSpec.toRoboticsCaseData(caseData, BEARER_TOKEN))
+                .thenReturn(new RoboticsCaseDataSpec());
+        } else {
+            caseData.setCaseAccessCategory(uk.gov.hmcts.reform.civil.enums.CaseCategory.UNSPEC_CLAIM);
+            when(unspecMapper.toRoboticsCaseData(caseData, BEARER_TOKEN)).thenReturn(new RoboticsCaseData());
+        }
+        var sender = new RoboticsNotificationService(sendGridClient, emailConfiguration, unspecMapper,
+            roboticsDataMapperForSpec, featureToggleService, new RoboticsPostcodeMapper(postcodeLookupService),
+            new JsonSchemaValidationService());
+
+        var error = assertThrows(JsonSchemaValidationException.class,
+                                 () -> sender.notifyRobotics(caseData, false, BEARER_TOKEN));
+
+        assertThat(error.getMessage()).isEqualTo("Invalid RPA Json payload for " + caseData.getLegacyCaseReference());
+        org.mockito.Mockito.verifyNoInteractions(sendGridClient);
     }
 
     @Test
@@ -196,6 +238,13 @@ class RoboticsNotificationServiceTest {
                     .build())
                 .build())
             .build();
+        var overseasAddress = new RoboticsAddress()
+            .setAddressLine1("10 High Street").setAddressLine2("Edinburgh")
+            .setAddressLine3("Midlothian").setPostCode("EH1 1AA");
+        build.setLitigiousParties(List.of(new LitigiousParty()
+            .setAddresses(new RoboticsAddresses()
+                .setContactAddress(overseasAddress))));
+        when(postcodeLookupService.findCountryForPostcode("EH11AA")).thenReturn(Optional.of("Scotland"));
         when(roboticsDataMapperForSpec.toRoboticsCaseData(caseData, BEARER_TOKEN)).thenReturn(build);
 
         // When
@@ -204,6 +253,12 @@ class RoboticsNotificationServiceTest {
         verify(sendGridClient).sendEmail(eq(emailConfiguration.getSender()), emailDataArgumentCaptor.capture());
 
         EmailData capturedEmailData = emailDataArgumentCaptor.getValue();
+        try (var input = capturedEmailData.getAttachments().get(0).getData().getInputStream()) {
+            var payload = new ObjectMapper().readTree(input);
+            assertThat(payload.at("/litigiousParties/0/addresses/contactAddress/postCode").isNull()).isTrue();
+            assertThat(payload.at("/litigiousParties/0/addresses/contactAddress/addressLine3").asText())
+                .isEqualTo("Midlothian - EH1 1AA");
+        }
         String reference = caseData.getLegacyCaseReference();
         String fileName = format("CaseData_%s.json", reference);
         String message = format("Robotics case data JSON is attached for %s", reference);
@@ -224,6 +279,15 @@ class RoboticsNotificationServiceTest {
 
         assertThrows(NullPointerException.class, () ->
             service.notifyRobotics(null, true, BEARER_TOKEN));
+    }
+
+    @Test
+    void shouldReturnNullTriggerReason_whenEventHistoryHasNoDatedEvents() {
+        EventHistory eventHistory = new EventHistory()
+            .setDirectionsQuestionnaireFiled(List.of(new Event()));
+
+        assertThat(RoboticsNotificationService.findLatestEventTriggerReason(eventHistory)).isNull();
+        assertThat(RoboticsNotificationService.findLatestEventTriggerReason(new EventHistory())).isNull();
     }
 
     @Test

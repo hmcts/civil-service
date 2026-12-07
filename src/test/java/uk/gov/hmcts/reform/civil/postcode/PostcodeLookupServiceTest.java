@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -21,13 +21,33 @@ class PostcodeLookupServiceTest {
     private static final String LOOKUP_URL = "https://api.ordnancesurvey.co.uk/opennames/v1/find";
     private static final String ACCESS_KEY = "dummy-key";
 
-    @MockBean
+    @MockitoBean
     private RestTemplate restTemplate;
-    @MockBean
+    @MockitoBean
     private PostcodeLookupConfiguration postcodeLookupConfiguration;
 
     @Autowired
     private PostcodeLookupService postcodeLookupService;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+        "{}", "{\"results\":[]}",
+        "{\"results\":[{\"GAZETTEER_ENTRY\":{\"NAME1\":\"OTHER\",\"COUNTRY\":\"England\"}}]}"
+    })
+    void unknownCountryDoesNotFailRpaLookup(String body) {
+        mockConfiguration();
+        mockExchangeResponse(new ResponseEntity<>(body, HttpStatus.OK));
+        assertThat(postcodeLookupService.findCountryForPostcode("IG11 7YL")).isEmpty();
+    }
+
+    @Test
+    void lookupFailureIsUnknownForRpa() {
+        mockConfiguration();
+        when(restTemplate.exchange(ArgumentMatchers.anyString(), ArgumentMatchers.any(HttpMethod.class),
+                                  ArgumentMatchers.<HttpEntity<?>>any(), ArgumentMatchers.<Class<String>>any()))
+            .thenThrow(new RuntimeException("Unavailable"));
+        assertThat(postcodeLookupService.findCountryForPostcode("IG11 7YL")).isEmpty();
+    }
 
     @Test
     void shouldReturnFalseWhenCountryIsNullGivenPostCodeIsValid() {

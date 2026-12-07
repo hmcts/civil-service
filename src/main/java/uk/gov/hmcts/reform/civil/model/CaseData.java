@@ -216,6 +216,8 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
     private  HelpWithFeesDetails claimIssuedHwfDetails;
     private  HelpWithFeesDetails hearingHwfDetails;
     private  FeeType hwfFeeType;
+    private  String cancelUnissuedClaimReason;
+    private  LocalDate cancelUnissuedClaimDate;
     private  SuperClaimType superClaimType;
     private  String claimTypeOther;
     private  PersonalInjuryType personalInjuryType;
@@ -797,8 +799,7 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
     @JsonIgnore
     public boolean hasBreathingSpace() {
         return getBreathing() != null
-            && getBreathing().getEnter() != null
-            && getBreathing().getLift() == null;
+            && YesOrNo.YES.equals(getBreathing().getActive());
     }
 
     @JsonIgnore

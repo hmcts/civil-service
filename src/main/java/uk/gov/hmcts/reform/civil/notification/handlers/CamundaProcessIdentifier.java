@@ -70,6 +70,7 @@ public enum CamundaProcessIdentifier {
     GenerateSpecDJFormNotifier,
     NotifyDecisionOnReconsiderationRequestNotifier,
     SettleClaimPaidInFullNotificationNotifier,
+    UnspecClaimSettledNotifier,
     ClaimantResponsePartAdmitPayImmediatelyNotifier,
     InformAgreedExtensionDateNotifier,
     InformAgreedExtensionDateSpecNotifier,
@@ -82,5 +83,7 @@ public enum CamundaProcessIdentifier {
     StayCaseNotifyParties,
     StayLiftedNotifyParties,
     CoscApplicationAfterPaymentNotifyParties,
-    StayUpdateRequestedNotifyParties;
+    StayUpdateRequestedNotifyParties,
+    BreathingSpaceEnterNotifyParties,
+    BreathingSpaceLiftedNotifyParties;
 }
