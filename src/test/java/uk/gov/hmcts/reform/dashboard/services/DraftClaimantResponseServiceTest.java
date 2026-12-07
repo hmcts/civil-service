@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,8 +42,8 @@ class DraftClaimantResponseServiceTest {
     private DraftClaimantResponseService draftClaimantResponseService;
 
     @Test
-    void shouldKeepClaimantResponseDraftsForThirtyDays() {
-        assertThat(DRAFT_TYPE.getRetentionDays()).isEqualTo(30L);
+    void shouldKeepClaimantResponseDraftsForOneHundredAndEightyDays() {
+        assertThat(DRAFT_TYPE.getRetentionDays()).isEqualTo(180L);
         assertThat(DRAFT_TYPE.getPaymentRetentionDays()).isZero();
     }
 
@@ -53,6 +54,7 @@ class DraftClaimantResponseServiceTest {
         void shouldCreateDraftForCase() {
             Map<String, Object> payload = Map.of("step", "intention");
             DraftStoreEntity created = draft(CASE_ID);
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
             when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenReturn(created);
 
             DraftStoreEntity result = draftClaimantResponseService.createDraftResponse(USER_ID, CASE_ID, payload);
@@ -65,6 +67,7 @@ class DraftClaimantResponseServiceTest {
         void shouldKeepDraftsForDifferentCasesSeparate() {
             Map<String, Object> payload = Map.of("step", "intention");
             DraftStoreEntity otherCaseDraft = draft(OTHER_CASE_ID);
+            when(draftStoreService.getDraftForCase(USER_ID, OTHER_CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
             when(draftStoreService.createDraft(USER_ID, OTHER_CASE_ID, payload, DRAFT_TYPE)).thenReturn(otherCaseDraft);
 
             DraftStoreEntity result = draftClaimantResponseService.createDraftResponse(USER_ID, OTHER_CASE_ID, payload);
@@ -78,11 +81,53 @@ class DraftClaimantResponseServiceTest {
             Map<String, Object> payload = Map.of("step", "intention");
             DataIntegrityViolationException uniqueViolation =
                 new DataIntegrityViolationException("uq_draft_store_claimant_response_user_case");
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
             when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenThrow(uniqueViolation);
 
             assertThatThrownBy(() -> draftClaimantResponseService.createDraftResponse(USER_ID, CASE_ID, payload))
                 .isInstanceOf(DraftClaimantResponseAlreadyExistsException.class)
                 .hasCause(uniqueViolation);
+        }
+
+        @Test
+        void shouldRejectCreationWhenActiveDraftExists() {
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE))
+                .thenReturn(Optional.of(draft(CASE_ID)));
+
+            assertThatThrownBy(() -> draftClaimantResponseService.createDraftResponse(
+                USER_ID,
+                CASE_ID,
+                Map.of("step", "new")
+            )).isInstanceOf(DraftClaimantResponseAlreadyExistsException.class);
+
+            verify(draftStoreService).getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE);
+            verifyNoMoreInteractions(draftStoreService);
+        }
+
+        @Test
+        void shouldReplaceExpiredDraftWithNewDraft() {
+            OffsetDateTime createdAt = OffsetDateTime.now().minusDays(DRAFT_TYPE.getRetentionDays() + 2);
+            DraftStoreEntity expiredDraft = new DraftStoreEntity(
+                DRAFT_ID,
+                USER_ID,
+                CASE_ID,
+                DRAFT_TYPE,
+                Map.of("step", "old"),
+                createdAt,
+                createdAt,
+                createdAt.plusDays(DRAFT_TYPE.getRetentionDays()),
+                null
+            );
+            Map<String, Object> payload = Map.of("step", "new");
+            DraftStoreEntity created = draft(CASE_ID);
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.of(expiredDraft));
+            when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenReturn(created);
+
+            DraftStoreEntity result = draftClaimantResponseService.createDraftResponse(USER_ID, CASE_ID, payload);
+
+            assertThat(result).isSameAs(created);
+            verify(draftStoreService).deleteDraftAndFlush(expiredDraft);
+            verify(draftStoreService).createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE);
         }
 
         @Test
@@ -202,7 +247,7 @@ class DraftClaimantResponseServiceTest {
             Map.of("step", "intention"),
             now,
             now,
-            now.plusDays(30),
+            now.plusDays(DRAFT_TYPE.getRetentionDays()),
             null
         );
     }

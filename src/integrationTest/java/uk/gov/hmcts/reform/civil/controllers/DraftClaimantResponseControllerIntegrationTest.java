@@ -45,7 +45,7 @@ public class DraftClaimantResponseControllerIntegrationTest extends BaseIntegrat
     private static final String CASE_ID = "1234567890123456";
     private static final String OTHER_CASE_ID = "1234567890123457";
     private static final DraftType DRAFT_TYPE = DraftType.DRAFT_CLAIMANT_RESPONSE;
-    private static final long RETENTION_DAYS = 30L;
+    private static final long RETENTION_DAYS = 180L;
     private static final Map<String, Object> PAYLOAD = Map.of(
         "step", "intention",
         "draftClaimCacheTtlDays", RETENTION_DAYS
@@ -67,7 +67,7 @@ public class DraftClaimantResponseControllerIntegrationTest extends BaseIntegrat
     }
 
     @Test
-    void shouldCreateDraftWithThirtyDayRetention() throws Exception {
+    void shouldCreateDraftWithOneHundredAndEightyDayRetention() throws Exception {
         MvcResult result = doPost(BEARER_TOKEN, new DraftClaimantResponseRequest(CASE_ID, PAYLOAD), DRAFT_RESPONSES_URL)
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.caseId").value(CASE_ID))
@@ -129,6 +129,26 @@ public class DraftClaimantResponseControllerIntegrationTest extends BaseIntegrat
 
         doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
             .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldReplaceExpiredDraftOnCreate() throws Exception {
+        OffsetDateTime createdAt = OffsetDateTime.now().minusDays(RETENTION_DAYS + 2);
+        draftStoreRepository.save(storedDraft(
+            UUID.randomUUID(),
+            CASE_ID,
+            createdAt,
+            createdAt.plusDays(RETENTION_DAYS)
+        ));
+
+        doPost(BEARER_TOKEN, new DraftClaimantResponseRequest(CASE_ID, PAYLOAD), DRAFT_RESPONSES_URL)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.caseId").value(CASE_ID));
+
+        assertThat(draftStoreRepository.findByUserIdAndDraftType(USER_ID, DRAFT_TYPE)).hasSize(1);
+        doGet(BEARER_TOKEN, DRAFT_RESPONSE_BY_CASE_URL, CASE_ID)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.payload.step").value("intention"));
     }
 
     @Test

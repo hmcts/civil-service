@@ -56,7 +56,7 @@ class DraftClaimantResponseControllerTest {
     void init() {
         lenient().when(userService.getUserInfo(anyString())).thenReturn(UserInfo.builder().uid(USER_ID).build());
         payload = new HashMap<>();
-        payload.put("draftClaimCacheTtlDays", 30);
+        payload.put("draftClaimCacheTtlDays", 180);
         OffsetDateTime now = OffsetDateTime.now();
         draftStoreEntity = new DraftStoreEntity(
             DRAFT_ID,
@@ -66,7 +66,7 @@ class DraftClaimantResponseControllerTest {
             payload,
             now,
             now,
-            now.plusDays(30),
+            now.plusDays(180),
             null
         );
     }
