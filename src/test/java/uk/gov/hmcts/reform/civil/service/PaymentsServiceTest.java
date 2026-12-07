@@ -82,7 +82,7 @@ class PaymentsServiceTest {
     @MockitoBean
     private FeatureToggleService featureToggleService;
 
-    @MockBean
+    @MockitoBean
     private ServiceRequestLookupService serviceRequestLookupService;
 
     @BeforeEach
