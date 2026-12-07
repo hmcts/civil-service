@@ -19,7 +19,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -59,23 +63,42 @@ class DraftStoreTransactionServiceTest {
     }
 
     @Test
-    void shouldJoinTransactionBeforeDeleteAndFlush() {
+    void shouldSoftDeleteAndClearPersistenceContextWhenDeletingEntity() {
         DraftStoreEntity draft = draft();
+        when(draftStoreRepository.softDeleteByIdAndUserIdAndDraftType(
+            eq(draft.getId()),
+            eq(draft.getUserId()),
+            eq(draft.getDraftType()),
+            any(OffsetDateTime.class),
+            any(OffsetDateTime.class)
+        )).thenReturn(1);
 
         draftStoreTransactionService.deleteInNewTransaction(draft);
 
         InOrder order = inOrder(entityManager, draftStoreRepository);
         order.verify(entityManager).joinTransaction();
-        order.verify(draftStoreRepository).delete(draft);
-        order.verify(draftStoreRepository).flush();
+        order.verify(draftStoreRepository).softDeleteByIdAndUserIdAndDraftType(
+            eq(draft.getId()),
+            eq(draft.getUserId()),
+            eq(draft.getDraftType()),
+            any(OffsetDateTime.class),
+            any(OffsetDateTime.class)
+        );
+        order.verify(entityManager).clear();
+        verify(draftStoreRepository, never()).delete(any(DraftStoreEntity.class));
+        verify(draftStoreRepository, never()).deleteByIds(any());
     }
 
     @Test
-    void shouldJoinTransactionBeforeDeleteByIdAndFlush() {
+    void shouldSoftDeleteAndClearPersistenceContextWhenDeletingById() {
         UUID draftId = UUID.randomUUID();
-        when(draftStoreRepository.deleteByIdAndUserIdAndDraftType(
-            draftId, "user", DraftType.DRAFT_CLAIM))
-            .thenReturn(1L);
+        when(draftStoreRepository.softDeleteByIdAndUserIdAndDraftType(
+            eq(draftId),
+            eq("user"),
+            eq(DraftType.DRAFT_CLAIM),
+            any(OffsetDateTime.class),
+            any(OffsetDateTime.class)
+        )).thenReturn(1);
 
         long deleted = draftStoreTransactionService.deleteByIdInNewTransaction(
             draftId, "user", DraftType.DRAFT_CLAIM);
@@ -83,9 +106,34 @@ class DraftStoreTransactionServiceTest {
         assertThat(deleted).isEqualTo(1L);
         InOrder order = inOrder(entityManager, draftStoreRepository);
         order.verify(entityManager).joinTransaction();
-        order.verify(draftStoreRepository).deleteByIdAndUserIdAndDraftType(
+        order.verify(draftStoreRepository).softDeleteByIdAndUserIdAndDraftType(
+            eq(draftId),
+            eq("user"),
+            eq(DraftType.DRAFT_CLAIM),
+            any(OffsetDateTime.class),
+            any(OffsetDateTime.class)
+        );
+        order.verify(entityManager).clear();
+        verify(draftStoreRepository, never()).delete(any(DraftStoreEntity.class));
+    }
+
+    @Test
+    void shouldReturnZeroWhenDraftIsAlreadySoftDeleted() {
+        UUID draftId = UUID.randomUUID();
+        when(draftStoreRepository.softDeleteByIdAndUserIdAndDraftType(
+            eq(draftId),
+            eq("user"),
+            eq(DraftType.DRAFT_CLAIM),
+            any(OffsetDateTime.class),
+            any(OffsetDateTime.class)
+        )).thenReturn(0);
+
+        long deleted = draftStoreTransactionService.deleteByIdInNewTransaction(
             draftId, "user", DraftType.DRAFT_CLAIM);
-        order.verify(draftStoreRepository).flush();
+
+        assertThat(deleted).isZero();
+        verify(entityManager).clear();
+        verify(draftStoreRepository, never()).delete(any(DraftStoreEntity.class));
     }
 
     @Test
@@ -166,6 +214,6 @@ class DraftStoreTransactionServiceTest {
     private DraftStoreEntity draft() {
         OffsetDateTime now = OffsetDateTime.now();
         return new DraftStoreEntity(UUID.randomUUID(), "user", null, DraftType.DRAFT_CLAIM,
-                                    new HashMap<>(), now, now, now.plusDays(30), null);
+                                    new HashMap<>(), now, now, now.plusDays(30), null, null);
     }
 }

@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.draftstore.entities.DraftStoreEntity;
 import uk.gov.hmcts.reform.draftstore.repositories.DraftStoreRepository;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -45,29 +46,45 @@ public class DraftStoreTransactionService {
         return draftStoreRepository.saveAndFlush(draft);
     }
 
+    /**
+     * Soft-deletes the draft in its own transaction. Used when an expired blank draft is replaced.
+     * The persistence context is cleared so the session cache cannot serve or overwrite the deleted row.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deleteInNewTransaction(DraftStoreEntity draft) {
         Objects.requireNonNull(draft, "draft must not be null");
         entityManager.joinTransaction();
-        log.info("Deleting expired draft type={} draftId={}", draft.getDraftType(), draft.getId());
-        draftStoreRepository.delete(draft);
-        draftStoreRepository.flush();
+        log.info("Soft-deleting draft type={} draftId={}", draft.getDraftType(), draft.getId());
+        softDelete(draft.getId(), draft.getUserId(), draft.getDraftType());
     }
 
+    /**
+     * Soft-deletes one draft. Returns the number of rows marked deleted (1, or 0 when it is already
+     * deleted or not owned by this user). Does not remove the row.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long deleteByIdInNewTransaction(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
         entityManager.joinTransaction();
-        log.info("Deleting draft type={} draftId={} with userId={}", draftType, draftId, userId);
-        long deleted = draftStoreRepository.deleteByIdAndUserIdAndDraftType(
+        log.info("Soft-deleting draft type={} draftId={} with userId={}", draftType, draftId, userId);
+        return softDelete(draftId, userId, draftType);
+    }
+
+    private int softDelete(UUID draftId, String userId, DraftType draftType) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        int updated = draftStoreRepository.softDeleteByIdAndUserIdAndDraftType(
             draftId,
             userId,
-            draftType
+            draftType,
+            now,
+            now
         );
-        draftStoreRepository.flush();
-        return deleted;
+        // The bulk update clears the context as well. Clear again so this transaction cannot flush a
+        // managed copy that still has deleted_at null back over the row.
+        entityManager.clear();
+        return updated;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -78,7 +95,7 @@ public class DraftStoreTransactionService {
         }
         entityManager.joinTransaction();
         int deleted = draftStoreRepository.deleteByIds(draftIds);
-        log.info("Deleted {} expired drafts", deleted);
+        log.info("Purged {} expired drafts", deleted);
         return deleted;
     }
 
