@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  * bin/shared/add-org-roles-to-users.sh, which gives them their organisational roles in AAT and preview; locally
  * {@link OrganisationalRoles} reads the same script. Users the suites name that the script gives no roles take the
  * roles of the user in it they stand in for. Some users also hold roles no one in the script has.
- * CivilTestUsersTest, in the unit tests, checks this list against the script, so a change to the script that this
+ * CivilTestUsersTest, which check runs as cftlibUnitTest, checks this list against the script, so a change to the script that this
  * list doesn't follow fails the pull request that makes it.
  *
  * <p>In AAT their IDAM roles are set up by hand, so these are chosen to give each kind of user the access civil's

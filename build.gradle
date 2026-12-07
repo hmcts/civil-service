@@ -1160,12 +1160,39 @@ dependencies {
   cftlibTestImplementation platform("org.junit:junit-bom:${versions.junit}")
   cftlibTestImplementation 'org.junit.jupiter:junit-jupiter'
   cftlibTestImplementation 'org.junit.platform:junit-platform-console'
-  // CivilTestUsersTest checks the local stack's users against bin/shared/add-org-roles-to-users.sh in the unit tests,
-  // so a change to the script fails the pull request that makes it. It needs the cftlib classes and cftlib's API.
-  testImplementation sourceSets.cftlib.output
-  testImplementation(configurations.cftlibImplementation.dependencies.find { it.name == 'bootstrapper' }.copy()) {
+}
+
+// CivilTestUsersTest checks the local stack's users against bin/shared/add-org-roles-to-users.sh in check, so a
+// change to the script fails the pull request that makes it. It has a source set of its own, as src/cftlib's Spring
+// beans would join the application contexts of the unit and integration tests if src/cftlib were on their classpath.
+sourceSets {
+  cftlibUnitTest {
+    compileClasspath += main.output + cftlib.output
+    runtimeClasspath += main.output + cftlib.output
+  }
+}
+
+configurations {
+  cftlibUnitTestImplementation.extendsFrom testImplementation
+  cftlibUnitTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+  // cftlib's API, which the users are built with.
+  cftlibUnitTestImplementation(configurations.cftlibImplementation.dependencies.find { it.name == 'bootstrapper' }.copy()) {
     transitive = false
   }
+}
+
+def cftlibUnitTest = tasks.register('cftlibUnitTest', Test) {
+  description = "Checks the local stack's test users against bin/shared/add-org-roles-to-users.sh."
+  group = 'verification'
+  testClassesDirs = sourceSets.cftlibUnitTest.output.classesDirs
+  classpath = sourceSets.cftlibUnitTest.runtimeClasspath
+}
+
+tasks.named('check') {
+  dependsOn cftlibUnitTest
 }
 
 tasks.withType(CftlibExec).configureEach {
