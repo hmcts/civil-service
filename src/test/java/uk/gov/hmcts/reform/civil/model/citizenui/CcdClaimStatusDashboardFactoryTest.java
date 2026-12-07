@@ -195,6 +195,27 @@ class CcdClaimStatusDashboardFactoryTest {
     }
 
     @Test
+    void bothPartiesSeeRequestStatusAfterAnUnansweredWelshExtension() {
+        when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(true);
+        LocalDateTime requested = LocalDateTime.now();
+        CaseData claim = CaseData.builder()
+            .ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
+            .respondent1TimeExtensionDate(requested.minusWeeks(2))
+            .respondent1ResponseDeadline(requested.minusDays(1))
+            .caseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(new RespondentLiPResponse().setRespondent1ResponseLanguage("WELSH")))
+            .build();
+
+        var defendant = new CcdDashboardDefendantClaimMatcher(claim, featureToggleService, Collections.emptyList());
+        assertThat(ccdClaimStatusDashboardFactory.getDashboardClaimStatus(defendant)).isEqualTo(DashboardClaimStatus.ELIGIBLE_FOR_CCJ);
+
+        claim.setCcdState(CaseState.JUDGMENT_REQUESTED);
+        claim.setJoDJCreatedDate(requested);
+        var claimant = new CcdDashboardClaimantClaimMatcher(claim, featureToggleService, Collections.emptyList());
+        assertThat(ccdClaimStatusDashboardFactory.getDashboardClaimStatus(claimant)).isEqualTo(DashboardClaimStatus.REQUESTED_COUNTRY_COURT_JUDGEMENT);
+        assertThat(ccdClaimStatusDashboardFactory.getDashboardClaimStatus(defendant)).isEqualTo(DashboardClaimStatus.REQUESTED_COUNTRY_COURT_JUDGEMENT);
+    }
+
+    @Test
     void given_judgmentRequestedAndBufferDisabled_whenGetStatus_thenReturnNoStatus() {
         when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(false);
         CaseData claim = CaseData.builder()

@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentType;
@@ -18,6 +20,7 @@ import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotific
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -26,6 +29,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_DEFISLIP_JUDGMENT_REQUESTED_CLAIMANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_JUDGEMENTS_ONLINE_DEFAULT_JUDGEMENT_GRANTED_CLAIMANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_JUDGEMENTS_ONLINE_DEFAULT_JUDGEMENT_ISSUED_CLAIMANT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.WELSH_DEFAULT_JUDGMENT_REQUESTED_AFTER_EXTENSION_CLAIMANT;
 
 @ExtendWith(MockitoExtension.class)
 class DjNonDivergentClaimantDashboardServiceTest {
@@ -45,6 +49,22 @@ class DjNonDivergentClaimantDashboardServiceTest {
     @BeforeEach
     void setup() {
         when(mapper.mapCaseDataToParams(any())).thenReturn(new HashMap<>());
+    }
+
+    @Test
+    void shouldRecordRequestedNoticeForUnansweredWelshExtension() {
+        when(toggleService.isJudgmentBufferEnabled()).thenReturn(true);
+        CaseData claim = claimantLipCaseData();
+        claim.setCcdState(CaseState.JUDGMENT_REQUESTED);
+        claim.setJoDJCreatedDate(LocalDateTime.now());
+        claim.setRespondent1TimeExtensionDate(claim.getJoDJCreatedDate().minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(claim.getJoDJCreatedDate().minusDays(1));
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage("WELSH")));
+
+        service.notifyDjNonDivergent(claim, AUTH_TOKEN);
+        verify(dashboardScenariosService).recordScenarios(AUTH_TOKEN,
+            WELSH_DEFAULT_JUDGMENT_REQUESTED_AFTER_EXTENSION_CLAIMANT.getScenario(), "1594901956117591", new ScenarioRequestParams(new HashMap<>()));
     }
 
     @Test

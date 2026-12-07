@@ -8,12 +8,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_CLAIMANT_INTENT_CCJ_REQUESTED_DEFENDANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_JUDGMENT_ONLINE_DEFAULT_JUDGMENT_ISSUED_DEFENDANT;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,6 +42,23 @@ class DjNonDivergentDefendantDashboardServiceTest {
 
     @InjectMocks
     private DjNonDivergentDefendantDashboardService service;
+
+    @Test
+    void shouldRecordRequestedNoticeForUnansweredWelshExtension() {
+        when(toggleService.isJudgmentBufferEnabled()).thenReturn(true);
+        when(mapper.mapCaseDataToParams(any())).thenReturn(new HashMap<>());
+        CaseData claim = CaseDataBuilder.builder().atStateClaimIssued().respondent1Represented(YesOrNo.NO).build();
+        claim.setCcdState(CaseState.JUDGMENT_REQUESTED);
+        claim.setJoDJCreatedDate(LocalDateTime.now());
+        claim.setRespondent1TimeExtensionDate(claim.getJoDJCreatedDate().minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(claim.getJoDJCreatedDate().minusDays(1));
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage("WELSH")));
+
+        service.notifyDjNonDivergent(claim, AUTH_TOKEN);
+        verify(dashboardScenariosService).recordScenarios(AUTH_TOKEN,
+            SCENARIO_AAA6_CLAIMANT_INTENT_CCJ_REQUESTED_DEFENDANT.getScenario(), "1594901956117591", new ScenarioRequestParams(new HashMap<>()));
+    }
 
     @Test
     void shouldRecordScenarioWhenDefendantIsLip() {

@@ -1666,6 +1666,11 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
         return party == null ? null : party.getPartyEmail();
     }
 
+    public boolean hasWelshDefaultJudgmentRequestAfterExtension() {
+        return getJoDJCreatedDate() != null && isRespondentResponseBilingual()
+            && hasExpiredUnansweredResponseExtension(getJoDJCreatedDate());
+    }
+
     public boolean hasExpiredUnansweredResponseExtension(LocalDateTime now) {
         return respondent1TimeExtensionDate != null
             && respondent1ResponseDeadline != null && respondent1ResponseDeadline.isBefore(now)

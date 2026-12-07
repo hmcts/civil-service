@@ -14,6 +14,7 @@ import java.util.Optional;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_DEFISLIP_JUDGMENT_REQUESTED_CLAIMANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_JUDGEMENTS_ONLINE_DEFAULT_JUDGEMENT_GRANTED_CLAIMANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_JUDGEMENTS_ONLINE_DEFAULT_JUDGEMENT_ISSUED_CLAIMANT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.WELSH_DEFAULT_JUDGMENT_REQUESTED_AFTER_EXTENSION_CLAIMANT;
 import static uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentType.DEFAULT_JUDGMENT;
 
 @Service
@@ -35,6 +36,9 @@ public class DjNonDivergentClaimantDashboardService extends DashboardScenarioSer
     @Override
     public String getScenario(CaseData caseData) {
         if (toggleService.isJudgmentBufferEnabled() && CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState())) {
+            if (caseData.hasWelshDefaultJudgmentRequestAfterExtension()) {
+                return WELSH_DEFAULT_JUDGMENT_REQUESTED_AFTER_EXTENSION_CLAIMANT.getScenario();
+            }
             return SCENARIO_AAA6_DEFISLIP_JUDGMENT_REQUESTED_CLAIMANT.getScenario();
         }
         return isDefaultJudgmentGranted(caseData)

@@ -141,6 +141,9 @@ public class CcdDashboardClaimantClaimMatcher extends CcdDashboardClaimMatcher i
 
     @Override
     public boolean claimantRequestedCountyCourtJudgement() {
+        if (isDefaultJudgementRequested() && caseData.hasWelshDefaultJudgmentRequestAfterExtension()) {
+            return true;
+        }
         return (null != caseData.getCcjPaymentDetails()
             && null != caseData.getCcjPaymentDetails().getCcjJudgmentStatement());
     }

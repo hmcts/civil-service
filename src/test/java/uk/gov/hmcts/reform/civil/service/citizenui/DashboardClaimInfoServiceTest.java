@@ -14,8 +14,8 @@ import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
-import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.CCJPaymentDetails;
+import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.ClaimValue;
 import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.RespondToClaimAdmitPartLRspec;
@@ -24,10 +24,12 @@ import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardClaimInfo;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardClaimStatusFactory;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardResponse;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentType;
+import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.CoreCaseEventDataService;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -246,6 +248,20 @@ public class DashboardClaimInfoServiceTest {
         );
         assertThat(claimsForDefendant.getClaims().size()).isEqualTo(3);
         assertThat(claimsForDefendant.getClaims().get(0).getPaymentDate()).isEqualTo(DATE_IN_2025.toLocalDate());
+    }
+
+    @Test
+    void shouldShowDateOfWelshDefaultJudgmentRequestAfterExtension() {
+        CaseData claim = CaseDataBuilder.builder().atStateJudgmentRequested().build();
+        claim.setJoDJCreatedDate(DATE_IN_2025);
+        claim.setRespondent1TimeExtensionDate(DATE_IN_2025.minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(DATE_IN_2025.minusDays(1));
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage("WELSH")));
+        given(caseDetailsConverter.toCaseData(CASE_DETAILS)).willReturn(claim);
+
+        DashboardResponse response = dashboardClaimInfoService.getDashboardDefendantResponse("authorisation", "123", CURRENT_PAGE_NO);
+        assertThat(response.getClaims().get(0).getCcjRequestedDate()).isEqualTo(DATE_IN_2025);
     }
 
     @Test
