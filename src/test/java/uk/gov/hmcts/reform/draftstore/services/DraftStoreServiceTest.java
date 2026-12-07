@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.draftstore.services;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -8,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +19,7 @@ import uk.gov.hmcts.reform.draftstore.DraftType;
 import uk.gov.hmcts.reform.draftstore.entities.DraftStoreEntity;
 import uk.gov.hmcts.reform.draftstore.repositories.DraftStoreRepository;
 
+import java.sql.SQLException;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -31,11 +34,13 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 
 @ExtendWith(MockitoExtension.class)
 class DraftStoreServiceTest {
@@ -299,7 +304,7 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
-            when(draftStoreTransactionService.updateExpiresAtInNewTransaction(
+            when(draftStoreRepository.updateExpiresAt(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -321,13 +326,15 @@ class DraftStoreServiceTest {
                     DRAFT_TYPE.getPaymentRetentionDays()
                 )
             );
-            verify(draftStoreTransactionService).updateExpiresAtInNewTransaction(
+            verify(draftStoreRepository).updateExpiresAt(
                 DRAFT_ID,
                 USER_ID,
                 DRAFT_TYPE,
                 result.get().getExpiresAt(),
                 result.get().getUpdatedAt()
             );
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+            verifyNoInteractions(draftStoreTransactionService);
         }
 
         @Test
@@ -361,6 +368,7 @@ class DraftStoreServiceTest {
 
             assertThat(result).contains(existingDraft);
             assertThat(existingDraft.getExpiresAt()).isEqualTo(soonExpiry);
+            verify(draftStoreRepository, never()).updateExpiresAt(any(), any(), any(), any(), any());
             verifyNoInteractions(draftStoreTransactionService);
         }
 
@@ -388,8 +396,9 @@ class DraftStoreServiceTest {
     class UpdateDraftTests {
 
         @Test
-        void shouldUpdateDraftWhenOwnedUnexpiredDraftExists() {
+        void shouldUpdateDraftAndLinkCaseWhenOwnedUnexpiredBlankDraftExists() {
             DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
             Map<String, Object> payload = new HashMap<>(Map.of("step", "updated"));
             when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
                 eq(DRAFT_ID),
@@ -397,6 +406,8 @@ class DraftStoreServiceTest {
                 eq(DRAFT_TYPE),
                 any(OffsetDateTime.class)
             )).thenReturn(Optional.of(existingDraft));
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID))
+                .thenReturn(1);
             when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -412,7 +423,10 @@ class DraftStoreServiceTest {
             assertThat(existingDraft.getCaseId()).isEqualTo(NEW_CASE_ID);
             assertThat(existingDraft.getPayload()).isEqualTo(payload).isNotSameAs(payload);
             assertThat(existingDraft.getUpdatedAt()).isNotNull();
-            verify(draftStoreRepository).saveAndFlush(existingDraft);
+            InOrder inOrder = inOrder(draftStoreRepository);
+            inOrder.verify(draftStoreRepository)
+                .linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID);
+            inOrder.verify(draftStoreRepository).saveAndFlush(existingDraft);
             verify(draftStoreTransactionService, never()).saveInNewTransaction(any(DraftStoreEntity.class));
         }
 
@@ -438,6 +452,125 @@ class DraftStoreServiceTest {
 
             assertThat(result).contains(existingDraft);
             assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+        }
+
+        @Test
+        void shouldSaveDraftWhenUpdateSendsTheCaseItIsAlreadyLinkedTo() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+            when(draftStoreRepository.saveAndFlush(any(DraftStoreEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+            Optional<DraftStoreEntity> result = draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            );
+
+            assertThat(result).contains(existingDraft);
+            assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+            assertThat(existingDraft.getPayload()).containsEntry("step", "updated");
+            verify(draftStoreRepository, never()).linkCaseIdUnlessLinkedElsewhere(any(), any(), any(), any());
+        }
+
+        @Test
+        void shouldRejectUpdateThatMovesDraftToDifferentCase() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                NEW_CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT));
+
+            assertThat(existingDraft.getCaseId()).isEqualTo(CASE_ID);
+            assertThat(existingDraft.getPayload()).containsEntry("step", "existing");
+            verify(draftStoreRepository, never()).linkCaseIdUnlessLinkedElsewhere(any(), any(), any(), any());
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+        }
+
+        @Test
+        void shouldReturnConflictWhenAnotherRequestLinksTheDraftToDifferentCaseFirst() {
+            DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
+            givenOwnedDraft(existingDraft);
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, NEW_CASE_ID))
+                .thenReturn(0);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                NEW_CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex ->
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT));
+
+            assertThat(existingDraft.getCaseId()).isNull();
+            assertThat(existingDraft.getPayload()).containsEntry("step", "existing");
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
+        }
+
+        @Test
+        void shouldReturnConflictWhenCaseIsAlreadyLinkedToAnotherDraft() {
+            DraftStoreEntity existingDraft = draft();
+            existingDraft.setCaseId(null);
+            givenOwnedDraft(existingDraft);
+            DataIntegrityViolationException violation = integrityViolation("uq_draft_store_user_case");
+            when(draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(DRAFT_ID, USER_ID, DRAFT_TYPE, CASE_ID))
+                .thenThrow(violation);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                CASE_ID,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            ))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(CONFLICT);
+                    assertThat(ex.getCause()).isSameAs(violation);
+                });
+        }
+
+        @Test
+        void shouldRethrowOtherIntegrityViolationsWhenUpdatingDraft() {
+            DraftStoreEntity existingDraft = draft();
+            givenOwnedDraft(existingDraft);
+            DataIntegrityViolationException violation = integrityViolation("some_other_constraint");
+            when(draftStoreRepository.saveAndFlush(existingDraft)).thenThrow(violation);
+
+            assertThatThrownBy(() -> draftStoreService.updateDraft(
+                DRAFT_ID,
+                USER_ID,
+                null,
+                Map.of("step", "updated"),
+                DRAFT_TYPE
+            )).isSameAs(violation);
+        }
+
+        private void givenOwnedDraft(DraftStoreEntity draft) {
+            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+                eq(DRAFT_ID),
+                eq(USER_ID),
+                eq(DRAFT_TYPE),
+                any(OffsetDateTime.class)
+            )).thenReturn(Optional.of(draft));
+        }
+
+        private DataIntegrityViolationException integrityViolation(String constraintName) {
+            return new DataIntegrityViolationException(
+                "could not execute statement",
+                new ConstraintViolationException("duplicate key", new SQLException("duplicate key"), constraintName)
+            );
         }
 
         @Test
