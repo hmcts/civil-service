@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.civil.service.dashboardnotifications.claimantrespons
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -45,11 +47,12 @@ class JudgmentByAdmissionIssuedDefendantDashboardServiceTest {
         when(mapper.mapCaseDataToParams(any())).thenReturn(new HashMap<>());
     }
 
-    @Test
-    void shouldRecordScenarioWhenIndividualJudgmentIssued() {
+    @ParameterizedTest
+    @EnumSource(Party.Type.class)
+    void shouldRecordIssuedJudgmentForEachDefendantType(Party.Type type) {
 
         Party respondent1 = new Party();
-        respondent1.setType(Party.Type.INDIVIDUAL);
+        respondent1.setType(type);
 
         JudgmentDetails activeJudgment = new JudgmentDetails();
         activeJudgment.setState(JudgmentState.ISSUED);
