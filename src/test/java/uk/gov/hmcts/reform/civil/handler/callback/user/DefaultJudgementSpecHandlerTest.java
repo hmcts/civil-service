@@ -203,24 +203,37 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
                                     + "in breathing space");
         }
 
+        private CaseData extendedClaim(String language, LocalDateTime deadline) {
+            CaseData claim = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+            claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+                new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+            claim.setRespondent1TimeExtensionDate(LocalDateTime.of(2025, 1, 1, 16, 0));
+            claim.setRespondent1ResponseDeadline(deadline);
+            return claim;
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"WELSH", "BOTH"})
-        void shouldAllowDefaultJudgmentOnlyAfterUnansweredExtensionExpires(String language) {
-            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
-            caseData.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
-                new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
-            caseData.setRespondent1TimeExtensionDate(LocalDateTime.now().minusWeeks(2));
-            caseData.setRespondent1ResponseDeadline(LocalDateTime.now().plusDays(1));
-
-            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
-            assertThat(response.getErrors()).isNotEmpty();
-
-            caseData.setRespondent1ResponseDeadline(LocalDateTime.now().minusDays(1));
-            response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
+        void allowsExpiredUnansweredExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2025, 1, 15, 16, 0));
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
             assertThat(response.getErrors()).isEmpty();
+        }
 
-            caseData.setRespondent1ResponseDate(LocalDateTime.now());
-            response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_START));
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void blocksUnexpiredExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2099, 1, 15, 16, 0));
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
+            assertThat(response.getErrors()).contains("The Claim is not eligible for Default Judgment.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void blocksSubmittedResponseAfterExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2025, 1, 15, 16, 0));
+            claim.setRespondent1ResponseDate(claim.getRespondent1ResponseDeadline());
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
             assertThat(response.getErrors()).contains("The Claim is not eligible for Default Judgment.");
         }
 

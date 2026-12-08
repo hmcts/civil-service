@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -26,6 +27,7 @@ import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantMediationLip;
 import uk.gov.hmcts.reform.civil.model.citizenui.FeePaymentOutcomeDetails;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.dto.RepaymentDecisionType;
 import uk.gov.hmcts.reform.civil.model.common.DynamicList;
 import uk.gov.hmcts.reform.civil.model.common.DynamicListElement;
@@ -85,6 +87,42 @@ class CaseDataTest {
 
     @Spy // Using @Spy to test a real method of CaseData while mocking its dependencies
     private CaseData caseDataSpy = CaseDataBuilder.builder().build();
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, -1, false, false, true",
+        "false,-1, false, false, false",
+        "true,   , false, false, false",
+        "true,  0, false, false, false",
+        "true,  1, false, false, false",
+        "true, -1, true,  false, false",
+        "true, -1, false, true,  false"
+    })
+    void evaluatesUnansweredExtensionAtSuppliedTime(boolean extended, Integer deadlineOffset, boolean responseDated,
+                                                     boolean responseTyped, boolean expected) {
+        LocalDateTime now = LocalDateTime.of(2025, 2, 7, 16, 0);
+        CaseData claim = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+        claim.setRespondent1TimeExtensionDate(extended ? now.minusWeeks(2) : null);
+        claim.setRespondent1ResponseDeadline(deadlineOffset == null ? null : now.plusDays(deadlineOffset));
+        claim.setRespondent1ResponseDate(responseDated ? now : null);
+        claim.setRespondent1ClaimResponseTypeForSpec(responseTyped ? FULL_DEFENCE : null);
+
+        assertThat(claim.hasExpiredUnansweredResponseExtension(now)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"WELSH,1,true", "BOTH,1,true", "ENGLISH,1,false", "WELSH,,false", "WELSH,-1,false"})
+    void checksWelshExtensionAtJudgmentRequestTime(String language, Integer daysAfterDeadline, boolean expected) {
+        LocalDateTime deadline = LocalDateTime.of(2025, 2, 7, 16, 0);
+        CaseData claim = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+        claim.setRespondent1TimeExtensionDate(deadline.minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(deadline);
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+        claim.setJoDJCreatedDate(daysAfterDeadline == null ? null : deadline.plusDays(daysAfterDeadline));
+
+        assertThat(claim.hasWelshDefaultJudgmentRequestAfterExtension()).isEqualTo(expected);
+    }
 
     @Test
     @DisplayName("Should return Applicant1's party email when available")

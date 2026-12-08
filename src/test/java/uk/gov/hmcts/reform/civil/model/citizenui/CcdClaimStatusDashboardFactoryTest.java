@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -194,10 +195,40 @@ class CcdClaimStatusDashboardFactoryTest {
         assertThat(status).isEqualTo(DashboardClaimStatus.DEFAULT_JUDGEMENT_REQUESTED);
     }
 
+    @ParameterizedTest
+    @CsvSource({"WELSH,true,false", "BOTH,true,false", "ENGLISH,true,true", "ENGLISH,false,false"})
+    void selectsDefendantBufferEligibilityForExpiredExtension(String language, boolean bufferEnabled, boolean expected) {
+        when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(bufferEnabled);
+        LocalDateTime deadline = LocalDateTime.of(2025, 2, 7, 16, 0);
+        CaseData claim = CaseData.builder().ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
+            .respondent1TimeExtensionDate(deadline.minusWeeks(2)).respondent1ResponseDeadline(deadline)
+            .caseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(new RespondentLiPResponse().setRespondent1ResponseLanguage(language)))
+            .build();
+        var defendant = new CcdDashboardDefendantClaimMatcher(claim, featureToggleService, Collections.emptyList());
+        assertThat(defendant.isEligibleForCCJ()).isTrue();
+        assertThat(defendant.isJudgmentBufferEligible()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ENGLISH,-1,false,true", "WELSH,1,false,true", "WELSH,-1,true,true", "WELSH,-1,false,false"})
+    void neitherPartySeesWelshRequestedStatusOutsideJourney(String language, int days, boolean responded, boolean bufferEnabled) {
+        when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(bufferEnabled);
+        LocalDateTime requested = LocalDateTime.of(2025, 2, 7, 16, 0);
+        CaseData claim = CaseData.builder().ccdState(CaseState.JUDGMENT_REQUESTED)
+            .respondent1TimeExtensionDate(requested.minusWeeks(2)).respondent1ResponseDeadline(requested.plusDays(days))
+            .joDJCreatedDate(requested).respondent1ResponseDate(responded ? requested : null)
+            .caseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(new RespondentLiPResponse().setRespondent1ResponseLanguage(language)))
+            .build();
+        assertThat(new CcdDashboardDefendantClaimMatcher(claim, featureToggleService, Collections.emptyList())
+            .claimantRequestedCountyCourtJudgement()).isFalse();
+        assertThat(new CcdDashboardClaimantClaimMatcher(claim, featureToggleService, Collections.emptyList())
+            .claimantRequestedCountyCourtJudgement()).isFalse();
+    }
+
     @Test
     void bothPartiesSeeRequestStatusAfterAnUnansweredWelshExtension() {
         when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(true);
-        LocalDateTime requested = LocalDateTime.now();
+        LocalDateTime requested = LocalDateTime.of(2025, 2, 7, 16, 0);
         CaseData claim = CaseData.builder()
             .ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
             .respondent1TimeExtensionDate(requested.minusWeeks(2))
@@ -312,8 +343,8 @@ class CcdClaimStatusDashboardFactoryTest {
     void claimantSeesEligibleForCCJAfterUnansweredExtensionExpires() {
         CaseData claim = CaseData.builder()
             .ccdState(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT)
-            .respondent1TimeExtensionDate(LocalDateTime.now().minusWeeks(2))
-            .respondent1ResponseDeadline(LocalDateTime.now().minusDays(1))
+            .respondent1TimeExtensionDate(LocalDateTime.of(2025, 2, 1, 16, 0))
+            .respondent1ResponseDeadline(LocalDateTime.of(2025, 2, 15, 16, 0))
             .build();
 
         var matcher = new CcdDashboardClaimantClaimMatcher(claim, featureToggleService, Collections.emptyList());

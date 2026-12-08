@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.civil.service.dashboardnotifications.djnondivergent;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,13 +45,29 @@ class DjNonDivergentDefendantDashboardServiceTest {
     @InjectMocks
     private DjNonDivergentDefendantDashboardService service;
 
+    @ParameterizedTest
+    @CsvSource({"ENGLISH,-1,false", "WELSH,1,false", "WELSH,-1,true"})
+    void usesStandardBufferedJourney(String language, int deadlineOffset, boolean responded) {
+        when(toggleService.isJudgmentBufferEnabled()).thenReturn(true);
+        CaseData claim = CaseDataBuilder.builder().atStateJudgmentRequested()
+            .applicant1Represented(YesOrNo.NO).respondent1Represented(YesOrNo.NO).build();
+        LocalDateTime requested = LocalDateTime.of(2025, 2, 7, 16, 0);
+        claim.setJoDJCreatedDate(requested);
+        claim.setRespondent1TimeExtensionDate(requested.minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(requested.plusDays(deadlineOffset));
+        claim.setRespondent1ResponseDate(responded ? requested : null);
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+        assertFalse(service.shouldRecordScenario(claim));
+    }
+
     @Test
     void shouldRecordRequestedNoticeForUnansweredWelshExtension() {
         when(toggleService.isJudgmentBufferEnabled()).thenReturn(true);
         when(mapper.mapCaseDataToParams(any())).thenReturn(new HashMap<>());
         CaseData claim = CaseDataBuilder.builder().atStateClaimIssued().respondent1Represented(YesOrNo.NO).build();
         claim.setCcdState(CaseState.JUDGMENT_REQUESTED);
-        claim.setJoDJCreatedDate(LocalDateTime.now());
+        claim.setJoDJCreatedDate(LocalDateTime.of(2025, 2, 7, 16, 0));
         claim.setRespondent1TimeExtensionDate(claim.getJoDJCreatedDate().minusWeeks(2));
         claim.setRespondent1ResponseDeadline(claim.getJoDJCreatedDate().minusDays(1));
         claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
@@ -94,10 +112,7 @@ class DjNonDivergentDefendantDashboardServiceTest {
     void shouldRecordScenarioWhenBufferDisabledAndCaseInJudgmentRequestedState() {
         when(toggleService.isJudgmentBufferEnabled()).thenReturn(false);
 
-        CaseData caseData = mock(CaseData.class);
-        when(caseData.isRespondent1LiP()).thenReturn(true);
-        when(caseData.getCcdState()).thenReturn(CaseState.JUDGMENT_REQUESTED);
-
+        CaseData caseData = CaseDataBuilder.builder().atStateJudgmentRequested().respondent1Represented(YesOrNo.NO).build();
         assertTrue(service.shouldRecordScenario(caseData));
     }
 }

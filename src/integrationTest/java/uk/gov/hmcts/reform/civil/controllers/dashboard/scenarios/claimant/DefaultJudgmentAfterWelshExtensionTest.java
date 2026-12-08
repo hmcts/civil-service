@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.djnondivergent.DjNonDivergentClaimantDashboardService;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.djnondivergent.DjNonDivergentDefendantDashboardService;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -53,6 +54,6 @@ class DefaultJudgmentAfterWelshExtensionTest extends DashboardBaseIntegrationTes
         }
         doGet(BEARER_TOKEN, GET_NOTIFICATIONS_URL, reference, "DEFENDANT").andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].titleEn", org.hamcrest.Matchers.containsString("has requested a County Court Judgment")));
+            .andExpect(jsonPath("$[0].titleEn", containsString("has requested a County Court Judgment")));
     }
 }

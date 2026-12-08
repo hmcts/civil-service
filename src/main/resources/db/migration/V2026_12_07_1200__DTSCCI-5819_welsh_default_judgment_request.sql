@@ -9,6 +9,12 @@ SET notifications_to_create = jsonb_set(notifications_to_create, '{Notice.AAA6.C
 WHERE name = 'Scenario.AAA6.ClaimantIntent.RequestedCCJ.Claimant';
 
 UPDATE dbs.scenario
-SET notifications_to_delete = notifications_to_delete || ARRAY['Notice.AAA6.ClaimantIntent.RequestedCCJ.Claimant',
-                                                             'Notice.AAA6.ClaimantIntent.CCJ.Requested.Defendant']::varchar[]
-WHERE 'Notice.AAA6.DefLip.Judgment.Requested.Claimant' = ANY(notifications_to_delete);
+SET notifications_to_delete = notifications_to_delete || ARRAY(
+    SELECT notice FROM unnest(ARRAY['Notice.AAA6.ClaimantIntent.RequestedCCJ.Claimant',
+                                    'Notice.AAA6.ClaimantIntent.CCJ.Requested.Defendant']::varchar[]) AS notice
+    WHERE NOT (notice = ANY(notifications_to_delete))
+)
+WHERE name IN ('Scenario.AAA6.DefResponse.MoreTimeRequested.JR.Cancelled.Claimant',
+               'Scenario.AAA6.JR.Cancelled.Case.Stayed.Claimant',
+               'Scenario.AAA6.JR.Cancelled.Case.Settled.Claimant',
+               'Scenario.AAA6.JudgmentsOnline.DefaultJudgmentGranted.Claimant');
