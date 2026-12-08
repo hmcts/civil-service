@@ -145,6 +145,23 @@ class CreateSdtClaimServiceTest {
         assertThat(captor.getValue().getUserId()).isEqualTo("from-token");
     }
 
+    @Test
+    void shouldContinueWhenDuplicateSearchFails() {
+        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
+        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+            .willThrow(new RuntimeException("Exception executing Elasticsearch search: Connection refused"));
+        given(postcodeValidator.validate(any())).willReturn(Collections.emptyList());
+        given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))
+            .willReturn(CaseDetails.builder().id(42L).build());
+
+        CreateSdtClaimService.CreateSdtClaimResult result =
+            service.createClaim(AUTH, USER_ID, SDT_ID, validRequest());
+
+        assertThat(result.status()).isEqualTo(HttpStatus.CREATED);
+        assertThat(result.body().getClaimNumber()).isEqualTo("42");
+        verify(caseworkerCaseEventService).submitEventForNewClaimCaseWorker(any());
+    }
+
     private static SdtClaimRequest validRequest() {
         return new SdtClaimRequest()
             .setClaimantReference("REF")

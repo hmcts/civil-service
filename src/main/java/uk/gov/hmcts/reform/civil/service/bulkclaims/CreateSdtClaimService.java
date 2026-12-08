@@ -109,17 +109,23 @@ public class CreateSdtClaimService {
         }
     }
 
-    /**
-     * Prefer Elasticsearch over legacy {@code searchForCaseworker} query-params.
-     */
     private boolean isDuplicate(String authorisation, String sdtRequestId) {
-        Query query = new Query(
-            matchQuery("data.sdtRequestIdFromSdt", sdtRequestId),
-            List.of("reference"),
-            0
-        );
-        SearchResult result = coreCaseDataService.searchCases(query, authorisation);
-        return result != null && result.getCases() != null && !result.getCases().isEmpty();
+        try {
+            Query query = new Query(
+                matchQuery("data.sdtRequestIdFromSdt", sdtRequestId),
+                List.of("reference"),
+                0
+            );
+            SearchResult result = coreCaseDataService.searchCases(query, authorisation);
+            return result != null && result.getCases() != null && !result.getCases().isEmpty();
+        } catch (Exception ex) {
+            log.warn(
+                "SDT duplicate search unavailable for requestId={} (continuing without dedupe): {}",
+                sdtRequestId,
+                ex.getMessage()
+            );
+            return false;
+        }
     }
 
     private String validateDefendantPostcodes(SdtClaimRequest request) {
