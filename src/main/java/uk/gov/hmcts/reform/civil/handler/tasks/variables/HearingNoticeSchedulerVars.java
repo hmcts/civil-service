@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.handler.tasks.variables;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -8,6 +9,7 @@ import uk.gov.hmcts.reform.civil.model.common.MappableObject;
 
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 @Accessors(chain = true)
 @NoArgsConstructor
 @AllArgsConstructor
