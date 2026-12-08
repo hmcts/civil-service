@@ -249,7 +249,10 @@ public class GaCoreCaseDataService {
                                  "data.applicationIsCloaked",
                                  "data.judicialDecision",
                                  "data.judicialDecisionRequestMoreInfo",
-                                 "data.generalAppPBADetails"),
+                                 "data.generalAppPBADetails",
+                                 "data.preTranslationGaDocumentType",
+                                 "data.businessProcess.camundaEvent",
+                                 "data.businessProcess.status"),
                          startIndex);
     }
 
