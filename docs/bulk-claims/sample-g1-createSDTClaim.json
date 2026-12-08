@@ -1,5 +1,5 @@
 {
-  "_comment": "OCCC-842 body for POST /createSDTClaim (after CBUS maps XML→JSON). Amounts in pence. Replace organisationId/solicitorEmail for preview.",
+  "_comment": "OCCC-842 body for POST /createSDTClaim (after CBUS maps XML→JSON). claimAmount/solicitorCost/interest.dailyAmount are pence. Replace organisationId with a real preview PRD org id (not the placeholder).",
   "bulkCustomerId": "12345678",
   "organisationId": "REPLACE_WITH_PREVIEW_ORG_ID",
   "solicitorEmail": "hmcts.civil+organisation.1.solicitor.1@gmail.com",

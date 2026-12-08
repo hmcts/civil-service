@@ -82,6 +82,8 @@ public class CreateSdtClaimService {
             String solicitorEmail = resolveSolicitorEmail(authorisation, request);
             CaseData caseData = sdtClaimToCaseDataMapper.map(request, sdtRequestId, solicitorEmail, null);
             Map<String, Object> updates = toNonNullMap(caseData);
+            // Not modelled on CaseData; required by Spec create UI path when submitting timeline manually.
+            updates.putIfAbsent("specClaimTimelineList", "MANUAL");
 
             CaseDetails caseDetails = caseworkerCaseEventService.submitEventForNewClaimCaseWorker(
                 new CaseworkerEventSubmissionParams()
@@ -98,12 +100,16 @@ public class CreateSdtClaimService {
             log.info("Created SDT claim for requestId={} caseId={}", sdtRequestId, claimNumber);
             return CreateSdtClaimResult.created(SdtClaimResponse.success(claimNumber));
         } catch (Exception ex) {
-            log.error("SDT claim creation failed for requestId={}: {}", sdtRequestId, ex.getMessage(), ex);
+            String detail = ex.getMessage();
+            if (ex instanceof feign.FeignException feignEx) {
+                detail = feignEx.status() + " " + feignEx.contentUTF8();
+            }
+            log.error("SDT claim creation failed for requestId={}: {}", sdtRequestId, detail, ex);
             return CreateSdtClaimResult.error(
                 HttpStatus.BAD_REQUEST,
                 SdtClaimResponse.error(
                     SdtClaimResponse.ERROR_INVALID_DATA,
-                    "Case creation unsuccessful: " + ex.getMessage()
+                    "Case creation unsuccessful: " + detail
                 )
             );
         }

@@ -11,6 +11,9 @@ import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtAddress;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtInterest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtParty;
+import uk.gov.hmcts.reform.civil.model.interestcalc.InterestClaimFromType;
+import uk.gov.hmcts.reform.civil.model.interestcalc.InterestClaimOptions;
+import uk.gov.hmcts.reform.civil.model.interestcalc.SameRateInterestType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -55,7 +58,11 @@ class SdtClaimToCaseDataMapperTest {
         assertThat(caseData.getSpecRespondent1Represented()).isEqualTo(YesOrNo.NO);
         assertThat(caseData.getTotalClaimAmount()).isEqualByComparingTo(new BigDecimal("879.89"));
         assertThat(caseData.getClaimInterest()).isEqualTo(YesOrNo.YES);
+        assertThat(caseData.getInterestClaimOptions()).isEqualTo(InterestClaimOptions.SAME_RATE_INTEREST);
+        assertThat(caseData.getInterestClaimFrom()).isEqualTo(InterestClaimFromType.FROM_A_SPECIFIC_DATE);
         assertThat(caseData.getInterestFromSpecificDate()).isEqualTo(LocalDate.of(2023, 10, 20));
+        assertThat(caseData.getSameRateInterestSelection().getSameRateInterestType())
+            .isEqualTo(SameRateInterestType.SAME_RATE_INTEREST_DIFFERENT_RATE);
         assertThat(caseData.getSameRateInterestSelection().getDifferentRate())
             .isEqualByComparingTo(new BigDecimal("1.00"));
         assertThat(caseData.getFixedCosts().getClaimFixedCosts()).isEqualTo(YesOrNo.YES);
@@ -67,8 +74,10 @@ class SdtClaimToCaseDataMapperTest {
         assertThat(caseData.getApplicantSolicitor1UserDetails().getEmail()).isEqualTo("default@example.com");
         assertThat(caseData.getTimelineOfEvents()).hasSize(1);
         assertThat(caseData.getClaimAmountBreakup()).hasSize(1);
+        // MoneyGBP field — store SDT claimAmount in pence
         assertThat(caseData.getClaimAmountBreakup().get(0).getValue().getClaimAmount())
-            .isEqualByComparingTo(new BigDecimal("879.89"));
+            .isEqualByComparingTo(new BigDecimal("87989"));
+        assertThat(caseData.getTotalClaimAmount()).isEqualByComparingTo(new BigDecimal("879.89"));
     }
 
     @Test

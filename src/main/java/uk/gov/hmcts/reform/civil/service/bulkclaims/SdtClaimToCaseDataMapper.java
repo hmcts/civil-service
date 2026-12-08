@@ -22,7 +22,11 @@ import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtAddress;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtInterest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtParty;
+import uk.gov.hmcts.reform.civil.model.interestcalc.InterestClaimFromType;
+import uk.gov.hmcts.reform.civil.model.interestcalc.InterestClaimOptions;
+import uk.gov.hmcts.reform.civil.model.interestcalc.InterestClaimUntilType;
 import uk.gov.hmcts.reform.civil.model.interestcalc.SameRateInterestSelection;
+import uk.gov.hmcts.reform.civil.model.interestcalc.SameRateInterestType;
 import uk.gov.hmcts.reform.civil.utils.MonetaryConversions;
 
 import java.math.BigDecimal;
@@ -78,8 +82,9 @@ public class SdtClaimToCaseDataMapper {
                 ),
                 null
             )))
+            // CCD ClaimAmountBreakup.claimAmount is MoneyGBP (pence), not pounds.
             .claimAmountBreakup(List.of(new ClaimAmountBreakup(
-                new ClaimAmountBreakupDetails(totalClaimAmountPounds, DEFAULT_BREAKUP_REASON),
+                new ClaimAmountBreakupDetails(toPenniesBigDecimal(request.getClaimAmount()), DEFAULT_BREAKUP_REASON),
                 null
             )))
             .claimInterest(claimInterest ? YES : NO)
@@ -96,7 +101,7 @@ public class SdtClaimToCaseDataMapper {
                 .specRespondent2Represented(NO);
         }
 
-        if (claimInterest && request.getInterest() != null) {
+        if (claimInterest) {
             applyInterest(builder, request.getInterest());
         }
 
@@ -104,22 +109,41 @@ public class SdtClaimToCaseDataMapper {
             builder.fixedCosts(new FixedCosts()
                                    .setClaimFixedCosts(YES)
                                    .setFixedCostAmount(toPenniesString(request.getSolicitorCost())));
+        } else {
+            // claimFixedCosts is mandatory on CREATE_CLAIM_SPEC complex type.
+            builder.fixedCosts(new FixedCosts().setClaimFixedCosts(NO));
         }
 
         return builder.build();
     }
 
     private void applyInterest(CaseData.CaseDataBuilder<?, ?> builder, SdtInterest interest) {
-        if (interest.getOwedDate() != null) {
-            builder.interestFromSpecificDate(interest.getOwedDate());
+        // Spec CREATE_CLAIM_SPEC makes interest options/from mandatory when claimInterest=Yes.
+        builder.interestClaimOptions(InterestClaimOptions.SAME_RATE_INTEREST)
+            .interestClaimFrom(InterestClaimFromType.FROM_A_SPECIFIC_DATE)
+            .interestClaimUntil(InterestClaimUntilType.UNTIL_CLAIM_SUBMIT_DATE);
+
+        LocalDate owedDate = interest != null && interest.getOwedDate() != null
+            ? interest.getOwedDate()
+            : LocalDate.now();
+        builder.interestFromSpecificDate(owedDate)
+            .interestFromSpecificDateDescription("Bulk claim interest from owed date");
+
+        BigDecimal differentRate = interest != null && interest.getDailyAmount() != null
+            ? penniesToPounds(interest.getDailyAmount())
+            : BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        builder.sameRateInterestSelection(new SameRateInterestSelection(
+            SameRateInterestType.SAME_RATE_INTEREST_DIFFERENT_RATE,
+            differentRate,
+            "Bulk claim daily interest"
+        ));
+    }
+
+    static BigDecimal toPenniesBigDecimal(Double amountInPennies) {
+        if (amountInPennies == null) {
+            return BigDecimal.ZERO.setScale(0, RoundingMode.UNNECESSARY);
         }
-        if (interest.getDailyAmount() != null) {
-            builder.sameRateInterestSelection(new SameRateInterestSelection(
-                null,
-                penniesToPounds(interest.getDailyAmount()),
-                "Bulk claim daily interest"
-            ));
-        }
+        return BigDecimal.valueOf(amountInPennies).setScale(0, RoundingMode.HALF_UP);
     }
 
     private OrganisationPolicy organisationPolicy(String organisationId) {
