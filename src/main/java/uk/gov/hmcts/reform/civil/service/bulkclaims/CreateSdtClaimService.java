@@ -9,13 +9,15 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.ccd.client.model.SearchResult;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimResponse;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtParty;
+import uk.gov.hmcts.reform.civil.model.search.Query;
+import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
-import uk.gov.hmcts.reform.civil.service.search.CaseSdtRequestSearchService;
 import uk.gov.hmcts.reform.civil.validation.PostcodeValidator;
 import uk.gov.hmcts.reform.idam.client.models.UserDetails;
 
@@ -23,12 +25,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.elasticsearch.index.query.QueryBuilders.matchQuery;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreateSdtClaimService {
 
-    private final CaseSdtRequestSearchService caseSdtRequestSearchService;
+    private final CoreCaseDataService coreCaseDataService;
     private final CaseworkerCaseEventService caseworkerCaseEventService;
     private final SdtClaimToCaseDataMapper sdtClaimToCaseDataMapper;
     private final PostcodeValidator postcodeValidator;
@@ -59,7 +63,7 @@ public class CreateSdtClaimService {
             );
         }
 
-        if (isDuplicate(authorisation, resolvedUserId, sdtRequestId)) {
+        if (isDuplicate(authorisation, sdtRequestId)) {
             return CreateSdtClaimResult.error(
                 HttpStatus.BAD_REQUEST,
                 SdtClaimResponse.error(SdtClaimResponse.ERROR_DUPLICATE, "Bad data, Request already processed")
@@ -105,13 +109,17 @@ public class CreateSdtClaimService {
         }
     }
 
-    private boolean isDuplicate(String authorisation, String userId, String sdtRequestId) {
-        CaseWorkerSearchCaseParams params = new CaseWorkerSearchCaseParams()
-            .setAuthorisation(authorisation)
-            .setUserId(userId)
-            .setSearchCriteria(Map.of("case.sdtRequestIdFromSdt", sdtRequestId));
-        List<CaseDetails> existing = caseSdtRequestSearchService.searchCaseForSdtRequest(params);
-        return existing != null && !existing.isEmpty();
+    /**
+     * Prefer Elasticsearch over legacy {@code searchForCaseworker} query-params.
+     */
+    private boolean isDuplicate(String authorisation, String sdtRequestId) {
+        Query query = new Query(
+            matchQuery("data.sdtRequestIdFromSdt", sdtRequestId),
+            List.of("reference"),
+            0
+        );
+        SearchResult result = coreCaseDataService.searchCases(query, authorisation);
+        return result != null && result.getCases() != null && !result.getCases().isEmpty();
     }
 
     private String validateDefendantPostcodes(SdtClaimRequest request) {

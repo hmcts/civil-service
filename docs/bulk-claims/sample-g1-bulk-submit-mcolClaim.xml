@@ -10,6 +10,12 @@
 
   Header sdtCustomerId is used later for PRD org matching (POC: pass organisationId on JSON API).
 -->
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"
+               xmlns:bul="http://ws.sdt.moj.gov.uk/2013/sdt/BulkRequestSchema"
+               xmlns:bas="http://ws.sdt.moj.gov.uk/2013/sdt/BaseSchema"
+               xmlns:cla="http://ws.sdt.moj.gov.uk/2013/mcol/ClaimSchema">
+  <soap:Header/>
+  <soap:Body>
 <bul:bulkRequest
     xmlns:bul="http://ws.sdt.moj.gov.uk/2013/sdt/BulkRequestSchema"
     xmlns:bas="http://ws.sdt.moj.gov.uk/2013/sdt/BaseSchema"
@@ -117,3 +123,5 @@
     </bul:request>
   </bul:requests>
 </bul:bulkRequest>
+  </soap:Body>
+</soap:Envelope>

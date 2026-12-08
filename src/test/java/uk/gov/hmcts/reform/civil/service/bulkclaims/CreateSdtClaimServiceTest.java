@@ -10,14 +10,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.ccd.client.model.SearchResult;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.config.BulkClaimConfiguration;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtAddress;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimResponse;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtParty;
+import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
-import uk.gov.hmcts.reform.civil.service.search.CaseSdtRequestSearchService;
 import uk.gov.hmcts.reform.civil.validation.PostcodeValidator;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
@@ -26,6 +27,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,7 +40,7 @@ class CreateSdtClaimServiceTest {
     private static final String SDT_ID = "sdt-abc";
 
     @Mock
-    private CaseSdtRequestSearchService caseSdtRequestSearchService;
+    private CoreCaseDataService coreCaseDataService;
     @Mock
     private CaseworkerCaseEventService caseworkerCaseEventService;
     @Mock
@@ -54,7 +56,7 @@ class CreateSdtClaimServiceTest {
         config.setDefaultOrganisationId("ORG1");
         config.setDefaultSolicitorEmail("bulk@example.com");
         service = new CreateSdtClaimService(
-            caseSdtRequestSearchService,
+            coreCaseDataService,
             caseworkerCaseEventService,
             new SdtClaimToCaseDataMapper(config),
             postcodeValidator,
@@ -66,7 +68,8 @@ class CreateSdtClaimServiceTest {
     @Test
     void shouldCreateClaimWhenUniqueAndValid() {
         given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(caseSdtRequestSearchService.searchCaseForSdtRequest(any())).willReturn(Collections.emptyList());
+        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+            .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate("TW13 4DA")).willReturn(Collections.emptyList());
         given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))
             .willReturn(CaseDetails.builder().id(1234567890123456L).build());
@@ -90,8 +93,11 @@ class CreateSdtClaimServiceTest {
     @Test
     void shouldReturnDuplicateErrorWhenRequestAlreadyExists() {
         given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(caseSdtRequestSearchService.searchCaseForSdtRequest(any()))
-            .willReturn(List.of(CaseDetails.builder().id(1L).build()));
+        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+            .willReturn(SearchResult.builder()
+                            .cases(List.of(CaseDetails.builder().id(1L).build()))
+                            .total(1)
+                            .build());
 
         CreateSdtClaimService.CreateSdtClaimResult result =
             service.createClaim(AUTH, USER_ID, SDT_ID, validRequest());
@@ -104,7 +110,8 @@ class CreateSdtClaimServiceTest {
     @Test
     void shouldReturnPostcodeErrorWhenDefendantPostcodeInvalid() {
         given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(caseSdtRequestSearchService.searchCaseForSdtRequest(any())).willReturn(Collections.emptyList());
+        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+            .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate("4DA")).willReturn(List.of("Postcode must be in England or Wales"));
 
         SdtClaimRequest request = validRequest();
@@ -122,7 +129,8 @@ class CreateSdtClaimServiceTest {
     @Test
     void shouldUseTokenUserIdEvenWhenIdamHeaderPresent() {
         given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid("from-token").build());
-        given(caseSdtRequestSearchService.searchCaseForSdtRequest(any())).willReturn(Collections.emptyList());
+        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+            .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate(any())).willReturn(Collections.emptyList());
         given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))
             .willReturn(CaseDetails.builder().id(99L).build());
