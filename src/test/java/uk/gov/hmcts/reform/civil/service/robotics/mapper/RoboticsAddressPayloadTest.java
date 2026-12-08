@@ -89,7 +89,7 @@ class RoboticsAddressPayloadTest {
         assertThat(objectMapper.readTree(payload)).isEqualTo(expectedPayload);
 
         RoboticsNotificationService notificationService = mock(RoboticsNotificationService.class);
-        RoboticsNotifier notifier = new RoboticsNotifier(notificationService, schemaValidator, unspecMapper, specMapper);
+        RoboticsNotifier notifier = new RoboticsNotifier(notificationService);
         notifier.notifyRobotics(caseData, AUTH_TOKEN);
 
         verify(notificationService).notifyRobotics(eq(caseData), eq(isMultiPartyScenario(caseData)), eq(AUTH_TOKEN));
