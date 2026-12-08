@@ -278,13 +278,18 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
      * from it can no longer be opened from either case. Current GA drafts not yet on the main case are added.</p>
      */
     protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs) {
+        return checkDraftDocumentsInMainCase(civilDocs, gaDocs, null);
+    }
+
+    protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs,
+                                                                 Long gaCaseReference) {
         Set<UUID> supersededIds = findSupersededDraftIds(gaDocs);
         civilDocs.removeIf(civilDoc -> supersededIds.contains(civilDoc.getId()));
 
         Set<UUID> civilIds = civilDocs.stream().map(Element::getId).collect(Collectors.toSet());
         for (Element<T> gaDoc : gaDocs) {
             if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())
-                && !isMissingFromDocumentStore(gaDoc.getValue(), null)) {
+                && !isMissingFromDocumentStore(gaDoc.getValue(), gaCaseReference)) {
                 civilDocs.add(gaDoc);
             }
         }
@@ -343,7 +348,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
             addMissingCaseDocuments(generalAppCaseData, toCivilList, civilDocs, gaDocs);
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs);
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
             && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
@@ -367,7 +372,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
             addMissingDocumentsById(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs);
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
             && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);

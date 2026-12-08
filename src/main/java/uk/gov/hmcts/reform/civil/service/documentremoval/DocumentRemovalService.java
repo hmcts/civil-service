@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.documentremoval;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -230,28 +231,28 @@ public class DocumentRemovalService {
 
     private void processArrayNode(JsonNode root, DocumentToKeep documentToDelete) {
         ArrayNode arrayNode = (ArrayNode) root;
-        for (int i = 0; i < arrayNode.size(); i++) {
+        String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();
+        // backwards, so removing an element never shifts an unchecked one into the current index
+        for (int i = arrayNode.size() - 1; i >= 0; i--) {
             JsonNode arrayElement = arrayNode.get(i);
-            if (arrayElement.has(VALUE_KEY)) {
-                JsonNode valueObject = arrayElement.get(VALUE_KEY);
-                Iterator<String> fieldNames = valueObject.fieldNames();
-
-                while (fieldNames.hasNext()) {
-                    String fieldName = fieldNames.next();
-                    JsonNode fieldValue = valueObject.get(fieldName);
-
-                    final String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();
-                    if (fieldValue.asText().equals(
-                        documentUrl)
-                        || shouldRemoveDocument(fieldValue,
-                        documentUrl)) {
-                        log.info(String.format("Deleting doc with url %s", documentUrl));
-                        ((ArrayNode) root).remove(i);
-                    }
-                }
+            if (arrayElement.has(VALUE_KEY) && referencesDocument(arrayElement.get(VALUE_KEY), documentUrl)) {
+                log.info(String.format("Deleting doc with url %s", documentUrl));
+                arrayNode.remove(i);
+            } else {
+                removeDocumentFromJson(arrayElement, documentToDelete);
             }
-            removeDocumentFromJson(arrayElement, documentToDelete);
         }
+    }
+
+    private boolean referencesDocument(JsonNode valueObject, String documentUrl) {
+        Iterator<String> fieldNames = valueObject.fieldNames();
+        while (fieldNames.hasNext()) {
+            JsonNode fieldValue = valueObject.get(fieldNames.next());
+            if (fieldValue.asText().equals(documentUrl) || shouldRemoveDocument(fieldValue, documentUrl)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean shouldRemoveDocument(JsonNode fieldValue, String documentToRemoveUrl) {
@@ -260,39 +261,56 @@ public class DocumentRemovalService {
     }
 
     /**
-     * Runs from the submitted callback, once the Remove document event has committed: for every document the
-     * event removed from the case, removes it from the general application that owns it (if any) and then
-     * permanently deletes it from the document store. Documents removed for a confidentiality breach must not
-     * stay on a general application, whose documents are copied to the parent claim but owned by the GA in CDAM.
+     * Runs from the submitted callback, once the Remove document event has committed. Documents are removed for
+     * confidentiality breaches, so each removed document is:
+     * <ol>
+     *   <li>removed from every general application linked to the claim that lists it, whatever the document store
+     *   flag and whichever case CDAM names as owner (CDAM records the last case a document was attached to, and
+     *   evidence saved on the claim when an application is made is copied into the application). Each linked
+     *   application is read once and updated at most once, for all removed documents together;</li>
+     *   <li>then, if document store removal is enabled, permanently deleted, unless it is already gone or CDAM says
+     *   it belongs to another case that is not a general application.</li>
+     * </ol>
      *
      * @return the file names of documents that could not be fully removed, for the confirmation page
      */
     public List<String> purgeRemovedDocuments(CaseData caseDataBefore, CaseData caseData, Long caseId,
                                               String userAuthorisation) {
-        if (!docStoreRemovalEnabled || caseDataBefore == null) {
+        if (caseDataBefore == null) {
             return List.of();
         }
         Set<String> remainingUrls = getCaseDocumentsList(caseData).stream()
             .map(document -> document.getValue().getCaseDocumentToKeep().getDocumentUrl())
             .collect(Collectors.toSet());
-        List<String> notFullyRemoved = new ArrayList<>();
-        for (DocumentToKeepCollection document : getCaseDocumentsList(caseDataBefore)) {
-            CaseDocumentToKeep removed = document.getValue().getCaseDocumentToKeep();
-            if (remainingUrls.contains(removed.getDocumentUrl())) {
-                continue;
-            }
-            try {
-                purgeDocument(document.getValue(), caseData, caseId, userAuthorisation);
-            } catch (RuntimeException e) {
-                log.error("Document {} was removed from case {} but could not be removed from the document store "
-                    + "or its general application", removed.getDocumentUrl(), caseId, e);
-                notFullyRemoved.add(removed.getDocumentFilename());
+        List<DocumentToKeep> removed = getCaseDocumentsList(caseDataBefore).stream()
+            .map(DocumentToKeepCollection::getValue)
+            .filter(document -> !remainingUrls.contains(document.getCaseDocumentToKeep().getDocumentUrl()))
+            .toList();
+        if (removed.isEmpty()) {
+            return List.of();
+        }
+
+        Set<String> notFullyRemoved = new LinkedHashSet<>();
+        for (String generalApplicationId : linkedGeneralApplicationIds(caseData)) {
+            notFullyRemoved.addAll(removeFromGeneralApplication(generalApplicationId, removed, caseId));
+        }
+        // the file is deleted even if an application could not be updated: a deleted file is skipped when the
+        // application next copies its documents to the claim, whereas a surviving one would be copied back
+        if (docStoreRemovalEnabled) {
+            for (DocumentToKeep document : removed) {
+                try {
+                    deleteFromDocumentStore(document, caseId, userAuthorisation);
+                } catch (RuntimeException e) {
+                    log.error("Document {} was removed from case {} but could not be deleted from the document store",
+                        document.getCaseDocumentToKeep().getDocumentUrl(), caseId, e);
+                    notFullyRemoved.add(document.getCaseDocumentToKeep().getDocumentFilename());
+                }
             }
         }
-        return notFullyRemoved;
+        return List.copyOf(notFullyRemoved);
     }
 
-    private void purgeDocument(DocumentToKeep document, CaseData caseData, Long caseId, String userAuthorisation) {
+    private void deleteFromDocumentStore(DocumentToKeep document, Long caseId, String userAuthorisation) {
         String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
         Map<String, String> metadata;
         try {
@@ -303,36 +321,13 @@ public class DocumentRemovalService {
             return;
         }
         String ownerCaseId = metadata.get(METADATA_CASE_ID);
-        boolean ownedByGeneralApplication = GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID));
-        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId)) && !ownedByGeneralApplication) {
+        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))
+            && !GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID))) {
             log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}",
                 documentUrl, ownerCaseId, metadata.get(METADATA_CASE_TYPE_ID), caseId);
             return;
         }
-
-        // A general application can list the document whichever case CDAM attached it to: evidence saved on the
-        // claim when the application is made is copied into the application. Remove it from every linked
-        // application, plus the owning application if CDAM names one.
-        Set<String> generalApplicationIds = new LinkedHashSet<>(linkedGeneralApplicationIds(caseData));
-        if (ownedByGeneralApplication && ownerCaseId != null) {
-            generalApplicationIds.add(ownerCaseId);
-        }
-        RuntimeException firstFailure = null;
-        for (String generalApplicationId : generalApplicationIds) {
-            try {
-                removeFromGeneralApplication(generalApplicationId, document, caseId);
-            } catch (RuntimeException e) {
-                log.error("Could not remove document {} from general application {} (parent case {})",
-                    documentUrl, generalApplicationId, caseId, e);
-                firstFailure = firstFailure == null ? e : firstFailure;
-            }
-        }
-        // Delete even if an application could not be updated: a deleted file is skipped when the application next
-        // copies its documents to the claim, whereas a surviving one would be copied back onto the claim.
         deleteDocument(document, userAuthorisation);
-        if (firstFailure != null) {
-            throw firstFailure;
-        }
     }
 
     private Set<String> linkedGeneralApplicationIds(CaseData caseData) {
@@ -351,30 +346,51 @@ public class DocumentRemovalService {
         return ids;
     }
 
-    private void removeFromGeneralApplication(String generalApplicationCaseId, DocumentToKeep document, Long parentCaseId) {
-        StartEventResponse startEventResponse =
-            coreCaseDataService.startGeneralApplicationUpdate(generalApplicationCaseId, UPDATE_CASE_DATA);
-        Map<String, Object> before = startEventResponse.getCaseDetails().getData();
-        JsonNode gaData = objectMapper.valueToTree(before);
-        removeDocumentFromJson(gaData, document);
-        if (gaData.equals(objectMapper.valueToTree(before))) {
-            return;
-        }
-        Map<String, Object> after = objectMapper.convertValue(gaData, new TypeReference<Map<String, Object>>() { });
-        // a field holding only this document is dropped from the JSON; send it as null so CCD clears it
-        before.keySet().stream().filter(key -> !after.containsKey(key)).forEach(key -> after.put(key, null));
+    /**
+     * Reads the application once; only if it lists any of the removed documents is an UPDATE_CASE_DATA event
+     * started, removing all of them in one submit.
+     *
+     * @return the file names of removed documents this application lists but could not be cleared from
+     */
+    private List<String> removeFromGeneralApplication(String generalApplicationId, List<DocumentToKeep> removed,
+                                                      Long parentCaseId) {
+        List<DocumentToKeep> listed = List.of();
+        try {
+            String gaJson = objectMapper.writeValueAsString(
+                coreCaseDataService.getCase(Long.valueOf(generalApplicationId)).getData());
+            listed = removed.stream()
+                .filter(document -> gaJson.contains(document.getCaseDocumentToKeep().getDocumentUrl()))
+                .toList();
+            if (listed.isEmpty()) {
+                return List.of();
+            }
+            StartEventResponse startEventResponse =
+                coreCaseDataService.startGeneralApplicationUpdate(generalApplicationId, UPDATE_CASE_DATA);
+            Map<String, Object> before = startEventResponse.getCaseDetails().getData();
+            JsonNode gaData = objectMapper.valueToTree(before);
+            listed.forEach(document -> removeDocumentFromJson(gaData, document));
+            Map<String, Object> after = objectMapper.convertValue(gaData, new TypeReference<Map<String, Object>>() { });
+            // a field holding only a removed document is dropped from the JSON; send it as null so CCD clears it
+            before.keySet().stream().filter(key -> !after.containsKey(key)).forEach(key -> after.put(key, null));
 
-        coreCaseDataService.submitGeneralApplicationUpdate(generalApplicationCaseId, CaseDataContent.builder()
-            .eventToken(startEventResponse.getToken())
-            .event(Event.builder()
-                       .id(startEventResponse.getEventId())
-                       .summary("Document removed")
-                       .description(format("Removed with Remove document on parent case %s", parentCaseId))
-                       .build())
-            .data(after)
-            .build());
-        log.info("Removed document {} from general application {} (removed from parent case {})",
-            document.getCaseDocumentToKeep().getDocumentUrl(), generalApplicationCaseId, parentCaseId);
+            coreCaseDataService.submitGeneralApplicationUpdate(generalApplicationId, CaseDataContent.builder()
+                .eventToken(startEventResponse.getToken())
+                .event(Event.builder()
+                           .id(startEventResponse.getEventId())
+                           .summary("Document removed")
+                           .description(format("Removed with Remove document on parent case %s", parentCaseId))
+                           .build())
+                .data(after)
+                .build());
+            log.info("Removed {} document(s) from general application {} (removed from parent case {})",
+                listed.size(), generalApplicationId, parentCaseId);
+            return List.of();
+        } catch (JsonProcessingException | RuntimeException e) {
+            log.error("Could not remove documents from general application {} (parent case {})",
+                generalApplicationId, parentCaseId, e);
+            List<DocumentToKeep> affected = listed.isEmpty() ? removed : listed;
+            return affected.stream().map(document -> document.getCaseDocumentToKeep().getDocumentFilename()).toList();
+        }
     }
 
     private String systemUpdateUserToken() {
