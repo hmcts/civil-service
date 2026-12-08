@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeep;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeepCollection;
+import uk.gov.hmcts.reform.civil.model.genapplication.CaseLink;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
 
@@ -30,12 +31,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.lang.String.format;
 import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
@@ -279,7 +282,7 @@ public class DocumentRemovalService {
                 continue;
             }
             try {
-                purgeDocument(document.getValue(), caseId, userAuthorisation);
+                purgeDocument(document.getValue(), caseData, caseId, userAuthorisation);
             } catch (RuntimeException e) {
                 log.error("Document {} was removed from case {} but could not be removed from the document store "
                     + "or its general application", removed.getDocumentUrl(), caseId, e);
@@ -289,7 +292,7 @@ public class DocumentRemovalService {
         return notFullyRemoved;
     }
 
-    private void purgeDocument(DocumentToKeep document, Long caseId, String userAuthorisation) {
+    private void purgeDocument(DocumentToKeep document, CaseData caseData, Long caseId, String userAuthorisation) {
         String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
         Map<String, String> metadata;
         try {
@@ -300,15 +303,52 @@ public class DocumentRemovalService {
             return;
         }
         String ownerCaseId = metadata.get(METADATA_CASE_ID);
-        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))) {
-            if (!GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID))) {
-                log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}",
-                    documentUrl, ownerCaseId, metadata.get(METADATA_CASE_TYPE_ID), caseId);
-                return;
-            }
-            removeFromGeneralApplication(ownerCaseId, document, caseId);
+        boolean ownedByGeneralApplication = GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID));
+        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId)) && !ownedByGeneralApplication) {
+            log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}",
+                documentUrl, ownerCaseId, metadata.get(METADATA_CASE_TYPE_ID), caseId);
+            return;
         }
+
+        // A general application can list the document whichever case CDAM attached it to: evidence saved on the
+        // claim when the application is made is copied into the application. Remove it from every linked
+        // application, plus the owning application if CDAM names one.
+        Set<String> generalApplicationIds = new LinkedHashSet<>(linkedGeneralApplicationIds(caseData));
+        if (ownedByGeneralApplication && ownerCaseId != null) {
+            generalApplicationIds.add(ownerCaseId);
+        }
+        RuntimeException firstFailure = null;
+        for (String generalApplicationId : generalApplicationIds) {
+            try {
+                removeFromGeneralApplication(generalApplicationId, document, caseId);
+            } catch (RuntimeException e) {
+                log.error("Could not remove document {} from general application {} (parent case {})",
+                    documentUrl, generalApplicationId, caseId, e);
+                firstFailure = firstFailure == null ? e : firstFailure;
+            }
+        }
+        // Delete even if an application could not be updated: a deleted file is skipped when the application next
+        // copies its documents to the claim, whereas a surviving one would be copied back onto the claim.
         deleteDocument(document, userAuthorisation);
+        if (firstFailure != null) {
+            throw firstFailure;
+        }
+    }
+
+    private Set<String> linkedGeneralApplicationIds(CaseData caseData) {
+        Set<String> ids = new LinkedHashSet<>();
+        Stream.of(caseData.getGaDetailsMasterCollection(), caseData.getClaimantGaAppDetails(),
+                  caseData.getGaDetailsTranslationCollection())
+            .filter(Objects::nonNull).flatMap(List::stream)
+            .map(element -> element.getValue() == null ? null : element.getValue().getCaseLink())
+            .filter(Objects::nonNull).map(CaseLink::getCaseReference).filter(Objects::nonNull)
+            .forEach(ids::add);
+        Stream.of(caseData.getRespondentSolGaAppDetails(), caseData.getRespondentSolTwoGaAppDetails())
+            .filter(Objects::nonNull).flatMap(List::stream)
+            .map(element -> element.getValue() == null ? null : element.getValue().getCaseLink())
+            .filter(Objects::nonNull).map(CaseLink::getCaseReference).filter(Objects::nonNull)
+            .forEach(ids::add);
+        return ids;
     }
 
     private void removeFromGeneralApplication(String generalApplicationCaseId, DocumentToKeep document, Long parentCaseId) {
@@ -317,6 +357,9 @@ public class DocumentRemovalService {
         Map<String, Object> before = startEventResponse.getCaseDetails().getData();
         JsonNode gaData = objectMapper.valueToTree(before);
         removeDocumentFromJson(gaData, document);
+        if (gaData.equals(objectMapper.valueToTree(before))) {
+            return;
+        }
         Map<String, Object> after = objectMapper.convertValue(gaData, new TypeReference<Map<String, Object>>() { });
         // a field holding only this document is dropped from the JSON; send it as null so CCD clears it
         before.keySet().stream().filter(key -> !after.containsKey(key)).forEach(key -> after.put(key, null));

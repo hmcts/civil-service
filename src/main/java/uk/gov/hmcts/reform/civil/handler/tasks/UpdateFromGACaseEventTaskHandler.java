@@ -283,7 +283,8 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
 
         Set<UUID> civilIds = civilDocs.stream().map(Element::getId).collect(Collectors.toSet());
         for (Element<T> gaDoc : gaDocs) {
-            if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())) {
+            if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())
+                && !isMissingFromDocumentStore(gaDoc.getValue(), null)) {
                 civilDocs.add(gaDoc);
             }
         }
@@ -343,7 +344,8 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             addMissingCaseDocuments(generalAppCaseData, toCivilList, civilDocs, gaDocs);
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
             checkDraftDocumentsInMainCase(civilDocs, gaDocs);
-        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
+        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
 
@@ -366,7 +368,8 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             addMissingDocumentsById(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
             checkDraftDocumentsInMainCase(civilDocs, gaDocs);
-        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
+        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
 

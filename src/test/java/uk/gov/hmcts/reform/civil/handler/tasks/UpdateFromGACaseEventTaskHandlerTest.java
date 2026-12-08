@@ -400,6 +400,27 @@ public class UpdateFromGACaseEventTaskHandlerTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void shouldNotAddASingleGaDraftThatNoLongerExistsInTheDocumentStore() throws Exception {
+        CaseDocument deletedDraft = documentWithUrl("http://dm-store/documents/deleted-draft");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setGaDraftDocument(singletonList(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(deletedDraft)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/deleted-draft"))
+            .thenThrow(new DocumentNotFoundException("http://dm-store/documents/deleted-draft", null));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "gaDraftDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "gaDraftDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs = (List<Element<CaseDocument>>) output.get("gaDraftDocStaff");
+        assertThat(toUpdatedDocs == null ? List.<Element<CaseDocument>>of() : toUpdatedDocs).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void shouldStillAddGaDocumentWhenTheDocumentStoreCheckFailsForAnotherReason() throws Exception {
         CaseDocument document = documentWithUrl("http://dm-store/documents/unknown");
         CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
@@ -1417,6 +1438,18 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             handler.checkDraftDocumentsInMainCase(civilDocs, List.of(draft(ga1DraftId, "Draft_application_2026-02-20 15:59:38.pdf", 1)));
 
             assertThat(civilDocs).extracting(Element::getId).containsExactly(ga1DraftId);
+        }
+
+        @Test
+        void shouldNotAddALipDraftThatNoLongerExistsInTheDocumentStore() {
+            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+            when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/" + ga1DraftId))
+                .thenThrow(new DocumentNotFoundException("http://dm-store/documents/" + ga1DraftId, null));
+            List<Element<CaseDocument>> civilDocs = newArrayList();
+
+            handler.checkDraftDocumentsInMainCase(civilDocs, List.of(draft(ga1DraftId, "Draft_application_a.pdf", 1)));
+
+            assertThat(civilDocs).isEmpty();
         }
 
         @Test

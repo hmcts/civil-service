@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import uk.gov.hmcts.reform.civil.model.genapplication.CaseLink;
+import uk.gov.hmcts.reform.civil.model.genapplication.GeneralApplicationsDetails;
+import java.util.UUID;
 import org.mockito.ArgumentCaptor;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -568,7 +571,53 @@ class DocumentRemovalServiceTest {
                 .thenThrow(new IllegalStateException("CCD unavailable"));
 
             assertThat(purge()).containsExactly("Decision.pdf");
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+            // deleted anyway, so the application's next sync skips it instead of copying it back onto the claim
+            verify(documentManagementService).deleteDocument("Auth", URL);
+        }
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void shouldRemoveAClaimOwnedDocumentFromALinkedGeneralApplicationThatListsIt() {
+            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
+            Map<String, Object> gaData = new HashMap<>();
+            gaData.put("gaAddlDoc", List.of(Map.of("id", "1", "value", Map.of("documentLink", Map.of("document_url", URL)))));
+            when(coreCaseDataService.startGeneralApplicationUpdate("888", UPDATE_CASE_DATA))
+                .thenReturn(StartEventResponse.builder().token("token").eventId("UPDATE_CASE_DATA")
+                                .caseDetails(CaseDetails.builder().data(gaData).build()).build());
+
+            List<String> notRemoved = documentRemovalService.purgeRemovedDocuments(
+                caseWithDecisionDocument(), caseLinkedToGeneralApplication("888"), CASE_ID, "Auth");
+
+            assertThat(notRemoved).isEmpty();
+            ArgumentCaptor<CaseDataContent> content = ArgumentCaptor.forClass(CaseDataContent.class);
+            verify(coreCaseDataService).submitGeneralApplicationUpdate(eq("888"), content.capture());
+            assertThat((List<Object>) ((Map<String, Object>) content.getValue().getData()).get("gaAddlDoc")).isEmpty();
+            verify(documentManagementService).deleteDocument("Auth", URL);
+        }
+
+        @Test
+        void shouldNotUpdateALinkedGeneralApplicationThatDoesNotListTheDocument() {
+            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
+            Map<String, Object> gaData = new HashMap<>();
+            gaData.put("gaAddlDoc", List.of(Map.of("id", "2", "value",
+                Map.of("documentLink", Map.of("document_url", "https://example1.com/other")))));
+            when(coreCaseDataService.startGeneralApplicationUpdate("888", UPDATE_CASE_DATA))
+                .thenReturn(StartEventResponse.builder().token("token").eventId("UPDATE_CASE_DATA")
+                                .caseDetails(CaseDetails.builder().data(gaData).build()).build());
+
+            assertThat(documentRemovalService.purgeRemovedDocuments(
+                caseWithDecisionDocument(), caseLinkedToGeneralApplication("888"), CASE_ID, "Auth")).isEmpty();
+
+            verify(coreCaseDataService, never()).submitGeneralApplicationUpdate(anyString(), any());
+            verify(documentManagementService).deleteDocument("Auth", URL);
+        }
+
+        private CaseData caseLinkedToGeneralApplication(String generalApplicationId) {
+            return CaseData.builder().ccdCaseReference(CASE_ID)
+                .gaDetailsMasterCollection(List.of(new Element<GeneralApplicationsDetails>()
+                    .setId(UUID.randomUUID())
+                    .setValue(new GeneralApplicationsDetails().setCaseLink(new CaseLink(generalApplicationId)))))
+                .build();
         }
 
         @Test
