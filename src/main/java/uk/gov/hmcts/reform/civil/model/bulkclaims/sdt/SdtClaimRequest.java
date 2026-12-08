@@ -30,11 +30,11 @@ public class SdtClaimRequest {
     private Double solicitorCost;
     private String particulars;
 
-    /** SoT name — accepts either a string or {@code {"name":"..."}} from civil-sdt. */
+    // SoT name — accepts either a string or {@code {"name":"..."}} from civil-sdt.
     private String sotSignatureName;
     private String sotSignatureRole;
 
-    /** POC / e2e extensions (not on civil-sdt ClaimRequest). */
+    //POC / e2e extensions (not on civil-sdt ClaimRequest).
     private String bulkCustomerId;
     private String organisationId;
     private String solicitorEmail;
