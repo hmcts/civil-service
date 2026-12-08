@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType;
@@ -18,6 +21,7 @@ import uk.gov.hmcts.reform.civil.model.ExternalTaskData;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GADetailsRespondentSol;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
 import uk.gov.hmcts.reform.civil.service.data.ExternalTaskInput;
 import uk.gov.hmcts.reform.civil.utils.CaseDataContentConverter;
 
@@ -64,18 +68,27 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
     private final CoreCaseDataService coreCaseDataService;
     private final CaseDetailsConverter caseDetailsConverter;
     private final ObjectMapper mapper;
+    private final DocumentManagementService documentManagementService;
+    private final UserService userService;
+    private final SystemUpdateUserConfiguration userConfig;
 
     public UpdateFromGACaseEventTaskHandler(
         ExternalTaskCompletionService externalTaskCompletionService,
         EventProperties eventProperties,
         CoreCaseDataService coreCaseDataService,
         CaseDetailsConverter caseDetailsConverter,
-        ObjectMapper mapper
+        ObjectMapper mapper,
+        DocumentManagementService documentManagementService,
+        UserService userService,
+        SystemUpdateUserConfiguration userConfig
     ) {
         super(externalTaskCompletionService, eventProperties);
         this.coreCaseDataService = coreCaseDataService;
         this.caseDetailsConverter = caseDetailsConverter;
         this.mapper = mapper;
+        this.documentManagementService = documentManagementService;
+        this.userService = userService;
+        this.userConfig = userConfig;
     }
 
     @Override
@@ -350,7 +363,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         List<Element<Document>> civilDocs = getDocumentCollectionOrEmpty(civilGetter, civilCaseData);
 
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
-            addMissingDocumentsById(civilDocs, gaDocs);
+            addMissingDocumentsById(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
             checkDraftDocumentsInMainCase(civilDocs, gaDocs);
         } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
@@ -378,19 +391,59 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             if (!ids.contains(gaDoc.getId())
                 && (!toCivilList.contains(gaRespondentMainClaimUser)
                 || caseDocument == null
-                || caseDocument.getDocumentType() != DocumentType.SEND_APP_TO_OTHER_PARTY)) {
+                || caseDocument.getDocumentType() != DocumentType.SEND_APP_TO_OTHER_PARTY)
+                && !isMissingFromDocumentStore(caseDocument, generalAppCaseData.getCcdCaseReference())) {
                 civilDocs.add(gaDoc);
             }
         }
     }
 
-    private <T> void addMissingDocumentsById(List<Element<T>> civilDocs, List<Element<T>> gaDocs) {
+    private <T> void addMissingDocumentsById(List<Element<T>> civilDocs, List<Element<T>> gaDocs, Long gaCaseReference) {
         List<UUID> ids = civilDocs.stream().map(Element::getId).toList();
         for (Element<T> gaDoc : gaDocs) {
-            if (!ids.contains(gaDoc.getId())) {
+            if (!ids.contains(gaDoc.getId()) && !isMissingFromDocumentStore(gaDoc.getValue(), gaCaseReference)) {
                 civilDocs.add(gaDoc);
             }
         }
+    }
+
+    /**
+     * A general application can still list a document that has since been deleted from the document store (for
+     * example removed from the parent claim with Remove document). Adding it to the parent claim makes CCD ask CDAM
+     * to attach a document that does not exist, which fails the whole event. Only a definite not-found skips the
+     * document; if the check itself fails, the document is added as before so a real outage still fails the step.
+     */
+    private boolean isMissingFromDocumentStore(Object document, Long gaCaseReference) {
+        String documentUrl = documentUrlOf(document);
+        if (documentUrl == null) {
+            return false;
+        }
+        try {
+            documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
+            return false;
+        } catch (DocumentNotFoundException e) {
+            log.error("Not adding document {} from general application {} to the parent case: it no longer exists "
+                + "in the document store", documentUrl, gaCaseReference);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Could not check document {} from general application {} in the document store; adding it to the "
+                + "parent case as before", documentUrl, gaCaseReference, e);
+            return false;
+        }
+    }
+
+    private String documentUrlOf(Object document) {
+        if (document instanceof CaseDocument caseDocument) {
+            return caseDocument.getDocumentLink() == null ? null : caseDocument.getDocumentLink().getDocumentUrl();
+        }
+        if (document instanceof Document doc) {
+            return doc.getDocumentUrl();
+        }
+        return null;
+    }
+
+    private String systemUpdateUserToken() {
+        return userService.getAccessToken(userConfig.getUserName(), userConfig.getPassword());
     }
 
     @SuppressWarnings("unchecked")

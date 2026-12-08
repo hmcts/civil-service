@@ -7,7 +7,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.ccd.document.am.model.Document;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
@@ -40,6 +42,9 @@ public class DocumentRemovalService {
     protected static final String DOCUMENT_UPLOADED_BY = "createdBy";
     protected static final String VALUE_KEY = "value";
     protected static final String CIVIL = "Civil";
+    // keys CDAM writes into a document's metadata when it is attached to a case
+    protected static final String METADATA_CASE_ID = "case_id";
+    protected static final String METADATA_CASE_TYPE_ID = "case_type_id";
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
@@ -74,9 +79,12 @@ public class DocumentRemovalService {
         log.info(format("Beginning removal of %s document from Case ID %s", documentsUserWantsDeletedList.size(), caseId));
 
         if (docStoreRemovalEnabled) {
-            documentsUserWantsDeletedList.forEach(documentToDeleteCollection ->
-                deleteDocument(
-                    documentToDeleteCollection.getValue(), userAuthorisation));
+            documentsUserWantsDeletedList.forEach(documentToDeleteCollection -> {
+                DocumentToKeep documentToDelete = documentToDeleteCollection.getValue();
+                if (!isOwnedByAnotherCase(documentToDelete, caseId, userAuthorisation)) {
+                    deleteDocument(documentToDelete, userAuthorisation);
+                }
+            });
         }
 
         JsonNode caseDataJson = objectMapper.valueToTree(caseData);
@@ -233,6 +241,34 @@ public class DocumentRemovalService {
     private boolean shouldRemoveDocument(JsonNode fieldValue, String documentToRemoveUrl) {
         return fieldValue.has(DOCUMENT_URL)
             && fieldValue.get(DOCUMENT_URL).asText().equals(documentToRemoveUrl);
+    }
+
+    /**
+     * A document copied onto this case from another case (for example a general application's documents, which
+     * are copied to the parent claim) is owned by that other case in the document store. Deleting it would also
+     * remove it from the other case, which still references it, so only the reference on this case is removed.
+     * If ownership cannot be read, the binary is kept: an orphaned binary is recoverable, a deleted one is not.
+     */
+    private boolean isOwnedByAnotherCase(DocumentToKeep documentToDelete, Long caseId, String authorisationToken) {
+        String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();
+        try {
+            Document metadata = documentManagementService.getDocumentMetaData(authorisationToken, documentUrl);
+            String ownerCaseId = metadata == null || metadata.metadata == null
+                ? null : metadata.metadata.get(METADATA_CASE_ID);
+            if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))) {
+                log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}. "
+                        + "Removing it from case {} only.",
+                    documentUrl, ownerCaseId, metadata.metadata.get(METADATA_CASE_TYPE_ID), caseId, caseId);
+                return true;
+            }
+            return false;
+        } catch (DocumentNotFoundException e) {
+            return false;
+        } catch (RuntimeException e) {
+            log.warn("Could not read document store metadata for {} on case {}. Keeping the binary and removing "
+                + "the document from the case only.", documentUrl, caseId, e);
+            return true;
+        }
     }
 
     private void deleteDocument(DocumentToKeep documentToKeep, String authorisationToken) {

@@ -16,7 +16,10 @@ import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.config.properties.EventProperties;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus;
@@ -33,6 +36,7 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDetailsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationDetailsBuilder;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
 
 import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Objects.requireNonNull;
@@ -82,6 +86,15 @@ public class UpdateFromGACaseEventTaskHandlerTest {
     @Mock
     private CaseDetailsConverter caseDetailsConverter;
 
+    @Mock
+    private DocumentManagementService documentManagementService;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private SystemUpdateUserConfiguration userConfig;
+
     private UpdateFromGACaseEventTaskHandler handler;
     private ObjectMapper objectMapper;
 
@@ -93,7 +106,10 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             new EventProperties(),
             coreCaseDataService,
             caseDetailsConverter,
-            objectMapper
+            objectMapper,
+            documentManagementService,
+            userService,
+            userConfig
         );
     }
 
@@ -356,6 +372,52 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
 
         assertThat(toUpdatedDocs).hasSize(1);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldNotAddGaDocumentThatNoLongerExistsInTheDocumentStore() throws Exception {
+        CaseDocument deletedDocument = documentWithUrl("http://dm-store/documents/deleted");
+        CaseDocument presentDocument = documentWithUrl("http://dm-store/documents/present");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setDirectionOrderDocument(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(deletedDocument),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(presentDocument)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/deleted"))
+            .thenThrow(new DocumentNotFoundException("http://dm-store/documents/deleted", null));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "directionOrderDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "directionOrderDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs =
+            (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
+        assertThat(toUpdatedDocs).extracting(Element::getValue).containsExactly(presentDocument);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldStillAddGaDocumentWhenTheDocumentStoreCheckFailsForAnotherReason() throws Exception {
+        CaseDocument document = documentWithUrl("http://dm-store/documents/unknown");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setDirectionOrderDocument(singletonList(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(document)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/unknown"))
+            .thenThrow(new IllegalStateException("CDAM unavailable"));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "directionOrderDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "directionOrderDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs =
+            (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
+        assertThat(toUpdatedDocs).extracting(Element::getValue).containsExactly(document);
     }
 
     @Test
@@ -1304,6 +1366,19 @@ public class UpdateFromGACaseEventTaskHandlerTest {
                           .setDocumentUrl("fake-url")
                           .setDocumentFileName("file-name")
                           .setDocumentBinaryUrl("binary-url"));
+
+    private CaseDocument documentWithUrl(String url) {
+        return new CaseDocument()
+            .setCreatedBy("John")
+            .setDocumentName(url.substring(url.lastIndexOf('/') + 1))
+            .setDocumentSize(0L)
+            .setDocumentType(GENERAL_ORDER)
+            .setCreatedDatetime(now())
+            .setDocumentLink(new Document()
+                                 .setDocumentUrl(url)
+                                 .setDocumentFileName("file-name")
+                                 .setDocumentBinaryUrl(url + "/binary"));
+    }
 
     public final CaseDocument makeWithNoticeDocument = new CaseDocument()
         .setCreatedBy("John")

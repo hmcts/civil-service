@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
@@ -48,6 +49,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
 
@@ -506,6 +510,70 @@ class DocumentRemovalServiceTest {
 
             assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
             assertNull(result.getCaseData().getDocumentToKeepCollection());
+        }
+
+        @Test
+        void shouldKeepTheBinaryOfADocumentOwnedByAnotherCase() {
+            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
+                .thenReturn(cdamMetadata("1784301185875517", "GENERALAPPLICATION"));
+
+            CaseData caseData = caseWithOneDocumentToRemove();
+
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, CASE_ID, "Auth");
+
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+        }
+
+        @Test
+        void shouldDeleteTheBinaryOfADocumentOwnedByThisCase() {
+            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
+                .thenReturn(cdamMetadata(String.valueOf(CASE_ID), "CIVIL"));
+
+            DocumentRemovalCaseDataDTO result =
+                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
+
+            verify(documentManagementService).deleteDocument("Auth", "https://example1.com/123");
+            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+        }
+
+        @Test
+        void shouldKeepTheBinaryWhenOwnershipCannotBeRead() {
+            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
+                .thenThrow(new IllegalStateException("CDAM unavailable"));
+
+            DocumentRemovalCaseDataDTO result =
+                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
+
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+        }
+
+        @Test
+        void shouldStillRemoveTheReferenceWhenTheDocumentIsAlreadyGone() {
+            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
+                .thenThrow(new DocumentNotFoundException("https://example1.com/123", null));
+
+            DocumentRemovalCaseDataDTO result =
+                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
+
+            verify(documentManagementService).deleteDocument("Auth", "https://example1.com/123");
+            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+        }
+
+        private CaseData caseWithOneDocumentToRemove() {
+            return CaseData.builder()
+                .ccdCaseReference(CASE_ID)
+                .decisionOnReconsiderationDocument(buildCaseDocument(
+                    "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
+                .documentToKeepCollection(List.of())
+                .build();
+        }
+
+        private uk.gov.hmcts.reform.ccd.document.am.model.Document cdamMetadata(String caseId, String caseTypeId) {
+            return uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
+                .metadata(Map.of("case_id", caseId, "case_type_id", caseTypeId, "jurisdiction", "CIVIL"))
+                .build();
         }
 
         @Test
