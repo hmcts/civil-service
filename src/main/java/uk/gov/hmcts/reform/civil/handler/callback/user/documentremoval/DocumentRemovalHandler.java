@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
+import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.Callback;
 import uk.gov.hmcts.reform.civil.callback.CallbackHandler;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
@@ -41,13 +42,34 @@ public class DocumentRemovalHandler extends CallbackHandler {
         return Map.of(
             callbackKey(ABOUT_TO_START), this::retrieveDocuments,
             callbackKey(ABOUT_TO_SUBMIT), this::removeDocuments,
-            callbackKey(SUBMITTED), this::emptySubmittedCallbackResponse
+            callbackKey(SUBMITTED), this::purgeRemovedDocuments
         );
     }
 
     @Override
     public List<CaseEvent> handledEvents() {
         return EVENTS;
+    }
+
+    /**
+     * The event has committed, so the removal is final: delete the removed documents from the document store and
+     * from any general application that owns them. A failure cannot undo the event; it is shown to the caseworker
+     * and logged for support.
+     */
+    private CallbackResponse purgeRemovedDocuments(CallbackParams params) {
+        CaseData caseData = params.getCaseData();
+        List<String> notFullyRemoved = documentRemovalService.purgeRemovedDocuments(
+            params.getCaseDataBefore(), caseData, caseData.getCcdCaseReference(),
+            params.getParams().get(BEARER_TOKEN).toString());
+        if (notFullyRemoved.isEmpty()) {
+            return SubmittedCallbackResponse.builder().build();
+        }
+        return SubmittedCallbackResponse.builder()
+            .confirmationHeader("# Some documents were not fully removed")
+            .confirmationBody("The following documents were removed from this case but could not be deleted from "
+                + "the document store or from a general application: " + String.join(", ", notFullyRemoved)
+                + ". Raise this with the Civil support team so they can be removed.")
+            .build();
     }
 
     private CallbackResponse retrieveDocuments(CallbackParams params) {

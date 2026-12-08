@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.service.documentremoval;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -7,7 +8,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
+import uk.gov.hmcts.reform.ccd.client.model.Event;
+import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.ccd.document.am.model.Document;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
@@ -15,6 +20,8 @@ import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeep;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeepCollection;
+import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
 
 import feign.FeignException;
 
@@ -27,8 +34,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static java.lang.String.format;
+import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_CASE_DATA;
 
 @Service
 @Slf4j
@@ -48,13 +59,21 @@ public class DocumentRemovalService {
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
+                                  CoreCaseDataService coreCaseDataService, UserService userService,
+                                  SystemUpdateUserConfiguration userConfig,
                                   @Value("${docStore.doc.removal.enabled:false}") boolean docStoreRemovalEnabled) {
         this.objectMapper = objectMapper;
         this.documentManagementService = documentManagementService;
+        this.coreCaseDataService = coreCaseDataService;
+        this.userService = userService;
+        this.userConfig = userConfig;
         this.docStoreRemovalEnabled = docStoreRemovalEnabled;
     }
 
     private final DocumentManagementService documentManagementService;
+    private final CoreCaseDataService coreCaseDataService;
+    private final UserService userService;
+    private final SystemUpdateUserConfiguration userConfig;
 
     @Value("${docStore.doc.removal.enabled:false}")
     private final boolean docStoreRemovalEnabled;
@@ -76,16 +95,10 @@ public class DocumentRemovalService {
         Optional<List<DocumentToKeepCollection>> documentsUserWantsToKeepList = Optional.ofNullable(caseData.getDocumentToKeepCollection());
         documentsUserWantsToKeepList.ifPresent(documentsUserWantsDeletedList::removeAll);
 
+        // Only the references are removed here. This callback also runs for the warning pass, before the
+        // caseworker confirms, so the document store and any general application are purged after the event
+        // commits, in purgeRemovedDocuments (submitted callback).
         log.info(format("Beginning removal of %s document from Case ID %s", documentsUserWantsDeletedList.size(), caseId));
-
-        if (docStoreRemovalEnabled) {
-            documentsUserWantsDeletedList.forEach(documentToDeleteCollection -> {
-                DocumentToKeep documentToDelete = documentToDeleteCollection.getValue();
-                if (!isOwnedByAnotherCase(documentToDelete, caseId, userAuthorisation)) {
-                    deleteDocument(documentToDelete, userAuthorisation);
-                }
-            });
-        }
 
         JsonNode caseDataJson = objectMapper.valueToTree(caseData);
 
@@ -244,31 +257,85 @@ public class DocumentRemovalService {
     }
 
     /**
-     * A document copied onto this case from another case (for example a general application's documents, which
-     * are copied to the parent claim) is owned by that other case in the document store. Deleting it would also
-     * remove it from the other case, which still references it, so only the reference on this case is removed.
-     * If ownership cannot be read, the binary is kept: an orphaned binary is recoverable, a deleted one is not.
+     * Runs from the submitted callback, once the Remove document event has committed: for every document the
+     * event removed from the case, removes it from the general application that owns it (if any) and then
+     * permanently deletes it from the document store. Documents removed for a confidentiality breach must not
+     * stay on a general application, whose documents are copied to the parent claim but owned by the GA in CDAM.
+     *
+     * @return the file names of documents that could not be fully removed, for the confirmation page
      */
-    private boolean isOwnedByAnotherCase(DocumentToKeep documentToDelete, Long caseId, String authorisationToken) {
-        String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();
-        try {
-            Document metadata = documentManagementService.getDocumentMetaData(authorisationToken, documentUrl);
-            String ownerCaseId = metadata == null || metadata.metadata == null
-                ? null : metadata.metadata.get(METADATA_CASE_ID);
-            if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))) {
-                log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}. "
-                        + "Removing it from case {} only.",
-                    documentUrl, ownerCaseId, metadata.metadata.get(METADATA_CASE_TYPE_ID), caseId, caseId);
-                return true;
-            }
-            return false;
-        } catch (DocumentNotFoundException e) {
-            return false;
-        } catch (RuntimeException e) {
-            log.warn("Could not read document store metadata for {} on case {}. Keeping the binary and removing "
-                + "the document from the case only.", documentUrl, caseId, e);
-            return true;
+    public List<String> purgeRemovedDocuments(CaseData caseDataBefore, CaseData caseData, Long caseId,
+                                              String userAuthorisation) {
+        if (!docStoreRemovalEnabled || caseDataBefore == null) {
+            return List.of();
         }
+        Set<String> remainingUrls = getCaseDocumentsList(caseData).stream()
+            .map(document -> document.getValue().getCaseDocumentToKeep().getDocumentUrl())
+            .collect(Collectors.toSet());
+        List<String> notFullyRemoved = new ArrayList<>();
+        for (DocumentToKeepCollection document : getCaseDocumentsList(caseDataBefore)) {
+            CaseDocumentToKeep removed = document.getValue().getCaseDocumentToKeep();
+            if (remainingUrls.contains(removed.getDocumentUrl())) {
+                continue;
+            }
+            try {
+                purgeDocument(document.getValue(), caseId, userAuthorisation);
+            } catch (RuntimeException e) {
+                log.error("Document {} was removed from case {} but could not be removed from the document store "
+                    + "or its general application", removed.getDocumentUrl(), caseId, e);
+                notFullyRemoved.add(removed.getDocumentFilename());
+            }
+        }
+        return notFullyRemoved;
+    }
+
+    private void purgeDocument(DocumentToKeep document, Long caseId, String userAuthorisation) {
+        String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
+        Map<String, String> metadata;
+        try {
+            Document stored = documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
+            metadata = stored == null || stored.metadata == null ? Map.of() : stored.metadata;
+        } catch (DocumentNotFoundException e) {
+            log.info("Document {} removed from case {} is already gone from the document store", documentUrl, caseId);
+            return;
+        }
+        String ownerCaseId = metadata.get(METADATA_CASE_ID);
+        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))) {
+            if (!GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID))) {
+                log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}",
+                    documentUrl, ownerCaseId, metadata.get(METADATA_CASE_TYPE_ID), caseId);
+                return;
+            }
+            removeFromGeneralApplication(ownerCaseId, document, caseId);
+        }
+        deleteDocument(document, userAuthorisation);
+    }
+
+    private void removeFromGeneralApplication(String generalApplicationCaseId, DocumentToKeep document, Long parentCaseId) {
+        StartEventResponse startEventResponse =
+            coreCaseDataService.startGeneralApplicationUpdate(generalApplicationCaseId, UPDATE_CASE_DATA);
+        Map<String, Object> before = startEventResponse.getCaseDetails().getData();
+        JsonNode gaData = objectMapper.valueToTree(before);
+        removeDocumentFromJson(gaData, document);
+        Map<String, Object> after = objectMapper.convertValue(gaData, new TypeReference<Map<String, Object>>() { });
+        // a field holding only this document is dropped from the JSON; send it as null so CCD clears it
+        before.keySet().stream().filter(key -> !after.containsKey(key)).forEach(key -> after.put(key, null));
+
+        coreCaseDataService.submitGeneralApplicationUpdate(generalApplicationCaseId, CaseDataContent.builder()
+            .eventToken(startEventResponse.getToken())
+            .event(Event.builder()
+                       .id(startEventResponse.getEventId())
+                       .summary("Document removed")
+                       .description(format("Removed with Remove document on parent case %s", parentCaseId))
+                       .build())
+            .data(after)
+            .build());
+        log.info("Removed document {} from general application {} (removed from parent case {})",
+            document.getCaseDocumentToKeep().getDocumentUrl(), generalApplicationCaseId, parentCaseId);
+    }
+
+    private String systemUpdateUserToken() {
+        return userService.getAccessToken(userConfig.getUserName(), userConfig.getPassword());
     }
 
     private void deleteDocument(DocumentToKeep documentToKeep, String authorisationToken) {

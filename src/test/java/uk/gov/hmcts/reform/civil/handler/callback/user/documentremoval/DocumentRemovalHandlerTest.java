@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
+import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
@@ -29,9 +30,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
@@ -225,6 +229,35 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             var expectedData = caseData.toMap(mapper);
             assertEquals(expectedData, response.getData());
+        }
+    }
+
+    @Nested
+    class Submitted {
+
+        @Test
+        void shouldPurgeRemovedDocumentsAndShowNoMessageWhenAllWereRemoved() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            when(documentRemovalService.purgeRemovedDocuments(any(), any(), anyLong(), anyString())).thenReturn(List.of());
+
+            var response = (SubmittedCallbackResponse) handler.handle(callbackParamsOf(caseData, SUBMITTED));
+
+            assertThat(response.getConfirmationHeader()).isNull();
+            verify(documentRemovalService).purgeRemovedDocuments(any(), any(), eq(Long.valueOf(caseId)), anyString());
+        }
+
+        @Test
+        void shouldTellTheCaseworkerWhichDocumentsWereNotFullyRemoved() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            when(documentRemovalService.purgeRemovedDocuments(any(), any(), anyLong(), anyString()))
+                .thenReturn(List.of("Witness statement.pdf"));
+
+            var response = (SubmittedCallbackResponse) handler.handle(callbackParamsOf(caseData, SUBMITTED));
+
+            assertThat(response.getConfirmationHeader()).contains("not fully removed");
+            assertThat(response.getConfirmationBody()).contains("Witness statement.pdf");
         }
     }
 }

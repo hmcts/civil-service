@@ -7,14 +7,23 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
-import feign.FeignException;
-import feign.Request;
-import feign.Request.HttpMethod;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
+import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_CASE_DATA;
+import java.util.HashMap;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
@@ -34,10 +43,8 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentDownloadException;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,7 +53,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -67,6 +73,12 @@ class DocumentRemovalServiceTest {
     private DocumentRemovalService documentRemovalService;
     @Mock
     private DocumentManagementService documentManagementService;
+    @Mock
+    private CoreCaseDataService coreCaseDataService;
+    @Mock
+    private UserService userService;
+    @Mock
+    private SystemUpdateUserConfiguration userConfig;
     private ObjectMapper objectMapper;
 
     @BeforeEach
@@ -79,7 +91,8 @@ class DocumentRemovalServiceTest {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
-        documentRemovalService = new DocumentRemovalService(objectMapper, documentManagementService, true);
+        documentRemovalService = new DocumentRemovalService(
+            objectMapper, documentManagementService, coreCaseDataService, userService, userConfig, true);
     }
 
     private CaseDocument buildCaseDocument(String url, String fileName, String binaryUrl, String uploadTimeStamp, String createdBy) {
@@ -489,108 +502,141 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
-        void shouldContinueWhenCdamReturns404ForDocument() {
-            FeignException.NotFound notFoundException = new FeignException.NotFound(
-                "not found",
-                Request.create(HttpMethod.DELETE, "", Map.of(), new byte[]{}, StandardCharsets.UTF_8, null),
-                "not found".getBytes(StandardCharsets.UTF_8),
-                Collections.emptyMap());
-
-            doThrow(new DocumentDownloadException("https://example1.com/123", notFoundException))
-                .when(documentManagementService).deleteDocument(anyString(), anyString());
-
-            CaseData caseData = CaseData.builder()
-                .ccdCaseReference(CASE_ID)
-                .decisionOnReconsiderationDocument(buildCaseDocument(
-                    "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
-                .documentToKeepCollection(List.of())
-                .build();
-
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, CASE_ID, "Auth");
-
-            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
-            assertNull(result.getCaseData().getDocumentToKeepCollection());
-        }
-
-        @Test
-        void shouldKeepTheBinaryOfADocumentOwnedByAnotherCase() {
-            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
-                .thenReturn(cdamMetadata("1784301185875517", "GENERALAPPLICATION"));
-
-            CaseData caseData = caseWithOneDocumentToRemove();
-
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, CASE_ID, "Auth");
-
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
-        }
-
-        @Test
-        void shouldDeleteTheBinaryOfADocumentOwnedByThisCase() {
-            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
-                .thenReturn(cdamMetadata(String.valueOf(CASE_ID), "CIVIL"));
-
+        void shouldOnlyRemoveTheReferenceAndNotDeleteBeforeTheEventCommits() {
             DocumentRemovalCaseDataDTO result =
-                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
+                documentRemovalService.removeDocuments(caseWithDecisionDocument(), CASE_ID, "Auth");
 
-            verify(documentManagementService).deleteDocument("Auth", "https://example1.com/123");
             assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+        }
+    }
+
+    @Nested
+    class PurgeRemovedDocuments {
+
+        private static final String URL = "https://example1.com/123";
+
+        @Test
+        void shouldDeleteADocumentOwnedByThisCase() {
+            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
+
+            List<String> notRemoved = purge();
+
+            assertThat(notRemoved).isEmpty();
+            verify(documentManagementService).deleteDocument("Auth", URL);
+            verify(coreCaseDataService, never()).startGeneralApplicationUpdate(anyString(), any());
         }
 
         @Test
-        void shouldKeepTheBinaryWhenOwnershipCannotBeRead() {
-            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
+        @SuppressWarnings("unchecked")
+        void shouldRemoveADocumentFromTheGeneralApplicationThatOwnsItThenDeleteIt() {
+            givenMetadata("999", "GENERALAPPLICATION");
+            Map<String, Object> keptDocument = Map.of("id", "2", "value",
+                Map.of("documentLink", Map.of("document_url", "https://example1.com/456")));
+            Map<String, Object> gaData = new HashMap<>();
+            gaData.put("gaAddlDoc", List.of(
+                Map.of("id", "1", "value", Map.of("documentLink", Map.of("document_url", URL))), keptDocument));
+            gaData.put("gaOrderDocument", Map.of("document_url", URL));
+            gaData.put("applicationType", "SUMMARY_JUDGEMENT");
+            when(coreCaseDataService.startGeneralApplicationUpdate("999", UPDATE_CASE_DATA))
+                .thenReturn(StartEventResponse.builder().token("token").eventId("UPDATE_CASE_DATA")
+                                .caseDetails(CaseDetails.builder().data(gaData).build()).build());
+
+            List<String> notRemoved = purge();
+
+            assertThat(notRemoved).isEmpty();
+            ArgumentCaptor<CaseDataContent> content = ArgumentCaptor.forClass(CaseDataContent.class);
+            verify(coreCaseDataService).submitGeneralApplicationUpdate(eq("999"), content.capture());
+            Map<String, Object> submitted = (Map<String, Object>) content.getValue().getData();
+            assertThat((List<Object>) submitted.get("gaAddlDoc")).containsExactly(keptDocument);
+            assertThat(submitted).containsEntry("gaOrderDocument", null).containsEntry("applicationType", "SUMMARY_JUDGEMENT");
+            verify(documentManagementService).deleteDocument("Auth", URL);
+        }
+
+        @Test
+        void shouldKeepADocumentOwnedByAnotherCaseThatIsNotAGeneralApplication() {
+            givenMetadata("555", "CIVIL");
+
+            assertThat(purge()).isEmpty();
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+        }
+
+        @Test
+        void shouldReportADocumentWhoseGeneralApplicationCannotBeUpdated() {
+            givenMetadata("999", "GENERALAPPLICATION");
+            when(coreCaseDataService.startGeneralApplicationUpdate("999", UPDATE_CASE_DATA))
+                .thenThrow(new IllegalStateException("CCD unavailable"));
+
+            assertThat(purge()).containsExactly("Decision.pdf");
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+        }
+
+        @Test
+        void shouldReportADocumentWhoseOwnerCannotBeRead() {
+            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+            when(documentManagementService.getDocumentMetaData("system-token", URL))
                 .thenThrow(new IllegalStateException("CDAM unavailable"));
 
-            DocumentRemovalCaseDataDTO result =
-                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
-
+            assertThat(purge()).containsExactly("Decision.pdf");
             verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
         }
 
         @Test
-        void shouldStillRemoveTheReferenceWhenTheDocumentIsAlreadyGone() {
-            when(documentManagementService.getDocumentMetaData("Auth", "https://example1.com/123"))
-                .thenThrow(new DocumentNotFoundException("https://example1.com/123", null));
-
-            DocumentRemovalCaseDataDTO result =
-                documentRemovalService.removeDocuments(caseWithOneDocumentToRemove(), CASE_ID, "Auth");
-
-            verify(documentManagementService).deleteDocument("Auth", "https://example1.com/123");
-            assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
-        }
-
-        private CaseData caseWithOneDocumentToRemove() {
-            return CaseData.builder()
-                .ccdCaseReference(CASE_ID)
-                .decisionOnReconsiderationDocument(buildCaseDocument(
-                    "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
-                .documentToKeepCollection(List.of())
-                .build();
-        }
-
-        private uk.gov.hmcts.reform.ccd.document.am.model.Document cdamMetadata(String caseId, String caseTypeId) {
-            return uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
-                .metadata(Map.of("case_id", caseId, "case_type_id", caseTypeId, "jurisdiction", "CIVIL"))
-                .build();
-        }
-
-        @Test
-        void shouldThrowWhenCdamReturnsNon404Error() {
-            doThrow(new DocumentDownloadException("https://example1.com/123", new RuntimeException("server error")))
+        void shouldReportADocumentThatCannotBeDeleted() {
+            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
+            doThrow(new DocumentDownloadException(URL, new RuntimeException("server error")))
                 .when(documentManagementService).deleteDocument(anyString(), anyString());
 
-            CaseData caseData = CaseData.builder()
-                .ccdCaseReference(CASE_ID)
-                .decisionOnReconsiderationDocument(buildCaseDocument(
-                    "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
-                .documentToKeepCollection(List.of())
-                .build();
-
-            assertThrows(DocumentDeleteException.class,
-                () -> documentRemovalService.removeDocuments(caseData, CASE_ID, "Auth"));
+            assertThat(purge()).containsExactly("Decision.pdf");
         }
 
+        @Test
+        void shouldSkipADocumentAlreadyGoneFromTheDocumentStore() {
+            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+            when(documentManagementService.getDocumentMetaData("system-token", URL))
+                .thenThrow(new DocumentNotFoundException(URL, null));
+
+            assertThat(purge()).isEmpty();
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+        }
+
+        @Test
+        void shouldNotTouchDocumentsStillOnTheCase() {
+            CaseData caseData = caseWithDecisionDocument();
+
+            assertThat(documentRemovalService.purgeRemovedDocuments(caseData, caseData, CASE_ID, "Auth")).isEmpty();
+            verify(documentManagementService, never()).getDocumentMetaData(anyString(), anyString());
+        }
+
+        @Test
+        void shouldDoNothingWhenDocumentStoreRemovalIsDisabled() {
+            DocumentRemovalService disabled = new DocumentRemovalService(
+                objectMapper, documentManagementService, coreCaseDataService, userService, userConfig, false);
+
+            assertThat(disabled.purgeRemovedDocuments(caseWithDecisionDocument(), CaseData.builder().ccdCaseReference(CASE_ID).build(),
+                CASE_ID, "Auth")).isEmpty();
+            verify(documentManagementService, never()).getDocumentMetaData(anyString(), anyString());
+        }
+
+        private List<String> purge() {
+            return documentRemovalService.purgeRemovedDocuments(
+                caseWithDecisionDocument(), CaseData.builder().ccdCaseReference(CASE_ID).build(), CASE_ID, "Auth");
+        }
+
+        private void givenMetadata(String caseId, String caseTypeId) {
+            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+            when(documentManagementService.getDocumentMetaData("system-token", URL))
+                .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
+                                .metadata(Map.of("case_id", caseId, "case_type_id", caseTypeId)).build());
+        }
+    }
+
+    private CaseData caseWithDecisionDocument() {
+        return CaseData.builder()
+            .ccdCaseReference(CASE_ID)
+            .decisionOnReconsiderationDocument(buildCaseDocument(
+                "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
+            .documentToKeepCollection(List.of())
+            .build();
     }
 }
