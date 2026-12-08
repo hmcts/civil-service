@@ -571,7 +571,7 @@ public class InitiateGeneralApplicationServiceHelperTest {
                 feesService
         );
 
-        assertThat(result.getIsGaRespondentOneLip()).isNotEqualTo(YES);
+        assertThat(result.getIsGaRespondentOneLip()).isNull();
         assertThat(result.getGeneralAppRespondentSolicitors())
                 .extracting(e -> e.getValue().getId())
                 .containsExactly(STRING_NUM_CONSTANT);
@@ -597,10 +597,64 @@ public class InitiateGeneralApplicationServiceHelperTest {
                 feesService
         );
 
-        assertThat(result.getIsGaRespondentOneLip()).isNotEqualTo(YES);
+        assertThat(result.getIsGaRespondentOneLip()).isNull();
         assertThat(result.getGeneralAppRespondentSolicitors())
                 .extracting(e -> e.getValue().getId())
                 .containsExactly("1");
+    }
+
+    @Test
+    void shouldIgnoreCitizenLeftOnClaimantSide_whenDefendantSolicitorApplies() {
+        when(caseAssignmentApi.getUserRoles(any(), any(), any()))
+                .thenReturn(CaseAssignmentUserRolesResource.builder()
+                        .caseAssignmentUserRoles(List.of(
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId("claimantCitizen")
+                                        .caseRole(CLAIMANT.getFormattedName()).build(),
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId(STRING_NUM_CONSTANT)
+                                        .caseRole(APPLICANTSOLICITORONE.getFormattedName()).build(),
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId("1")
+                                        .caseRole(RESPONDENTSOLICITORONE.getFormattedName()).build()))
+                        .build());
+
+        GeneralApplication result = helper.setRespondentDetailsIfPresent(
+                new GeneralApplication(),
+                caseDataWithBothPartiesRepresented(),
+                getUserDetails("1", RESPONDENT_EMAIL_ID_CONSTANT),
+                feesService
+        );
+
+        assertThat(result.getIsGaRespondentOneLip()).isNull();
+        assertThat(result.getGeneralAppRespondentSolicitors())
+                .extracting(e -> e.getValue().getId())
+                .containsExactly(STRING_NUM_CONSTANT);
+    }
+
+    @Test
+    void shouldKeepApplyingUsersOwnCitizenAssignment_whenTheirSideHasSolicitor() {
+        when(caseAssignmentApi.getUserRoles(any(), any(), any()))
+                .thenReturn(CaseAssignmentUserRolesResource.builder()
+                        .caseAssignmentUserRoles(List.of(
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId(STRING_NUM_CONSTANT)
+                                        .caseRole(APPLICANTSOLICITORONE.getFormattedName()).build(),
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId("1")
+                                        .caseRole(RESPONDENTSOLICITORONE.getFormattedName()).build(),
+                                CaseAssignmentUserRole.builder().caseDataId("1").userId(DEF_LIP_USER_ID)
+                                        .caseRole(DEFENDANT.getFormattedName()).build()))
+                        .build());
+
+        GeneralApplication result = helper.setRespondentDetailsIfPresent(
+                new GeneralApplication(),
+                caseDataWithBothPartiesRepresented(),
+                getUserDetails(DEF_LIP_USER_ID, "citizen@example.com"),
+                feesService
+        );
+
+        assertThat(result.getGeneralAppApplnSolicitor().getId()).isEqualTo(DEF_LIP_USER_ID);
+        assertThat(result.getIsGaApplicantLip()).isEqualTo(YES);
+        assertThat(result.getGeneralAppRespondentSolicitors())
+                .extracting(e -> e.getValue().getId())
+                .contains(STRING_NUM_CONSTANT)
+                .doesNotContain(DEF_LIP_USER_ID);
     }
 
     private CaseData caseDataWithBothPartiesRepresented() {

@@ -6,6 +6,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.mockito.Spy;
+import uk.gov.hmcts.reform.civil.testutils.ObjectMapperFactory;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -44,6 +47,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
@@ -107,6 +112,9 @@ class ModifyStateAfterAdditionalFeeReceivedCallbackHandlerTest extends GeneralAp
     @Mock
     private GaForLipService gaForLipService;
 
+    @Spy
+    private ObjectMapper objectMapper = ObjectMapperFactory.instance();
+
     @InjectMocks
     private ModifyStateAfterAdditionalFeeReceivedCallbackHandler handler;
 
@@ -143,6 +151,51 @@ class ModifyStateAfterAdditionalFeeReceivedCallbackHandlerTest extends GeneralAp
             any(),
             any()
         );
+    }
+
+    @Test
+    void shouldMarkRespondentRepresented_whenRespondentsWereAssignedAsSolicitors() {
+        GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
+            .isMultiParty(YesOrNo.NO)
+            .generalAppRespondentSolicitors(getRespondentSolicitors())
+            .generalAppApplnSolicitor(new GASolicitorDetailsGAspec().setId("id")
+                                          .setEmail("test@gmail.com").setOrganisationIdentifier("org1"))
+            .makeAppVisibleToRespondents(gaMakeApplicationAvailableCheck)
+            .isGaRespondentOneLip(YES)
+            .isGaApplicantLip(NO)
+            .isGaRespondentTwoLip(NO)
+            .ccdCaseReference(CCD_CASE_REFERENCE).build();
+        when(stateGeneratorService.getCaseStateForEndJudgeBusinessProcess(any()))
+            .thenReturn(AWAITING_RESPONDENT_RESPONSE);
+        when(assignCaseToRespondentSolHelper.assignCaseToRespondentSolicitor(any(), any())).thenReturn(true);
+
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+        assertThat(response.getState()).isEqualTo(AWAITING_RESPONDENT_RESPONSE.toString());
+        GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(
+            response.getData(), GeneralApplicationCaseData.class);
+        assertThat(responseCaseData.getIsGaRespondentOneLip()).isEqualTo(NO);
+        verify(gaForLipService, atLeastOnce()).isGaForLip(argThat(data -> data.getIsGaRespondentOneLip() == NO));
+    }
+
+    @Test
+    void shouldNotChangeData_whenRespondentsWereNotAssignedAsSolicitors() {
+        GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
+            .isMultiParty(YesOrNo.NO)
+            .generalAppRespondentSolicitors(getRespondentSolicitors())
+            .generalAppApplnSolicitor(new GASolicitorDetailsGAspec().setId("id")
+                                          .setEmail("test@gmail.com").setOrganisationIdentifier("org1"))
+            .makeAppVisibleToRespondents(gaMakeApplicationAvailableCheck)
+            .isGaRespondentOneLip(NO)
+            .isGaApplicantLip(NO)
+            .isGaRespondentTwoLip(NO)
+            .ccdCaseReference(CCD_CASE_REFERENCE).build();
+        when(stateGeneratorService.getCaseStateForEndJudgeBusinessProcess(any()))
+            .thenReturn(AWAITING_RESPONDENT_RESPONSE);
+
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+        assertThat(response.getData()).isNull();
     }
 
     @Test

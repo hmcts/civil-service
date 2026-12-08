@@ -18,11 +18,12 @@ import uk.gov.hmcts.reform.civil.service.CoreCaseUserService;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -57,9 +58,11 @@ class AssignCaseToRespondentSolHelperTest {
     void shouldAssignDefendantRole_whenRespondentIsCitizenOnMainCase() {
         parentCaseUsers(user("citizen", DEFENDANT), user("claimantSol", APPLICANTSOLICITORONE));
 
-        helper.assignCaseToRespondentSolicitor(lipRespondentApplication(respondent("citizen", null)), GA_CASE_ID);
+        boolean assignedAsSolicitors = helper.assignCaseToRespondentSolicitor(
+            lipRespondentApplication(respondent("citizen", null)), GA_CASE_ID);
 
         verify(coreCaseUserService).assignCase(GA_CASE_ID, "citizen", null, DEFENDANT);
+        assertThat(assignedAsSolicitors).isFalse();
     }
 
     @Test
@@ -84,7 +87,7 @@ class AssignCaseToRespondentSolHelperTest {
             user("defendantSol", RESPONDENTSOLICITORONE)
         );
 
-        helper.assignCaseToRespondentSolicitor(
+        boolean assignedAsSolicitors = helper.assignCaseToRespondentSolicitor(
             lipRespondentApplication(
                 respondent("claimantSol1", RESPONDENT_ORG),
                 respondent("claimantSol2", RESPONDENT_ORG),
@@ -93,10 +96,13 @@ class AssignCaseToRespondentSolHelperTest {
             GA_CASE_ID
         );
 
-        verify(coreCaseUserService, atLeastOnce()).assignCase(GA_CASE_ID, "claimantSol1", RESPONDENT_ORG, RESPONDENTSOLICITORONE);
+        // The first solicitor is assigned before the loop and again inside it
+        verify(coreCaseUserService, times(2))
+            .assignCase(GA_CASE_ID, "claimantSol1", RESPONDENT_ORG, RESPONDENTSOLICITORONE);
         verify(coreCaseUserService).assignCase(GA_CASE_ID, "claimantSol2", RESPONDENT_ORG, RESPONDENTSOLICITORONE);
         verify(coreCaseUserService, never()).assignCase(any(), eq("oldDefendantCitizen"), any(), any());
         verify(coreCaseUserService, never()).assignCase(any(), any(), any(), eq(DEFENDANT));
+        assertThat(assignedAsSolicitors).isTrue();
     }
 
     @Test
@@ -153,13 +159,14 @@ class AssignCaseToRespondentSolHelperTest {
     void shouldAssignOnlyRespondentWithNoMainCaseRole_whenOthersHoldSolicitorRoles() {
         parentCaseUsers(user("claimantCitizen", CLAIMANT), user("formerCitizen", RESPONDENTSOLICITORONE));
 
-        helper.assignCaseToRespondentSolicitor(
+        boolean assignedAsSolicitors = helper.assignCaseToRespondentSolicitor(
             lipRespondentApplication(respondent("formerCitizen", null), respondent("unlinkedCitizen", null)),
             GA_CASE_ID
         );
 
         verify(coreCaseUserService).assignCase(GA_CASE_ID, "unlinkedCitizen", null, DEFENDANT);
         verify(coreCaseUserService, never()).assignCase(any(), eq("formerCitizen"), any(), any());
+        assertThat(assignedAsSolicitors).isFalse();
     }
 
     @Test
@@ -187,14 +194,15 @@ class AssignCaseToRespondentSolHelperTest {
     void shouldAssignRepresentedRespondent_andSkipOneWithNoOrganisation() {
         when(gaForLipService.isLipResp(any())).thenReturn(false);
 
-        helper.assignCaseToRespondentSolicitor(
+        boolean assignedAsSolicitors = helper.assignCaseToRespondentSolicitor(
             lipRespondentApplication(respondent("lipRespondent", null), respondent("respondentSol", RESPONDENT_ORG)),
             GA_CASE_ID
         );
 
-        verify(coreCaseUserService, atLeastOnce())
+        verify(coreCaseUserService, times(2))
             .assignCase(GA_CASE_ID, "respondentSol", RESPONDENT_ORG, RESPONDENTSOLICITORONE);
         verify(coreCaseUserService, never()).assignCase(any(), eq("lipRespondent"), any(), any());
+        assertThat(assignedAsSolicitors).isFalse();
     }
 
     private void parentCaseUsers(CaseAssignmentUserRole... users) {

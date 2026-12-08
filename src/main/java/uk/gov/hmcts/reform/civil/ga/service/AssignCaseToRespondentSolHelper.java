@@ -36,20 +36,29 @@ public class AssignCaseToRespondentSolHelper {
 
     private static final int FIRST_SOLICITOR = 0;
 
-    public void assignCaseToRespondentSolicitor(GeneralApplicationCaseData caseData, String caseId) {
+    /**
+     * Gives the respondents access to the application.
+     *
+     * @return true when the application says the respondent is unrepresented but the respondents were assigned as
+     *     solicitors instead. The caller should then set isGaRespondentOneLip to NO, so the solicitors don't get the
+     *     LiP notifications and documents.
+     */
+    public boolean assignCaseToRespondentSolicitor(GeneralApplicationCaseData caseData, String caseId) {
 
         /*
          * Assign case respondent solicitors if judge uncloak the application
          * */
         if (CollectionUtils.isEmpty(caseData.getGeneralAppRespondentSolicitors())) {
-            return;
+            return false;
         }
         if (gaForLipService.isLipResp(caseData)) {
-            assignLipRespondent(caseData, caseId);
-        } else if (!assignRespondentSolicitors(caseData, caseId)) {
+            return assignLipRespondent(caseData, caseId);
+        }
+        if (!assignRespondentSolicitors(caseData, caseId)) {
             throw new IllegalStateException(String.format(
                 "GA case %s has no respondent solicitor with an organisation to assign", caseId));
         }
+        return false;
     }
 
     /**
@@ -61,8 +70,10 @@ public class AssignCaseToRespondentSolHelper {
      * <p>This also runs inside the judge's decision event, so it does not throw when nobody fits. If the main case
      * cannot be read, or none of its roles match, the citizen role goes to a respondent with no role on the main
      * case, as it did before these checks: a user known to be a solicitor there is never given it.</p>
+     *
+     * @return true when the respondents were assigned as solicitors
      */
-    private void assignLipRespondent(GeneralApplicationCaseData caseData, String caseId) {
+    private boolean assignLipRespondent(GeneralApplicationCaseData caseData, String caseId) {
         List<GASolicitorDetailsGAspec> respondents = caseData.getGeneralAppRespondentSolicitors().stream()
             .map(Element::getValue)
             .toList();
@@ -72,7 +83,7 @@ public class AssignCaseToRespondentSolHelper {
         if (parentCaseId == null) {
             log.warn("GA case {} has no main case reference; assigning its first respondent as the citizen", caseId);
             assignCitizen(caseId, respondents.get(FIRST_SOLICITOR));
-            return;
+            return false;
         }
 
         List<CaseAssignmentUserRole> assignments = mainCaseAssignments(parentCaseId);
@@ -82,13 +93,13 @@ public class AssignCaseToRespondentSolHelper {
             .findFirst();
         if (lipRespondent.isPresent()) {
             assignCitizen(caseId, lipRespondent.get());
-            return;
+            return false;
         }
 
         log.warn("GA case {} has an unrepresented respondent but none of its respondents is a citizen on main case {}; "
                      + "assigning respondents with an organisation as solicitors", caseId, parentCaseId);
         if (assignRespondentSolicitors(caseData, caseId)) {
-            return;
+            return true;
         }
 
         Set<String> mainCaseUserIds = assignments.stream()
@@ -102,11 +113,12 @@ public class AssignCaseToRespondentSolHelper {
             log.warn("GA case {}: no respondent matches a role on main case {}; assigning respondent {}, who has no role "
                          + "there, as the citizen", caseId, parentCaseId, respondentWithNoMainCaseRole.get().getId());
             assignCitizen(caseId, respondentWithNoMainCaseRole.get());
-            return;
+            return false;
         }
 
         log.error("GA case {}: no respondent can be assigned. Each holds a role on main case {} that does not fit this "
                       + "application, and none has an organisation", caseId, parentCaseId);
+        return false;
     }
 
     private void assignCitizen(String caseId, GASolicitorDetailsGAspec respondent) {
