@@ -47,11 +47,18 @@
     },
     {
       "matchPackageNames": [
+        "com.github.hmcts:auth-checker-lib"
+      ],
+      "allowedVersions": "<3.2.3",
+      "description": "3.2.3 moves HttpComponentsBasedUserTokenParser to Jackson 3 (tools.jackson), which the CCD SDK's Jackson 2 guard rejects; stay on 3.2.2 until the service moves to Jackson 3"
+    },
+    {
+      "matchPackageNames": [
         "net.bytebuddy:byte-buddy",
         "net.bytebuddy:byte-buddy-agent"
       ],
-      "allowedVersions": "!/^1\\.18\\.1[67](-|$)/",
-      "description": "Byte Buddy 1.18.16 and 1.18.17 stop Mockito mocking CaseData on Java 25 ('Could not modify all classes'), aborting EventHistoryMapperTest. 1.18.15 fails the same way (ASM LimitExceededException: Too many operations). Later versions are still offered, in their own Byte Buddy group, so CI can confirm a fix"
+      "allowedVersions": "!/^1\\.18\\.1[5-7](-|$)|-jdk\\d+$/",
+      "description": "Byte Buddy 1.18.15 to 1.18.17 stop Mockito mocking CaseData on Java 25 ('Could not modify all classes', ASM LimitExceededException: Too many operations), aborting EventHistoryMapperTest (#8723; re-checked locally with plain 1.18.17). Later versions are still offered, in their own Byte Buddy group, so CI can confirm a fix. The -jdkN builds are legacy builds for old Java runtimes; Renovate ranks them above the plain release, which is how 1.18.14-jdk5 was picked up (#8252), so skip them"
     },
     {
       "matchDatasources": [
