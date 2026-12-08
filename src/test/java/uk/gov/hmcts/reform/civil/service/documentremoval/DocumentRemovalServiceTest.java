@@ -516,6 +516,31 @@ class DocumentRemovalServiceTest {
     }
 
     @Nested
+    class RemoveDocumentUrls {
+
+        @Test
+        @SuppressWarnings("unchecked")
+        void shouldRemoveEveryReferenceIncludingAdjacentDuplicatesAndKeepEverythingElse() {
+            String url = "https://example1.com/123";
+            Map<String, Object> kept = Map.of("id", "3", "value", Map.of("documentLink", Map.of("document_url", "https://example1.com/456")));
+            Map<String, Object> data = new HashMap<>();
+            data.put("gaAddlDoc", List.of(
+                Map.of("id", "1", "value", Map.of("documentLink", Map.of("document_url", url))),
+                Map.of("id", "2", "value", Map.of("documentLink", Map.of("document_url", url))),
+                kept));
+            data.put("gaAddlDocStaff", List.of(Map.of("id", "4", "value", Map.of("documentLink", Map.of("document_url", url)))));
+            data.put("gaOrderDocument", Map.of("document_url", url, "document_filename", "Order.pdf"));
+            data.put("applicationType", "SUMMARY_JUDGEMENT");
+
+            Map<String, Object> result = documentRemovalService.removeDocumentUrls(data, List.of(url));
+
+            assertThat((List<Object>) result.get("gaAddlDoc")).containsExactly(kept);
+            assertThat((List<Object>) result.get("gaAddlDocStaff")).isEmpty();
+            assertThat(result).doesNotContainKey("gaOrderDocument").containsEntry("applicationType", "SUMMARY_JUDGEMENT");
+        }
+    }
+
+    @Nested
     class PurgeRemovedDocuments {
 
         private static final String URL = "https://example1.com/123";
@@ -531,27 +556,21 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
-        @SuppressWarnings("unchecked")
-        void shouldRemoveTheDocumentFromALinkedApplicationIncludingAdjacentDuplicatesThenDeleteIt() {
+        void shouldAskALinkedApplicationToRemoveTheDocumentThenDeleteIt() {
             givenMetadata("888", "GENERALAPPLICATION");
-            Map<String, Object> kept = listElement("3", OTHER_URL);
             Map<String, Object> gaData = new HashMap<>();
-            gaData.put("gaAddlDoc", List.of(listElement("1", URL), listElement("2", URL), kept));
-            gaData.put("gaOrderDocument", Map.of("document_url", URL));
-            gaData.put("applicationType", "SUMMARY_JUDGEMENT");
+            gaData.put("gaAddlDoc", List.of(listElement("1", URL)));
             givenApplication("888", gaData);
 
             assertThat(purge(claimLinkedTo("888"))).isEmpty();
 
-            Map<String, Object> submitted = submittedTo("888");
-            assertThat((List<Object>) submitted.get("gaAddlDoc")).containsExactly(kept);
-            assertThat(submitted).containsEntry("gaOrderDocument", null).containsEntry("applicationType", "SUMMARY_JUDGEMENT");
+            assertThat(submittedTo("888")).containsOnlyKeys(DocumentRemovalService.GA_DOCUMENTS_TO_REMOVE);
+            assertThat(urlsToRemove(submittedTo("888"))).containsExactly(URL);
             verify(documentManagementService).deleteDocument("Auth", URL);
         }
 
         @Test
-        @SuppressWarnings("unchecked")
-        void shouldRemoveAllRemovedDocumentsFromAnApplicationInOneUpdate() {
+        void shouldNameAllRemovedDocumentsAnApplicationListsInOneUpdate() {
             final CaseData before = CaseData.builder().ccdCaseReference(CASE_ID)
                 .decisionOnReconsiderationDocument(buildCaseDocument(URL, "Decision.pdf", URL + "/binary", null, "user"))
                 .respondent1GeneratedResponseDocument(buildCaseDocument(OTHER_URL, "Response.pdf", OTHER_URL + "/binary", null, "user"))
@@ -563,7 +582,7 @@ class DocumentRemovalServiceTest {
 
             assertThat(documentRemovalService.purgeRemovedDocuments(before, claimLinkedTo("888"), CASE_ID, "Auth")).isEmpty();
 
-            assertThat((List<Object>) submittedTo("888").get("gaAddlDoc")).isEmpty();
+            assertThat(urlsToRemove(submittedTo("888"))).containsExactlyInAnyOrder(URL, OTHER_URL);
             verify(coreCaseDataService, times(1)).startGeneralApplicationUpdate("888", UPDATE_CASE_DATA);
         }
 
@@ -675,6 +694,12 @@ class DocumentRemovalServiceTest {
             when(coreCaseDataService.startGeneralApplicationUpdate(id, UPDATE_CASE_DATA))
                 .thenReturn(StartEventResponse.builder().token("token").eventId("UPDATE_CASE_DATA")
                                 .caseDetails(CaseDetails.builder().data(data).build()).build());
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<Object> urlsToRemove(Map<String, Object> submitted) {
+            return ((List<Map<String, Object>>) submitted.get(DocumentRemovalService.GA_DOCUMENTS_TO_REMOVE)).stream()
+                .map(element -> element.get("value")).toList();
         }
 
         @SuppressWarnings("unchecked")

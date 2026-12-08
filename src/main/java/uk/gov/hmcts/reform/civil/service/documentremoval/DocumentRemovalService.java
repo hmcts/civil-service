@@ -29,6 +29,7 @@ import feign.FeignException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -60,6 +61,7 @@ public class DocumentRemovalService {
     // keys CDAM writes into a document's metadata when it is attached to a case
     protected static final String METADATA_CASE_ID = "case_id";
     protected static final String METADATA_CASE_TYPE_ID = "case_type_id";
+    public static final String GA_DOCUMENTS_TO_REMOVE = "gaDocumentsToRemove";
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
@@ -108,7 +110,7 @@ public class DocumentRemovalService {
 
         documentsUserWantsDeletedList.forEach(documentToDeleteCollection -> {
                 removeDocumentFromJson(
-                    caseDataJson, documentToDeleteCollection.getValue());
+                    caseDataJson, documentToDeleteCollection.getValue().getCaseDocumentToKeep().getDocumentUrl());
             }
         ); // remove document from case data JSON
 
@@ -202,7 +204,7 @@ public class DocumentRemovalService {
         }
     }
 
-    private void removeDocumentFromJson(JsonNode root, DocumentToKeep documentToDelete) {
+    private void removeDocumentFromJson(JsonNode root, String documentUrl) {
         List<String> fieldsToRemove = new ArrayList<>();
         if (root.isObject()) {
             Iterator<String> fieldNames = root.fieldNames();
@@ -211,17 +213,15 @@ public class DocumentRemovalService {
                 String fieldName = fieldNames.next();
                 JsonNode fieldValue = root.get(fieldName);
 
-                if (shouldRemoveDocument(fieldValue,
-                    documentToDelete.getCaseDocumentToKeep().getDocumentUrl())) {
-                    log.info(String.format("Deleting doc with url %s",
-                        documentToDelete.getCaseDocumentToKeep().getDocumentUrl()));
+                if (shouldRemoveDocument(fieldValue, documentUrl)) {
+                    log.info(String.format("Deleting doc with url %s", documentUrl));
                     fieldsToRemove.add(fieldName);
                 } else {
-                    removeDocumentFromJson(fieldValue, documentToDelete);
+                    removeDocumentFromJson(fieldValue, documentUrl);
                 }
             }
         } else if (root.isArray()) {
-            processArrayNode(root, documentToDelete);
+            processArrayNode(root, documentUrl);
         }
 
         for (String fieldName : fieldsToRemove) {
@@ -229,9 +229,8 @@ public class DocumentRemovalService {
         }
     }
 
-    private void processArrayNode(JsonNode root, DocumentToKeep documentToDelete) {
+    private void processArrayNode(JsonNode root, String documentUrl) {
         ArrayNode arrayNode = (ArrayNode) root;
-        String documentUrl = documentToDelete.getCaseDocumentToKeep().getDocumentUrl();
         // backwards, so removing an element never shifts an unchecked one into the current index
         for (int i = arrayNode.size() - 1; i >= 0; i--) {
             JsonNode arrayElement = arrayNode.get(i);
@@ -239,9 +238,21 @@ public class DocumentRemovalService {
                 log.info(String.format("Deleting doc with url %s", documentUrl));
                 arrayNode.remove(i);
             } else {
-                removeDocumentFromJson(arrayElement, documentToDelete);
+                removeDocumentFromJson(arrayElement, documentUrl);
             }
         }
+    }
+
+    /**
+     * Removes every reference to the given document URLs from case data: a field holding only a removed document
+     * is dropped, and collection items referencing one are removed. Used by the general application
+     * UPDATE_CASE_DATA about-to-submit callback, whose response replaces the application's data, so a dropped
+     * or emptied field is cleared in CCD.
+     */
+    public Map<String, Object> removeDocumentUrls(Map<String, Object> caseData, Collection<String> documentUrls) {
+        JsonNode json = objectMapper.valueToTree(caseData);
+        documentUrls.forEach(documentUrl -> removeDocumentFromJson(json, documentUrl));
+        return objectMapper.convertValue(json, new TypeReference<Map<String, Object>>() { });
     }
 
     private boolean referencesDocument(JsonNode valueObject, String documentUrl) {
@@ -348,7 +359,10 @@ public class DocumentRemovalService {
 
     /**
      * Reads the application once; only if it lists any of the removed documents is an UPDATE_CASE_DATA event
-     * started, removing all of them in one submit.
+     * submitted, naming all of them in {@code gaDocumentsToRemove}. The event's about-to-submit callback
+     * ({@code UpdateGACaseStateCallbackHandler}) removes them: CCD replaces the application's data with that
+     * response, whereas emptied or null fields in a submitted event are dropped by the NON_EMPTY object mapper
+     * and removing collection items there needs a delete permission the system user does not have.
      *
      * @return the file names of removed documents this application lists but could not be cleared from
      */
@@ -364,15 +378,11 @@ public class DocumentRemovalService {
             if (listed.isEmpty()) {
                 return List.of();
             }
+            List<Map<String, Object>> documentsToRemove = listed.stream()
+                .map(document -> Map.<String, Object>of(VALUE_KEY, document.getCaseDocumentToKeep().getDocumentUrl()))
+                .toList();
             StartEventResponse startEventResponse =
                 coreCaseDataService.startGeneralApplicationUpdate(generalApplicationId, UPDATE_CASE_DATA);
-            Map<String, Object> before = startEventResponse.getCaseDetails().getData();
-            JsonNode gaData = objectMapper.valueToTree(before);
-            listed.forEach(document -> removeDocumentFromJson(gaData, document));
-            Map<String, Object> after = objectMapper.convertValue(gaData, new TypeReference<Map<String, Object>>() { });
-            // a field holding only a removed document is dropped from the JSON; send it as null so CCD clears it
-            before.keySet().stream().filter(key -> !after.containsKey(key)).forEach(key -> after.put(key, null));
-
             coreCaseDataService.submitGeneralApplicationUpdate(generalApplicationId, CaseDataContent.builder()
                 .eventToken(startEventResponse.getToken())
                 .event(Event.builder()
@@ -380,7 +390,7 @@ public class DocumentRemovalService {
                            .summary("Document removed")
                            .description(format("Removed with Remove document on parent case %s", parentCaseId))
                            .build())
-                .data(after)
+                .data(Map.of(GA_DOCUMENTS_TO_REMOVE, documentsToRemove))
                 .build());
             log.info("Removed {} document(s) from general application {} (removed from parent case {})",
                 listed.size(), generalApplicationId, parentCaseId);

@@ -13,10 +13,14 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.ga.callback.GeneralApplicationCallbackHandler;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.model.common.Element;
+import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
@@ -28,6 +32,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_CASE_DATA;
 public class UpdateGACaseStateCallbackHandler extends CallbackHandler  implements GeneralApplicationCallbackHandler {
 
     private final ObjectMapper objectMapper;
+    private final DocumentRemovalService documentRemovalService;
     private static final List<CaseEvent> EVENTS = Collections.singletonList(UPDATE_CASE_DATA);
 
     @Override
@@ -40,12 +45,23 @@ public class UpdateGACaseStateCallbackHandler extends CallbackHandler  implement
 
     private CallbackResponse updateNextState(CallbackParams callbackParams) {
         GeneralApplicationCaseData caseData = callbackParams.getGeneralApplicationCaseData();
-        String nextState = caseData.getNextState();
+        final String nextState = caseData.getNextState();
 
         caseData.setNextState(null);
 
+        List<String> documentsToRemove = Optional.ofNullable(caseData.getGaDocumentsToRemove()).orElse(List.of())
+            .stream().map(Element::getValue).filter(Objects::nonNull).toList();
+        caseData.setGaDocumentsToRemove(null);
+        Map<String, Object> data = caseData.toMap(objectMapper);
+        if (!documentsToRemove.isEmpty()) {
+            // CCD replaces the application's data with this response, so a field dropped here is cleared
+            data = documentRemovalService.removeDocumentUrls(data, documentsToRemove);
+            log.info("Removed {} document(s) from general application {}", documentsToRemove.size(),
+                caseData.getCcdCaseReference());
+        }
+
         AboutToStartOrSubmitCallbackResponse.AboutToStartOrSubmitCallbackResponseBuilder responseBuilder = AboutToStartOrSubmitCallbackResponse.builder()
-            .data(caseData.toMap(objectMapper));
+            .data(data);
 
         if (nextState != null) {
             responseBuilder.state(nextState);
