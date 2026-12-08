@@ -68,6 +68,8 @@ public class MakeBulkClaimPaymentCallbackHandler extends CallbackHandler {
         var caseData = callbackParams.getCaseData();
         List<String> errors = new ArrayList<>();
         var authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
+        // ccdState is WRITE_ONLY on CaseData — CCD only moves state if callback returns .state(...)
+        String nextState = null;
 
         if (caseData.getSdtRequestIdFromSdt() != null) {
             try {
@@ -86,7 +88,7 @@ public class MakeBulkClaimPaymentCallbackHandler extends CallbackHandler {
 
                 caseData.setClaimIssuedPaymentDetails(paymentDetails);
                 caseData.setPaymentSuccessfulDate(time.now());
-                caseData.setCcdState(CaseState.CASE_ISSUED);
+                nextState = CaseState.CASE_ISSUED.toString();
 
                 log.info("Payment Successful completed for the case: " + caseData.getCcdCaseReference());
             } catch (FeignException exception) {
@@ -106,6 +108,7 @@ public class MakeBulkClaimPaymentCallbackHandler extends CallbackHandler {
         return AboutToStartOrSubmitCallbackResponse.builder()
             .data(caseData.toMap(objectMapper))
             .errors(errors)
+            .state(nextState)
             .build();
 
     }
