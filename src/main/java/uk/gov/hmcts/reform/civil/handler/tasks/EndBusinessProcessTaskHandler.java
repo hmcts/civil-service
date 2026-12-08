@@ -70,15 +70,20 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         BusinessProcess businessProcess = data.getBusinessProcess();
         boolean hearingNoticeSkipped = Boolean.TRUE.equals(externalTaskInput.getHearingNoticeSkipped());
         boolean hearingNoticePending = Boolean.TRUE.equals(externalTaskInput.getInvalidHearingNoticePending());
-        if (businessProcess.getStatusOrDefault() != BusinessProcessStatus.FINISHED) {
+        BusinessProcessStatus status = businessProcess.getStatusOrDefault();
+        if (status == BusinessProcessStatus.FINISHED) {
+            log.info("Stopping multiple calls, END_BUSINESS_PROCESS already performed for caseid: {}", caseId);
+        } else if (isRetryAttempt(externalTask) && status != BusinessProcessStatus.STARTED) {
+            log.warn("Skipping END_BUSINESS_PROCESS on retry for caseid: {}, business process status is {} "
+                         + "(camundaEvent {}), a newer business process has been triggered since the first attempt",
+                     caseId, status, businessProcess.getCamundaEvent());
+        } else {
             if (hearingNoticeSkipped) {
                 // Persist before ending the business process so event failures can be recovered on retry.
                 camundaRuntimeClient.setProcessVariable(externalTask.getProcessInstanceId(), INVALID_HEARING_NOTICE_PENDING, true);
                 hearingNoticePending = true;
             }
             coreCaseDataService.submitUpdate(caseId, caseDataContent(startEventResponse, businessProcess));
-        } else {
-            log.info("Stopping multiple calls, END_BUSINESS_PROCESS already performed for caseid: {}", caseId);
         }
         if (hearingNoticeSkipped && hearingNoticePending) {
             log.info("Triggering manual hearing listing task for case {} after hearing notice was skipped", caseId);
@@ -103,6 +108,10 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         return new ExternalTaskData();
     }
 
+    private boolean isRetryAttempt(ExternalTask externalTask) {
+        return externalTask.getRetries() != null;
+    }
+
     private CaseDataContent caseDataContent(StartEventResponse startEventResponse, BusinessProcess businessProcess) {
         Map<String, Object> data = startEventResponse.getCaseDetails().getData();
         data.put("businessProcess", businessProcess.reset());
@@ -112,5 +121,23 @@ public class EndBusinessProcessTaskHandler extends BaseExternalTaskHandler {
             .event(Event.builder().id(startEventResponse.getEventId()).build())
             .data(data)
             .build();
+    }
+
+    /**
+     * Guarded by the business process status checks in {@code handleTask}. The update is skipped if the
+     * status is already {@code FINISHED}. On a retried attempt it is also skipped unless the status is
+     * still {@code STARTED}: a {@code READY} or {@code DISPATCHED} status means the first attempt was in
+     * fact applied and a newer business process has been triggered since, which must not be reset.
+     *
+     * <p>The {@code processInstanceId} cannot be compared, because this task runs in the
+     * {@code EndBusinessProcess} called process, whose instance id differs from the one stored on the
+     * case. Known limitation: if the newer business process has already reached {@code STARTED} by the
+     * time of the retry, it is still reset.
+     *
+     * @return true as this handler checks business process status before submitting the update
+     */
+    @Override
+    protected boolean isRetryGuarded() {
+        return true;
     }
 }
