@@ -1,0 +1,43 @@
+{
+  "_comment": "OCCC-842 body for POST /createSDTClaim (after CBUS maps XML→JSON). Amounts in pence. Replace organisationId/solicitorEmail for preview.",
+  "bulkCustomerId": "12345678",
+  "organisationId": "REPLACE_WITH_PREVIEW_ORG_ID",
+  "solicitorEmail": "hmcts.civil+organisation.1.solicitor.1@gmail.com",
+  "claimantReference": "CLAIM-REF-001",
+  "claimant": {
+    "name": "Bulk Claim Company Ltd",
+    "address": {
+      "addressLine1": "100 High Street",
+      "addressLine2": "Floor 2",
+      "addressLine3": "Business Park",
+      "postTown": "Reading",
+      "postCode": "RG4 7AA"
+    }
+  },
+  "defendant1": {
+    "name": "Sir John Doe",
+    "address": {
+      "addressLine1": "Oak Tree Cottage",
+      "addressLine2": "Antrim Lane",
+      "addressLine3": "County",
+      "postTown": "Feltham",
+      "postCode": "TW13 4DA"
+    }
+  },
+  "sendParticularsSeparately": false,
+  "reserveRightToClaimInterest": true,
+  "interest": {
+    "dailyAmount": 100,
+    "owedDate": "2023-10-20",
+    "claimDate": "2023-10-20",
+    "claimAmountInterestBase": 87989
+  },
+  "claimAmount": 87989,
+  "solicitorCost": 5000,
+  "particulars": "Goods supplied and not paid for",
+  "sotSignature": {
+    "name": "Jane Bulk Issuer",
+    "flag": true
+  },
+  "sotSignatureRole": "Bulk Claimant"
+}

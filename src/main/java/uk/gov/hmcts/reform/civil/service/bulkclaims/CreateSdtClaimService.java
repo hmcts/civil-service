@@ -1,0 +1,172 @@
+package uk.gov.hmcts.reform.civil.service.bulkclaims;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.civil.callback.CaseEvent;
+import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
+import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimResponse;
+import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtParty;
+import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.search.CaseSdtRequestSearchService;
+import uk.gov.hmcts.reform.civil.validation.PostcodeValidator;
+import uk.gov.hmcts.reform.idam.client.models.UserDetails;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CreateSdtClaimService {
+
+    private final CaseSdtRequestSearchService caseSdtRequestSearchService;
+    private final CaseworkerCaseEventService caseworkerCaseEventService;
+    private final SdtClaimToCaseDataMapper sdtClaimToCaseDataMapper;
+    private final PostcodeValidator postcodeValidator;
+    private final UserService userService;
+    private final ObjectMapper objectMapper;
+
+    public CreateSdtClaimResult createClaim(String authorisation,
+                                            String userId,
+                                            String sdtRequestId,
+                                            SdtClaimRequest request) {
+        if (StringUtils.isBlank(sdtRequestId)) {
+            return CreateSdtClaimResult.error(
+                HttpStatus.BAD_REQUEST,
+                SdtClaimResponse.error(SdtClaimResponse.ERROR_INVALID_DATA, "SDT request id is required")
+            );
+        }
+
+        // CCD caseworker APIs require userId to match the bearer token. CBUS sends the bulk
+        // customer IDAM id in IDAMID; always resolve the caseworker from Authorization.
+        if (StringUtils.isNotBlank(userId)) {
+            log.debug("Received CBUS IDAMID={} for sdtRequestId={}", userId, sdtRequestId);
+        }
+        String resolvedUserId = resolveUserIdFromToken(authorisation);
+        if (StringUtils.isBlank(resolvedUserId)) {
+            return CreateSdtClaimResult.error(
+                HttpStatus.BAD_REQUEST,
+                SdtClaimResponse.error(SdtClaimResponse.ERROR_UNKNOWN_USER, "Unknown User, ")
+            );
+        }
+
+        if (isDuplicate(authorisation, resolvedUserId, sdtRequestId)) {
+            return CreateSdtClaimResult.error(
+                HttpStatus.BAD_REQUEST,
+                SdtClaimResponse.error(SdtClaimResponse.ERROR_DUPLICATE, "Bad data, Request already processed")
+            );
+        }
+
+        String postcodeError = validateDefendantPostcodes(request);
+        if (postcodeError != null) {
+            return CreateSdtClaimResult.error(
+                HttpStatus.BAD_REQUEST,
+                SdtClaimResponse.error(SdtClaimResponse.ERROR_POSTCODE, postcodeError)
+            );
+        }
+
+        try {
+            String solicitorEmail = resolveSolicitorEmail(authorisation, request);
+            CaseData caseData = sdtClaimToCaseDataMapper.map(request, sdtRequestId, solicitorEmail, null);
+            Map<String, Object> updates = toNonNullMap(caseData);
+
+            CaseDetails caseDetails = caseworkerCaseEventService.submitEventForNewClaimCaseWorker(
+                new CaseworkerEventSubmissionParams()
+                    .setAuthorisation(authorisation)
+                    .setUserId(resolvedUserId)
+                    .setEvent(CaseEvent.CREATE_CLAIM_SPEC)
+                    .setUpdates(updates)
+            );
+
+            String claimNumber = caseDetails.getId() != null
+                ? String.valueOf(caseDetails.getId())
+                : null;
+
+            log.info("Created SDT claim for requestId={} caseId={}", sdtRequestId, claimNumber);
+            return CreateSdtClaimResult.created(SdtClaimResponse.success(claimNumber));
+        } catch (Exception ex) {
+            log.error("SDT claim creation failed for requestId={}: {}", sdtRequestId, ex.getMessage(), ex);
+            return CreateSdtClaimResult.error(
+                HttpStatus.BAD_REQUEST,
+                SdtClaimResponse.error(
+                    SdtClaimResponse.ERROR_INVALID_DATA,
+                    "Case creation unsuccessful: " + ex.getMessage()
+                )
+            );
+        }
+    }
+
+    private boolean isDuplicate(String authorisation, String userId, String sdtRequestId) {
+        CaseWorkerSearchCaseParams params = new CaseWorkerSearchCaseParams()
+            .setAuthorisation(authorisation)
+            .setUserId(userId)
+            .setSearchCriteria(Map.of("case.sdtRequestIdFromSdt", sdtRequestId));
+        List<CaseDetails> existing = caseSdtRequestSearchService.searchCaseForSdtRequest(params);
+        return existing != null && !existing.isEmpty();
+    }
+
+    private String validateDefendantPostcodes(SdtClaimRequest request) {
+        List<String> messages = new ArrayList<>();
+        validatePartyPostcode(request.getDefendant1(), "First defendant’s postcode is not in England or Wales, ", messages);
+        validatePartyPostcode(request.getDefendant2(), "Second defendant’s postcode is not in England or Wales, ", messages);
+        return messages.isEmpty() ? null : String.join("", messages);
+    }
+
+    private void validatePartyPostcode(SdtParty party, String errorPrefix, List<String> messages) {
+        if (party == null || party.getAddress() == null || StringUtils.isBlank(party.getAddress().getPostCode())) {
+            return;
+        }
+        List<String> errors = postcodeValidator.validate(party.getAddress().getPostCode());
+        if (!errors.isEmpty()) {
+            messages.add(errorPrefix);
+        }
+    }
+
+    private String resolveUserIdFromToken(String authorisation) {
+        try {
+            return userService.getUserInfo(authorisation).getUid();
+        } catch (Exception ex) {
+            log.warn("Unable to resolve user id from authorisation: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    private String resolveSolicitorEmail(String authorisation, SdtClaimRequest request) {
+        if (StringUtils.isNotBlank(request.getSolicitorEmail())) {
+            return request.getSolicitorEmail();
+        }
+        try {
+            UserDetails details = userService.getUserDetails(authorisation);
+            return details != null ? details.getEmail() : null;
+        } catch (Exception ex) {
+            log.warn("Unable to resolve solicitor email from IDAM: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    private Map<String, Object> toNonNullMap(CaseData caseData) {
+        ObjectMapper nonNullMapper = objectMapper.copy()
+            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+        return nonNullMapper.convertValue(caseData, new TypeReference<>() {
+        });
+    }
+
+    public record CreateSdtClaimResult(HttpStatus status, SdtClaimResponse body) {
+        public static CreateSdtClaimResult created(SdtClaimResponse body) {
+            return new CreateSdtClaimResult(HttpStatus.CREATED, body);
+        }
+
+        public static CreateSdtClaimResult error(HttpStatus status, SdtClaimResponse body) {
+            return new CreateSdtClaimResult(status, body);
+        }
+    }
+}

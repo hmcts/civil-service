@@ -1094,3 +1094,8 @@ court_location_dmn:
 
 stitch-bundle:
   wait-time-in-milliseconds: ${WAIT_TIME_IN_MILLISECONDS:3000}
+
+# OCCC-842 G1 bulk claim POC defaults (PRD org lookup not wired yet)
+bulk-claim:
+  default-organisation-id: ${BULK_CLAIM_DEFAULT_ORG_ID:}
+  default-solicitor-email: ${BULK_CLAIM_DEFAULT_SOLICITOR_EMAIL:}
