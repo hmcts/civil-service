@@ -1065,11 +1065,12 @@ tasks.named('check') {
 def cftlibDir = layout.buildDirectory.dir('cftlib')
 
 def fetchCftlibCcdDefinitions = tasks.register('fetchCftlibCcdDefinitions') {
-  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set.'
+  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set ' +
+    'or ccd-definition/SOURCE_OF_TRUTH makes this repo the source of truth.'
   def output = cftlibDir.map { it.dir('ccd-definition') }
   outputs.dir output
   outputs.upToDateWhen { false }
-  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') }
+  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') && !civilServiceIsSourceOfTruth }
   doLast {
     def dir = output.get().asFile
     project.delete(dir)
@@ -1168,7 +1169,9 @@ tasks.withType(CftlibExec).configureEach {
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 
-  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?: cftlibDir.get().dir('ccd-definition').asFile.path
+  // This repo's own ccd-definition/ once it is the source of truth, otherwise civil-ccd-definition's.
+  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?:
+    (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
   def wiremock = 'http://localhost:8765'
   // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
   features 'wa', 'hmc'
