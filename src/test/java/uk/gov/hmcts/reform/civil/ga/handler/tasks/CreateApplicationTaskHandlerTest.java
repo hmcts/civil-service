@@ -375,6 +375,15 @@ public class CreateApplicationTaskHandlerTest {
         }
 
         @Test
+        void shouldCopySameSolicitorFlagFromParentClaimToCreatedGA() {
+            GeneralApplication generalApplication =
+                getGeneralApplication("applicant", YES, YES, YES, NO, YES, null);
+
+            buildData(generalApplication, NO, YES, false);
+
+        }
+
+        @Test
         void shouldAddRespondentOneSolListForWithoutNoticeAppln1v1Scenario() {
             GeneralApplication generalApplication =
                 getGeneralApplication("respondent1", NO, NO, NO, NO, NO, null);
@@ -513,6 +522,9 @@ public class CreateApplicationTaskHandlerTest {
                     .getIsDocumentVisibleGA()
             );
             map.put("parentCaseReference", CASE_ID);
+            if (caseData.getRespondent2SameLegalRepresentative() != null) {
+                map.put("respondent2SameLegalRepresentative", caseData.getRespondent2SameLegalRepresentative());
+            }
             map.put("applicationTypes", GA_CASE_TYPES);
 
             when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
@@ -729,6 +741,9 @@ public class CreateApplicationTaskHandlerTest {
                     .getIsDocumentVisibleGA()
             );
             map.put("parentCaseReference", CASE_ID);
+            if (caseData.getRespondent2SameLegalRepresentative() != null) {
+                map.put("respondent2SameLegalRepresentative", caseData.getRespondent2SameLegalRepresentative());
+            }
             map.put("applicationTypes", GA_CASE_TYPES);
             when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
 
@@ -785,6 +800,9 @@ public class CreateApplicationTaskHandlerTest {
                     .getIsDocumentVisibleGA()
             );
             map.put("parentCaseReference", CASE_ID);
+            if (caseData.getRespondent2SameLegalRepresentative() != null) {
+                map.put("respondent2SameLegalRepresentative", caseData.getRespondent2SameLegalRepresentative());
+            }
             map.put("applicationTypes", GA_CASE_TYPES);
 
             when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
@@ -908,6 +926,9 @@ public class CreateApplicationTaskHandlerTest {
         map.put(
             "isDocumentVisible", generalApplication.getIsDocumentVisibleGA());
         map.put("parentCaseReference", CASE_ID);
+        if (caseData.getRespondent2SameLegalRepresentative() != null) {
+            map.put("respondent2SameLegalRepresentative", caseData.getRespondent2SameLegalRepresentative());
+        }
         map.put("applicationTypes", GA_CASE_TYPES);
         when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
 
@@ -999,6 +1020,9 @@ public class CreateApplicationTaskHandlerTest {
         map.put(
             "isDocumentVisible", generalApplication.getIsDocumentVisibleGA());
         map.put("parentCaseReference", CASE_ID);
+        if (caseData.getRespondent2SameLegalRepresentative() != null) {
+            map.put("respondent2SameLegalRepresentative", caseData.getRespondent2SameLegalRepresentative());
+        }
         map.put("applicationTypes", GA_CASE_TYPES);
         if (generalApplication.getParentClaimantIsApplicant() == YES) {
             if (claimantBilingual) {
