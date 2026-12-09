@@ -246,6 +246,7 @@ ${dir}/organisational-role-assignment.sh "ga_nbc_admin_national@justice.gov.uk" 
 # --- WLU ---
 
 ${dir}/organisational-role-assignment.sh "casewrokerWLU@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "welsh_translation_unit@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
 
 ${dir}/organisational-role-assignment.sh "caseworkerwlutl@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "caseworkerwlutl@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
