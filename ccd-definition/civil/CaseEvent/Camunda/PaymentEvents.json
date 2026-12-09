@@ -54,7 +54,7 @@
   {
     "CaseTypeID": "CIVIL",
     "ID": "TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT",
-    "Name": "Trigger bulk claim after payment",
+    "Name": "Trigger bulk after payment",
     "Description": "Start CREATE_CLAIM_SPEC_AFTER_PAYMENT for bulk/SDT after PBA success",
     "PreConditionState(s)": "*",
     "PostConditionState": "*",
