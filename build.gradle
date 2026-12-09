@@ -1,5 +1,6 @@
 import au.com.dius.pact.provider.gradle.Broker
 import au.com.dius.pact.provider.gradle.PactPublish
+import groovy.json.JsonSlurper
 import uk.gov.hmcts.rse.AuthMode
 import uk.gov.hmcts.rse.CftlibExec
 
@@ -18,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2572'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2594'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -59,7 +60,7 @@ def versions = [
   httpcore5         : '5.5',
   jackson           : '2.23.0',
   jackson3          : '3.3.0',
-  kotlin            : '2.4.21',
+  kotlin            : '2.5.0',
   log4j             : '2.26.1',
   netty             : '4.2.21.Final',
   pdfbox            : '3.0.8',
@@ -89,7 +90,7 @@ allprojects {
 
   checkstyle {
     maxWarnings = 0
-    toolVersion = '14.4.0'
+    toolVersion = '14.5.0'
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
   }
 
@@ -132,11 +133,12 @@ allprojects {
       dependency 'org.slf4j:slf4j-nop:2.0.20'
 
       // befta-fw pulls rest-assured 5.4, which breaks on the Groovy 5 that Boot 4 manages
-      dependencySet(group: 'io.rest-assured', version: '6.3.0') {
+      dependencySet(group: 'io.rest-assured', version: '7.0.0') {
         entry 'rest-assured'
         entry 'rest-assured-common'
         entry 'json-path'
         entry 'xml-path'
+        entry 'http-client-apache5'
       }
 
       dependencySet(group: 'org.apache.httpcomponents.core5', version: versions.httpcore5) {
@@ -713,14 +715,16 @@ dependencies {
   implementation "org.springframework.cloud:spring-cloud-openfeign-core"
   implementation "com.github.hmcts:service-auth-provider-java-client:6.1.2"
   implementation "org.apache.tika:tika-core:${versions.tika}"
-  implementation "io.github.openfeign:feign-httpclient:13.18"
+  implementation "io.github.openfeign:feign-httpclient:13.19"
   implementation "org.springframework.retry:spring-retry:2.0.13"
   implementation "com.github.hmcts.java-logging:logging:8.0.0"
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
   implementation "com.github.hmcts:befta-fw:9.2.12"
-  implementation "com.github.hmcts:core-case-data-store-client:5.3.0"
+  implementation "io.rest-assured:http-client-apache5"
+  implementation "io.rest-assured:json-path"
+  implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
   implementation "com.github.hmcts:document-management-client:10.0.1"
-  implementation "com.github.hmcts:send-letter-client:5.1.1"
+  implementation "com.github.hmcts:send-letter-client:6.0.0"
   implementation "net.logstash.logback:logstash-logback-encoder:9.0"
   implementation "uk.gov.service.notify:notifications-java-client:6.2.1-RELEASE"
   implementation "com.github.hmcts:ccd-case-document-am-client:2.0.0"
@@ -737,7 +741,7 @@ dependencies {
   implementation "org.springframework.security:spring-security-oauth2-core"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-client"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server"
-  implementation "com.nimbusds:nimbus-jose-jwt:10.10"
+  implementation "com.nimbusds:nimbus-jose-jwt:10.11"
   implementation "io.jsonwebtoken:jjwt:0.13.0"
   implementation "com.github.hmcts:idam-java-client:4.0.0"
   implementation "org.apache.logging.log4j:log4j-api:${versions.log4j}"
@@ -756,7 +760,7 @@ dependencies {
   implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
-  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.19.0"
+  implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
   implementation "com.azure:azure-core:${versions.azureCore}"
   implementation "com.azure:azure-messaging-servicebus:${versions.azureServiceBus}"
   implementation "org.apache.pdfbox:pdfbox:${versions.pdfbox}"
@@ -792,14 +796,14 @@ dependencies {
   testImplementation "org.mockito:mockito-core:5.25.0"
   testImplementation "org.mockito:mockito-junit-jupiter:5.25.0"
   testImplementation "org.mockito:mockito-inline:5.2.0"
-  testImplementation "net.bytebuddy:byte-buddy:1.18.14-jdk5"
-  testImplementation "net.bytebuddy:byte-buddy-agent:1.18.14-jdk5"
+  testImplementation "net.bytebuddy:byte-buddy:1.18.14"
+  testImplementation "net.bytebuddy:byte-buddy-agent:1.18.14"
   testImplementation libraries.junit5
   testImplementation "org.springframework.boot:spring-boot-starter-test"
   testImplementation "org.springframework.boot:spring-boot-starter-webmvc-test"
   testImplementation "org.springframework.boot:spring-boot-starter-data-jpa-test"
   testImplementation "org.springframework.boot:spring-boot-starter-jdbc-test"
-  testImplementation "io.rest-assured:rest-assured:6.3.0"
+  testImplementation "io.rest-assured:rest-assured"
   testImplementation "org.assertj:assertj-core:${versions.assertj}"
   testImplementation "org.springframework.statemachine:spring-statemachine-test:${versions.springStatemachine}"
   testImplementation 'com.github.hmcts:fortify-client:1.4.10:all'
@@ -845,9 +849,11 @@ wrapper {
   distributionType = Wrapper.DistributionType.ALL
 }
 
-project.ext {
-  pactVersion = getCheckedOutGitCommitHash()
-}
+// Resolve the shared participant version only when a Pact task needs it.
+def pactVersion = providers.exec {
+  workingDir rootDir
+  commandLine 'git', 'rev-parse', '--verify', 'HEAD'
+}.standardOutput.asText.map { it.trim() }
 
 def pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:80'
 
@@ -860,7 +866,59 @@ pact {
   publish.pactBrokerUrl = pactBrokerUrl
   publish.tags = [System.getenv("PACT_BRANCH_NAME") ?: 'Dev']
   publish.consumerBranch = System.getenv("PACT_BRANCH_NAME") ?: 'Dev'
-  publish.consumerVersion = project.pactVersion
+  publish.consumerVersion = { pactVersion.get() }
+}
+
+// The plugin's canIDeploy checks both directions. Jenkins calls the lowercase task
+// to check only contracts published by civil_service and report every provider.
+tasks.register('canideploy') {
+  group = 'Pact'
+  description = 'Checks provider verification for the published civil_service consumer version.'
+  def consumer = 'civil_service'
+  def excludedProviders = [
+    'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7211 - pending Civil NoC provider state
+    'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending Civil core case provider state
+    'ccdDataStoreAPI_caseAssignedUserRoles',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending POST /case-users verification
+    'docmosis_render',  // https://hmcts.atlassian.net/browse/DTSPO-34766 - remove after provider verification
+    'hmcHearingServiceProvider',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
+    'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
+  ]
+  doLast {
+    def version = pactVersion.get()
+    logger.lifecycle("Checking ${consumer} ${version}. Excluded providers: ${excludedProviders.join(', ')}")
+    def consumerQuery = "q[][pacticipant]=${consumer}&q[][version]=${version}&latestby=cvp"
+    def consumerRows = { selector ->
+      def url = new URI("${pactBrokerUrl}/matrix?${consumerQuery}&${selector}").toURL()
+      def response = new JsonSlurper().parse(url, [connectTimeout: 10000, readTimeout: 30000])
+      response.matrix.findAll { it.consumer.name == consumer && it.consumer.version?.number == version }
+    }
+    def contracts = consumerRows('latest=true').findAll {
+      it.provider.name != 's2s_auth' && !(it.provider.name in excludedProviders)
+    }
+    if (contracts.isEmpty()) {
+      throw new GradleException("No non-excluded consumer contracts found for ${consumer} ${version} besides S2S")
+    }
+    // S2S PR builds publish versions too. Require the latest main-branch version for this provider.
+    def s2sContracts = consumerRows('q[][pacticipant]=s2s_auth&q[][mainBranch]=true&q[][latest]=true').findAll {
+      it.provider.name == 's2s_auth'
+    }
+    if (s2sContracts.isEmpty()) {
+      throw new GradleException("No Pact matrix result for ${consumer} ${version} against s2s_auth main branch")
+    }
+    contracts.addAll(s2sContracts)
+    def unverified = []
+    contracts.each { row ->
+      def success = row.verificationResult?.success
+      def status = success == true ? 'verified' : (success == false ? 'failed' : 'unknown')
+      logger.lifecycle("${row.provider.name}: ${status}")
+      if (success != true) {
+        unverified << row.provider.name
+      }
+    }
+    if (unverified) {
+      throw new GradleException("Cannot deploy ${consumer} ${version}. Missing or failed verification: ${unverified.join(', ')}")
+    }
+  }
 }
 
 tasks.register('contract', Test) {
@@ -890,6 +948,10 @@ tasks.register('providerContractTests', Test) {
   testClassesDirs = sourceSets.contractTest.output.classesDirs
   classpath = sourceSets.contractTest.runtimeClasspath
   include '**/provider/**'
+  inputs.property('pactProviderVersion', pactVersion)
+  doFirst {
+    systemProperty 'pact.provider.version', pactVersion.get()
+  }
 }
 
 tasks.register('runProviderPactVerification') {
@@ -953,21 +1015,12 @@ tasks.withType(Test).configureEach { t ->
   if (project.hasProperty('pact.verifier.publishResults')) {
     systemProperty 'pact.verifier.publishResults', project.property('pact.verifier.publishResults')
   }
-  if (project.hasProperty('pact.provider.version')) {
-    systemProperty 'pact.provider.version', project.property('pact.provider.version')
-  } else {
-    systemProperty 'pact.provider.version', project.pactVersion
-  }
 
   if (project.hasProperty('pact.provider.branch')) {
     systemProperty 'pact.provider.branch', project.property('pact.provider.branch')
   } else {
     systemProperty 'pact.provider.branch', System.getenv("PACT_BRANCH_NAME") ?: "Dev"
   }
-}
-
-static def getCheckedOutGitCommitHash() {
-  'git rev-parse --verify --short HEAD'.execute().text.trim()
 }
 
 publishing {
