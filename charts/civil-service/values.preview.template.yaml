@@ -154,11 +154,13 @@ xui-webapp:
     memoryRequests: 512Mi
     cpuRequests: 50m
     memoryLimits: 1Gi
-    cpuLimits: 500m
+    # A full CPU, as in civil-ccd-definition's preview. PRs that change the CCD definitions also run its UI
+    # journeys here, and with half a CPU their logins stalled on XUI's home page.
+    cpuLimits: 1000m
     devmemoryRequests: 512Mi
     devcpuRequests: 50m
     devmemoryLimits: 1Gi
-    devcpuLimits: 500m
+    devcpuLimits: 1000m
     environment:
       FEATURE_ACCESS_MANAGEMENT_ENABLED: true
       HEALTH_CCD_COMPONENT_API: http://${SERVICE_NAME}-ccd-api-gw/health
