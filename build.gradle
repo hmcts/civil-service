@@ -1010,6 +1010,8 @@ tasks.withType(Test).configureEach { t ->
   minHeapSize = "256m"
   jvmArgs "-XX:MaxMetaspaceSize=512m"
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
+  file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
+  jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
   // JDK 21.0.10 on Apple Silicon crashes the test worker (SIGSEGV in C2, BoolNode::Ideal)
   // while compiling this Jackson method about 40s into the unit suite. The surviving
   // forks still report a green run, so the failure is easy to miss: a full run shows
