@@ -879,6 +879,7 @@ tasks.register('canideploy') {
     'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7211 - pending Civil NoC provider state
     'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending Civil core case provider state
     'ccdDataStoreAPI_caseAssignedUserRoles',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending POST /case-users verification
+    'docmosis_render',  // https://hmcts.atlassian.net/browse/DTSPO-34766 - remove after provider verification
     'hmcHearingServiceProvider',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
     'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
   ]
