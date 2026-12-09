@@ -99,7 +99,7 @@ class FeignFailureHandlingTest {
 
     private static final String TENANT_BODY_MARKER = "\"tenantId\":\"civil\"";
     private static final String NO_TENANT_BODY_MARKER = "\"withoutTenantId\":true";
-    private static final int READ_TIMEOUT_MS = 1000;
+    private static final int READ_TIMEOUT_MS = 400;
     /**
      * {@link feign.Retryer.Default} attempts a call 5 times before giving up.
      */

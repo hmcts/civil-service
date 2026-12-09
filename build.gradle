@@ -270,6 +270,15 @@ def nullAwayCompile = tasks.register('nullAwayCompile', JavaCompile) {
   options.forkOptions.jvmArgumentProviders.add({
     errorProneJvmArgs.asArguments().collect { "-J${it}".toString() }
   } as CommandLineArgumentProvider)
+  options.forkOptions.jvmArgumentProviders.add({
+    def extraArgs = []
+    if (project.findProperty('compactHeaders') != 'false') {
+      extraArgs << '-J-XX:+IgnoreUnrecognizedVMOptions'
+      extraArgs << '-J-XX:+UnlockExperimentalVMOptions'
+      extraArgs << '-J-XX:+UseCompactObjectHeaders'
+    }
+    return extraArgs
+  } as CommandLineArgumentProvider)
   options.compilerArgs += ['-Xstdout', nullAwayDiagnostics.get().asFile.absolutePath]
   doFirst {
     def report = nullAwayDiagnostics.get().asFile
@@ -983,6 +992,7 @@ tasks.withType(Test).configureEach { t ->
 
   doFirst {
     logger.lifecycle("Available Processors for ${t.name}: ${Runtime.runtime.availableProcessors()}")
+    file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
   }
 
   if (t.name == 'integration') {
@@ -995,12 +1005,29 @@ tasks.withType(Test).configureEach { t ->
   } else {
     description = "Runs unit tests"
     maxHeapSize = "1536m"
-    // Retain the existing CDS setting for test tasks outside the unit-test comparison.
-    if (t.name != 'test') {
+    // Class Data Sharing stays at the JVM default (-Xshare:auto); -Xshare:off was a leftover from older JDKs.
+    // Set -PdisableCds=true to switch it off again if it misbehaves.
+    if (project.findProperty('disableCds') == 'true') {
       jvmArgs '-Xshare:off'
     }
-    // Use Parallel GC for faster, short-lived test forks
-    jvmArgs '-XX:+UseParallelGC'
+
+    // Java 25 GC configuration for test forks (defaults to Tuned G1 GC, configurable via -PtestGc)
+    def gcChoice = project.findProperty('testGc') ?: 'g1'
+    switch (gcChoice.toLowerCase()) {
+      case 'parallel':
+        jvmArgs '-XX:+UseParallelGC'
+        jvmArgs '-XX:ParallelGCThreads=2'
+        break
+      case 'zgc':
+        jvmArgs '-XX:+UseZGC'
+        break
+      default: // 'g1'
+        jvmArgs '-XX:+UseG1GC'
+        jvmArgs '-XX:ParallelGCThreads=2'
+        jvmArgs '-XX:ConcGCThreads=1'
+        jvmArgs '-XX:+UseStringDeduplication'
+        break
+    }
   }
 
   // Common configuration for all test tasks
@@ -1008,15 +1035,25 @@ tasks.withType(Test).configureEach { t ->
   // count in CI
   maxParallelForks = Runtime.runtime.availableProcessors() - 1 ?: 1
   minHeapSize = "256m"
+  jvmArgs '-XX:MetaspaceSize=256m'
   jvmArgs "-XX:MaxMetaspaceSize=512m"
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
-  // JDK 21.0.10 on Apple Silicon crashes the test worker (SIGSEGV in C2, BoolNode::Ideal)
-  // while compiling this Jackson method about 40s into the unit suite. The surviving
-  // forks still report a green run, so the failure is easy to miss: a full run shows
-  // ~17,400 tests, a truncated one ~12,700. Excluding the one method from JIT sidesteps
-  // the bug at no measurable cost; remove once the JDK is upgraded past it.
-  jvmArgs '-XX:CompileCommand=quiet'
-  jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'
+
+  // Java 25 Compact Object Headers on test workers
+  if (project.findProperty('compactHeaders') != 'false') {
+    jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
+  }
+
+  // Optional GC logging when profiling is active or enabled via -PtestGcLog=true
+  if (project.findProperty('testGcLog') == 'true' || System.getenv('GRADLE_PROFILE') == 'true') {
+    jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
+  }
+
+  // Legacy Jackson C2 exclusion workaround (retired in Java 25; configurable if needed)
+  if (project.findProperty('legacyJacksonC2Workaround') == 'true') {
+    jvmArgs '-XX:CompileCommand=quiet'
+    jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'
+  }
   // Docker Desktop 29 (Engine API 1.54) rejects docker-java's older default API version.
   systemProperty 'api.version', System.getProperty('api.version', '1.40')
 
