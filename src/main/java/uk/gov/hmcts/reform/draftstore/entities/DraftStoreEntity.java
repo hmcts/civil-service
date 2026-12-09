@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.draftstore.DraftType;
@@ -19,10 +20,16 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * {@link DynamicUpdate}: an UPDATE writes only the columns this request changed. Submission claims, case
+ * links and expiry changes are written by targeted UPDATEs in their own transactions. Writing every column
+ * back would undo one of those that committed after this request loaded the draft.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@DynamicUpdate
 @Table(name = "draft_store", schema = "dbs")
 public class DraftStoreEntity {
 

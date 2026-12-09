@@ -138,6 +138,28 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         @Param("updatedAt") OffsetDateTime updatedAt
     );
 
+    /**
+     * Links the draft to the case in the caller's transaction unless it is linked to a different case. A draft
+     * already linked to this case matches too, so a request that loses a race to link the same case still
+     * succeeds. It leaves the persistence context alone, because the caller goes on to update the draft it
+     * loaded.
+     */
+    @Modifying
+    @Query("""
+        UPDATE DraftStoreEntity d
+        SET d.caseId = :caseId
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+          AND (d.caseId IS NULL OR d.caseId = :caseId)
+        """)
+    int linkCaseIdUnlessLinkedElsewhere(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType,
+        @Param("caseId") String caseId
+    );
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
         UPDATE DraftStoreEntity d
