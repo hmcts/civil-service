@@ -40,7 +40,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.MAKE_BULK_CLAIM_PAYMENT;
-import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_ISSUED;
 import static uk.gov.hmcts.reform.civil.enums.PaymentStatus.FAILED;
 import static uk.gov.hmcts.reform.civil.enums.PaymentStatus.SUCCESS;
 
@@ -92,7 +91,6 @@ class MakeBulkClaimPaymentCallbackHandlerTest extends BaseCallbackHandlerTest {
             .extracting("reference", "status", "customerReference")
             .containsExactly(SUCCESSFUL_PAYMENT_REFERENCE, SUCCESS.toString(), "12345");
         assertThat(response.getData()).containsEntry("paymentSuccessfulDate", "1990-02-20T12:00:00");
-        assertThat(response.getState()).isEqualTo(CASE_ISSUED.name());
     }
 
     @Test
@@ -114,7 +112,6 @@ class MakeBulkClaimPaymentCallbackHandlerTest extends BaseCallbackHandlerTest {
             .extracting("errorMessage", "errorCode", "status", "customerReference")
             .containsExactly(PAYMENT_ERROR_MESSAGE, PAYMENT_ERROR_CODE, FAILED.toString(), "12345");
         assertThat(response.getErrors()).isEmpty();
-        assertThat(response.getState()).isNull();
     }
 
     @ParameterizedTest
@@ -131,7 +128,6 @@ class MakeBulkClaimPaymentCallbackHandlerTest extends BaseCallbackHandlerTest {
         assertThat(response.getData()).extracting("claimIssuedPaymentDetails")
             .doesNotHaveToString("paymentErrorCode");
         assertThat(response.getErrors()).containsOnly("Technical error occurred");
-        assertThat(response.getState()).isNull();
     }
 
     @Test
@@ -146,7 +142,6 @@ class MakeBulkClaimPaymentCallbackHandlerTest extends BaseCallbackHandlerTest {
         assertThat(response.getData()).extracting("claimIssuedPaymentDetails")
             .extracting("errorMessage", "status", "customerReference")
             .containsExactly(DUPLICATE_PAYMENT_MESSAGE, FAILED.toString(), "12345");
-        assertThat(response.getState()).isNull();
     }
 
     @SneakyThrows

@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.enums.FeeType;
@@ -65,6 +66,17 @@ public class PaymentRequestUpdateCallbackService {
 
             CaseData caseData = caseDetailsConverter.toCaseData(caseDetails);
 
+            // Bulk/SDT: MAKE_BULK_CLAIM_PAYMENT already records SUCCESS; after-payment Camunda is started
+            // by TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT. Skipping the Paid webhook avoids a duplicate start.
+            if (isBulkClaimIssuePaymentAlreadyComplete(caseData, feeType)) {
+                log.info(
+                    "Skipping CLAIMISSUED payment webhook for SDT bulk case {} (sdtRequestId={}, payment already SUCCESS)",
+                    caseId,
+                    caseData.getSdtRequestIdFromSdt()
+                );
+                return;
+            }
+
             if ((caseData.isLipvLipOneVOne() && isPaymentUpdateValid(
                 feeType,
                 caseData
@@ -72,6 +84,14 @@ public class PaymentRequestUpdateCallbackService {
                 handlePaymentUpdate(dto, caseData, feeType);
             }
         }
+    }
+
+    private boolean isBulkClaimIssuePaymentAlreadyComplete(CaseData caseData, FeeType feeType) {
+        if (feeType != FeeType.CLAIMISSUED || StringUtils.isBlank(caseData.getSdtRequestIdFromSdt())) {
+            return false;
+        }
+        PaymentDetails claimIssuePayment = caseData.getClaimIssuedPaymentDetails();
+        return claimIssuePayment != null && claimIssuePayment.getStatus() == PaymentStatus.SUCCESS;
     }
 
     private void handlePaymentUpdate(ServiceRequestUpdateDto dto, CaseData caseData, FeeType feeType) {

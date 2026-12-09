@@ -28,6 +28,8 @@ public class CreateClaimServiceRequestTest extends BpmnBaseTest {
     // bulk payment
     public static final String MAKE_BULK_CLAIM_PAYMENT = "MAKE_BULK_CLAIM_PAYMENT";
     private static final String MAKE_BULK_PAYMENT_ACTIVITY_ID = "makeBulkClaimPayment";
+    public static final String TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT = "TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT";
+    private static final String TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT_ACTIVITY_ID = "triggerBulkClaimSpecAfterPayment";
 
     enum FlowState {
         CLAIM_ISSUED_PAYMENT_FAILED,
@@ -213,9 +215,12 @@ public class CreateClaimServiceRequestTest extends BpmnBaseTest {
         //make Bulk payment
         completeBulkPayment(variables);
 
-        //end business process
+        //end business process (bulk path)
         ExternalTask endBusinessProcess = assertNextExternalTask(END_BUSINESS_PROCESS);
         completeBusinessProcess(endBusinessProcess);
+
+        // trigger sealed claim + notifications via CREATE_CLAIM_SPEC_AFTER_PAYMENT
+        completeTriggerBulkClaimSpecAfterPayment(variables);
 
         assertNoExternalTasksLeft();
     }
@@ -238,6 +243,17 @@ public class CreateClaimServiceRequestTest extends BpmnBaseTest {
             PROCESS_CASE_EVENT,
             MAKE_BULK_CLAIM_PAYMENT,
             MAKE_BULK_PAYMENT_ACTIVITY_ID,
+            variables
+        );
+    }
+
+    private void completeTriggerBulkClaimSpecAfterPayment(VariableMap variables) {
+        ExternalTask triggerAfterPayment = assertNextExternalTask(PROCESS_CASE_EVENT);
+        assertCompleteExternalTask(
+            triggerAfterPayment,
+            PROCESS_CASE_EVENT,
+            TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT,
+            TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT_ACTIVITY_ID,
             variables
         );
     }

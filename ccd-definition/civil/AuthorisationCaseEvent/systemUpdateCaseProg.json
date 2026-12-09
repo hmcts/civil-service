@@ -80,6 +80,12 @@
   },
   {
     "CaseTypeID": "CIVIL",
+    "CaseEventID": "TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT",
+    "UserRole": "caseworker-civil-systemupdate",
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "CIVIL",
     "CaseEventID": "NOTIFY_APPLICANT_SOLICITOR1_FOR_BUNDLE_CREATED",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"

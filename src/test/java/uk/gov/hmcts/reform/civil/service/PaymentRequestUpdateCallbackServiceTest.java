@@ -10,8 +10,10 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.enums.FeeType;
+import uk.gov.hmcts.reform.civil.enums.PaymentStatus;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.PaymentDetails;
 import uk.gov.hmcts.reform.civil.model.ServiceRequestUpdateDto;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.payments.client.models.PaymentDto;
@@ -20,6 +22,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,6 +99,44 @@ class PaymentRequestUpdateCallbackServiceTest {
 
         verify(retryService).updatePaymentStatus(
             FeeType.HEARING,
+            CASE_ID.toString(),
+            caseData
+        );
+    }
+
+    @Test
+    void shouldSkipClaimIssuedUpdate_whenSdtBulkPaymentAlreadySuccessful() {
+        CaseData caseData = CaseDataBuilder.builder().receiveUpdatePaymentRequest().build();
+        caseData.setSdtRequestIdFromSdt("G1-POC-001");
+        caseData.setClaimIssuedPaymentDetails(new PaymentDetails()
+                                                  .setStatus(PaymentStatus.SUCCESS)
+                                                  .setReference("RC-1234"));
+        CaseDetails caseDetails = buildCaseDetails(caseData);
+
+        when(coreCaseDataService.getCase(CASE_ID)).thenReturn(caseDetails);
+        when(caseDetailsConverter.toCaseData(caseDetails)).thenReturn(caseData);
+
+        service.processCallback(buildServiceDto(PAID), FeeType.CLAIMISSUED.name());
+
+        verify(coreCaseDataService).getCase(CASE_ID);
+        verifyNoMoreInteractions(retryService);
+    }
+
+    @Test
+    void shouldProcessClaimIssuedUpdate_whenNotSdtBulkClaim() {
+        CaseData caseData = CaseDataBuilder.builder().receiveUpdatePaymentRequest().build();
+        caseData.setClaimIssuedPaymentDetails(new PaymentDetails().setStatus(PaymentStatus.FAILED));
+        CaseDetails caseDetails = buildCaseDetails(caseData);
+
+        when(coreCaseDataService.getCase(CASE_ID)).thenReturn(caseDetails);
+        when(caseDetailsConverter.toCaseData(caseDetails)).thenReturn(caseData);
+        when(retryService.updateCaseDataWithPaymentDetails(any(), any(), any(), any()))
+            .thenAnswer(invocation -> invocation.getArgument(1));
+
+        service.processCallback(buildServiceDto(PAID), FeeType.CLAIMISSUED.name());
+
+        verify(retryService).updatePaymentStatus(
+            FeeType.CLAIMISSUED,
             CASE_ID.toString(),
             caseData
         );
