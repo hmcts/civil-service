@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.Event;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.ccd.document.am.model.Document;
-import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
@@ -23,7 +22,6 @@ import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeep;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeepCollection;
 import uk.gov.hmcts.reform.civil.model.genapplication.CaseLink;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
-import uk.gov.hmcts.reform.civil.service.UserService;
 
 import feign.FeignException;
 
@@ -67,21 +65,16 @@ public class DocumentRemovalService {
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
-                                  CoreCaseDataService coreCaseDataService, UserService userService,
-                                  SystemUpdateUserConfiguration userConfig,
+                                  CoreCaseDataService coreCaseDataService,
                                   @Value("${docStore.doc.removal.enabled:false}") boolean docStoreRemovalEnabled) {
         this.objectMapper = objectMapper;
         this.documentManagementService = documentManagementService;
         this.coreCaseDataService = coreCaseDataService;
-        this.userService = userService;
-        this.userConfig = userConfig;
         this.docStoreRemovalEnabled = docStoreRemovalEnabled;
     }
 
     private final DocumentManagementService documentManagementService;
     private final CoreCaseDataService coreCaseDataService;
-    private final UserService userService;
-    private final SystemUpdateUserConfiguration userConfig;
 
     @Value("${docStore.doc.removal.enabled:false}")
     private final boolean docStoreRemovalEnabled;
@@ -96,7 +89,7 @@ public class DocumentRemovalService {
         return buildCaseDocumentList(documentNodes);
     }
 
-    public DocumentRemovalCaseDataDTO removeDocuments(CaseData caseData, Long caseId, String userAuthorisation) {
+    public DocumentRemovalCaseDataDTO removeDocuments(CaseData caseData, Long caseId) {
         List<DocumentToKeepCollection> allExistingDocumentsList = getCaseDocumentsList(caseData);
 
         ArrayList<DocumentToKeepCollection> documentsUserWantsDeletedList = new ArrayList<>(allExistingDocumentsList);
@@ -277,8 +270,8 @@ public class DocumentRemovalService {
             return;
         }
         Set<String> recorded = new LinkedHashSet<>(removedDocumentUrls(caseDataJson));
-        ArrayNode list = caseDataJson.has(REMOVED_DOCUMENT_URLS) && caseDataJson.get(REMOVED_DOCUMENT_URLS).isArray()
-            ? (ArrayNode) caseDataJson.get(REMOVED_DOCUMENT_URLS) : caseDataJson.putArray(REMOVED_DOCUMENT_URLS);
+        JsonNode existing = caseDataJson.get(REMOVED_DOCUMENT_URLS);
+        ArrayNode list = existing instanceof ArrayNode array ? array : caseDataJson.putArray(REMOVED_DOCUMENT_URLS);
         removed.stream().map(document -> document.getValue().getCaseDocumentToKeep().getDocumentUrl())
             .filter(Objects::nonNull).filter(recorded::add)
             .forEach(url -> list.addObject().put("id", UUID.randomUUID().toString()).put(VALUE_KEY, url));
@@ -305,8 +298,10 @@ public class DocumentRemovalService {
     private static String describe(DocumentToKeep document) {
         String name = document.getCaseDocumentToKeep().getDocumentFilename();
         String url = document.getCaseDocumentToKeep().getDocumentUrl();
-        String id = document.getDocumentId() != null ? document.getDocumentId()
-            : url == null ? "unknown" : url.substring(url.lastIndexOf('/') + 1);
+        String id = document.getDocumentId();
+        if (id == null) {
+            id = url == null ? "unknown" : url.substring(url.lastIndexOf('/') + 1);
+        }
         return format("%s (%s)", name, id);
     }
 
@@ -383,7 +378,7 @@ public class DocumentRemovalService {
             // same token as the delete below, so the check can never block a delete the caseworker is allowed
             Document stored = documentManagementService.getDocumentMetaData(userAuthorisation, documentUrl);
             metadata = stored == null || stored.metadata == null ? Map.of() : stored.metadata;
-        } catch (DocumentNotFoundException e) {
+        } catch (DocumentNotFoundException _) {
             log.info("Document {} removed from case {} is already gone from the document store", documentUrl, caseId);
             return;
         } catch (RuntimeException e) {
@@ -461,10 +456,6 @@ public class DocumentRemovalService {
             List<DocumentToKeep> affected = listed.isEmpty() ? removed : listed;
             return affected.stream().map(DocumentRemovalService::describe).toList();
         }
-    }
-
-    private String systemUpdateUserToken() {
-        return userService.getAccessToken(userConfig.getUserName(), userConfig.getPassword());
     }
 
     private void deleteDocument(DocumentToKeep documentToKeep, String authorisationToken) {

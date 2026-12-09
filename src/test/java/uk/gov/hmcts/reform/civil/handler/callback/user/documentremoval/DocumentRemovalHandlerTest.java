@@ -125,8 +125,8 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
             documentRemovalCaseDataDTO.setCaseData(caseData);
             documentRemovalCaseDataDTO.setDocumentsMarkedForDelete(new ArrayList<>());
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
@@ -161,7 +161,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
@@ -213,7 +213,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
 
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 

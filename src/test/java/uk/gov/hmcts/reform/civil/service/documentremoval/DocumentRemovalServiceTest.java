@@ -19,9 +19,7 @@ import org.mockito.ArgumentCaptor;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
-import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
-import uk.gov.hmcts.reform.civil.service.UserService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -79,10 +77,6 @@ class DocumentRemovalServiceTest {
     private DocumentManagementService documentManagementService;
     @Mock
     private CoreCaseDataService coreCaseDataService;
-    @Mock
-    private UserService userService;
-    @Mock
-    private SystemUpdateUserConfiguration userConfig;
     private ObjectMapper objectMapper;
 
     @BeforeEach
@@ -96,7 +90,7 @@ class DocumentRemovalServiceTest {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
         documentRemovalService = new DocumentRemovalService(
-            objectMapper, documentManagementService, coreCaseDataService, userService, userConfig, true);
+            objectMapper, documentManagementService, coreCaseDataService, true);
     }
 
     private CaseDocument buildCaseDocument(String url, String fileName, String binaryUrl, String uploadTimeStamp, String createdBy) {
@@ -328,7 +322,7 @@ class DocumentRemovalServiceTest {
             CaseData caseData = CaseData.builder()
                 .allPartyNames("Some Name")
                 .build();
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(caseData.getAllPartyNames(), result.getCaseData().getAllPartyNames());
             assertNull(result.getCaseData().getDocumentToKeepCollection());
@@ -349,7 +343,7 @@ class DocumentRemovalServiceTest {
                             "https://example2.com/456", "Respondent1 Generated Response Doc.pdf", "https://example2.com/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
             assertNotNull(result.getCaseData().getRespondent1GeneratedResponseDocument());
@@ -368,7 +362,7 @@ class DocumentRemovalServiceTest {
                 .documentToKeepCollection(List.of())
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertThat(result.getCaseData().getRemovedDocumentUrls()).extracting(Element::getValue)
                 .containsExactly("https://earlier.com/9", "https://example1.com/123");
@@ -387,7 +381,7 @@ class DocumentRemovalServiceTest {
                         .setCaseDocumentToKeep(buildCaseDocumentToKeep(sharedUrl, "Same file.pdf", sharedUrl + "/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertNotNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
             assertNotNull(result.getCaseData().getRespondent1GeneratedResponseDocument().getDocumentLink());
@@ -418,7 +412,7 @@ class DocumentRemovalServiceTest {
                                 buildCaseDocumentToKeep("https://example2.com/456", "Form-D.pdf", "https://example2.com/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(2, result.getCaseData().getClaimantResponseDocuments().size());
             assertNull(result.getCaseData().getDocumentToKeepCollection());
@@ -443,7 +437,7 @@ class DocumentRemovalServiceTest {
                                 buildCaseDocumentToKeep("https://example1.com/123", "Form-C.pdf", "https://example1.com/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(1, result.getCaseData().getClaimantResponseDocuments().size());
             assertEquals("Form-C.pdf", result.getCaseData().getClaimantResponseDocuments().get(0).getValue().getDocumentLink().getDocumentFileName());
@@ -474,7 +468,7 @@ class DocumentRemovalServiceTest {
                             buildCaseDocumentToKeep("https://example2.com/456", "Additional Hearing Doc.pdf", "https://example2.com/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(1, result.getCaseData().getDocumentAndNameToAdd().size());
             assertEquals("Additional Hearing Doc.pdf",
@@ -497,7 +491,7 @@ class DocumentRemovalServiceTest {
                             "https://example2.com/456", "Respondent1 Generated Response Doc.pdf", "https://example2.com/binary", null)))))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(1, result.getDocumentsMarkedForDelete().size());
             assertEquals("123", result.getDocumentsMarkedForDelete().get(0).getDocumentId());
@@ -531,7 +525,7 @@ class DocumentRemovalServiceTest {
                     "https://example1.com/456", "Respondent1 Generated Response Doc.pdf", "https://example2.com/binary", null, "Civil"))
                 .build();
 
-            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L);
 
             assertEquals(1, result.getDocumentsMarkedForDelete().size());
             assertEquals("1234", result.getDocumentsMarkedForDelete().get(0).getDocumentId());
@@ -545,7 +539,7 @@ class DocumentRemovalServiceTest {
         @Test
         void shouldOnlyRemoveTheReferenceAndNotDeleteBeforeTheEventCommits() {
             DocumentRemovalCaseDataDTO result =
-                documentRemovalService.removeDocuments(caseWithDecisionDocument(), CASE_ID, "Auth");
+                documentRemovalService.removeDocuments(caseWithDecisionDocument(), CASE_ID);
 
             assertNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
             verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
@@ -659,7 +653,7 @@ class DocumentRemovalServiceTest {
         @Test
         void shouldStillUpdateApplicationsWhenDocumentStoreRemovalIsDisabled() {
             DocumentRemovalService disabled = new DocumentRemovalService(
-                objectMapper, documentManagementService, coreCaseDataService, userService, userConfig, false);
+                objectMapper, documentManagementService, coreCaseDataService, false);
             givenApplication("888", new HashMap<>(Map.of("gaAddlDoc", List.of(listElement("1", URL)))));
 
             assertThat(disabled.purgeRemovedDocuments(caseWithDecisionDocument(), claimLinkedTo("888"), CASE_ID, "Auth")).isEmpty();

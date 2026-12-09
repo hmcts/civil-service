@@ -111,8 +111,7 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             documentManagementService,
             userService,
             userConfig,
-            new DocumentRemovalService(objectMapper, documentManagementService, coreCaseDataService, userService,
-                                       userConfig, false)
+            new DocumentRemovalService(objectMapper, documentManagementService, coreCaseDataService, false)
         );
     }
 

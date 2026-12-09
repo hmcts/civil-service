@@ -94,12 +94,11 @@ public class DocumentRemovalHandler extends CallbackHandler {
 
     private CallbackResponse removeDocuments(CallbackParams params) {
         CaseData caseData = params.getCaseData();
-        String authToken = params.getParams().get(BEARER_TOKEN).toString();
         log.info("Invoking event document removal about to submit callback for Case ID: {}",
             caseData.getCcdCaseReference());
 
         DocumentRemovalCaseDataDTO documentRemovalCaseDataDTO =
-            documentRemovalService.removeDocuments(caseData, caseData.getCcdCaseReference(), authToken);
+            documentRemovalService.removeDocuments(caseData, caseData.getCcdCaseReference());
 
         return AboutToStartOrSubmitCallbackResponse.builder()
             .data(documentRemovalCaseDataDTO.getCaseData().toMap(mapper))

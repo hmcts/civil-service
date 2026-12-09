@@ -450,7 +450,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         try {
             documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
             return false;
-        } catch (DocumentNotFoundException e) {
+        } catch (DocumentNotFoundException _) {
             log.error("Not adding document {} from general application {} to the parent case: it no longer exists "
                 + "in the document store", documentUrl, gaCaseReference);
             return true;
