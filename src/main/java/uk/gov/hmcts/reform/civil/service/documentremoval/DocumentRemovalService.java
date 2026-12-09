@@ -266,7 +266,7 @@ public class DocumentRemovalService {
      * them, for example between this event committing and the applications being cleaned in the submitted callback.
      */
     private void recordRemovedUrls(ObjectNode caseDataJson, List<DocumentToKeepCollection> removed) {
-        if (removed.isEmpty()) {
+        if (caseDataJson == null || removed.isEmpty()) {
             return;
         }
         Set<String> recorded = new LinkedHashSet<>(removedDocumentUrls(caseDataJson));
