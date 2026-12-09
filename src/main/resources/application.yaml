@@ -784,6 +784,9 @@ launchdarkly:
 testing:
   support:
     enabled: ${TESTING_SUPPORT_ENABLED:false}
+    notifications:
+      retention-hours: ${NOTIFICATION_AUDIT_RETENTION_HOURS:24}
+      cleanup-cron: ${NOTIFICATION_AUDIT_CLEANUP_CRON:0 */15 * * * *}
 
 exit-survey:
   applicant-link: https://www.smartsurvey.co.uk/s/CivilDamages_ExitSurvey_Claimant/
