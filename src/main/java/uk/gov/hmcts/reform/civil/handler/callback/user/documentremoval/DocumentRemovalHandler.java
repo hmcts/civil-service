@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Map;
 
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
@@ -67,7 +68,8 @@ public class DocumentRemovalHandler extends CallbackHandler {
         return SubmittedCallbackResponse.builder()
             .confirmationHeader("# Some documents were not fully removed")
             .confirmationBody("The following documents were removed from this case but could not be deleted from "
-                + "the document store or from a general application: " + String.join(", ", notFullyRemoved)
+                + "the document store or from a general application: "
+                + notFullyRemoved.stream().map(DocumentRemovalHandler::escapeMarkdown).collect(Collectors.joining(", "))
                 + ". Raise this with the Civil support team so they can be removed.")
             .build();
     }
@@ -125,4 +127,10 @@ public class DocumentRemovalHandler extends CallbackHandler {
         return warnings;
     }
 
+    /**
+     * File names are user supplied and the confirmation body is rendered as markdown.
+     */
+    static String escapeMarkdown(String text) {
+        return text == null ? "" : text.replaceAll("([\\\\`*_{}\\[\\]()#+\\-.!|<>~])", "\\\\$1");
+    }
 }

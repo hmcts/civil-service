@@ -359,6 +359,43 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
+        void shouldRecordTheRemovedUrlsOnTheClaim() {
+            CaseData caseData = CaseData.builder()
+                .ccdCaseReference(CASE_ID)
+                .decisionOnReconsiderationDocument(buildCaseDocument(
+                    "https://example1.com/123", "Decision.pdf", "https://example1.com/binary", null, "user"))
+                .removedDocumentUrls(List.of(new Element<String>().setId(UUID.randomUUID()).setValue("https://earlier.com/9")))
+                .documentToKeepCollection(List.of())
+                .build();
+
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+
+            assertThat(result.getCaseData().getRemovedDocumentUrls()).extracting(Element::getValue)
+                .containsExactly("https://earlier.com/9", "https://example1.com/123");
+        }
+
+        @Test
+        void shouldNotRemoveADocumentTheCaseworkerKeptUnderAnotherField() {
+            String sharedUrl = "https://example1.com/123";
+            CaseData caseData = CaseData.builder()
+                .ccdCaseReference(CASE_ID)
+                .decisionOnReconsiderationDocument(buildCaseDocument(sharedUrl, "Decision.pdf", sharedUrl + "/binary", null, "user"))
+                .respondent1GeneratedResponseDocument(buildCaseDocument(sharedUrl, "Same file.pdf", sharedUrl + "/binary", null, "user"))
+                .documentToKeepCollection(List.of(new DocumentToKeepCollection()
+                    .setValue(new DocumentToKeep()
+                        .setDocumentId("123")
+                        .setCaseDocumentToKeep(buildCaseDocumentToKeep(sharedUrl, "Same file.pdf", sharedUrl + "/binary", null)))))
+                .build();
+
+            DocumentRemovalCaseDataDTO result = documentRemovalService.removeDocuments(caseData, 1L, "Auth");
+
+            assertNotNull(result.getCaseData().getDecisionOnReconsiderationDocument().getDocumentLink());
+            assertNotNull(result.getCaseData().getRespondent1GeneratedResponseDocument().getDocumentLink());
+            assertThat(result.getDocumentsMarkedForDelete()).isEmpty();
+            assertThat(result.getCaseData().getRemovedDocumentUrls()).isNull();
+        }
+
+        @Test
         void testRemoveDocuments_KeepAllDocuments() {
 
             List<Element<CaseDocument>> claimantResponseDocuments = new ArrayList<>();
@@ -575,7 +612,6 @@ class DocumentRemovalServiceTest {
                 .decisionOnReconsiderationDocument(buildCaseDocument(URL, "Decision.pdf", URL + "/binary", null, "user"))
                 .respondent1GeneratedResponseDocument(buildCaseDocument(OTHER_URL, "Response.pdf", OTHER_URL + "/binary", null, "user"))
                 .build();
-            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
             Map<String, Object> gaData = new HashMap<>();
             gaData.put("gaAddlDoc", List.of(listElement("1", URL), listElement("2", OTHER_URL)));
             givenApplication("888", gaData);
@@ -605,14 +641,13 @@ class DocumentRemovalServiceTest {
             when(coreCaseDataService.startGeneralApplicationUpdate("888", UPDATE_CASE_DATA))
                 .thenThrow(new IllegalStateException("CCD unavailable"));
 
-            assertThat(purge(claimLinkedTo("888"))).containsExactly("Decision.pdf");
+            assertThat(purge(claimLinkedTo("888"))).singleElement().asString().startsWith("Decision.pdf (");
             verify(documentManagementService).deleteDocument("Auth", URL);
         }
 
         @Test
         void shouldStillUpdateApplicationsWhenTheFileIsAlreadyGone() {
-            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
-            when(documentManagementService.getDocumentMetaData("system-token", URL))
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
                 .thenThrow(new DocumentNotFoundException(URL, null));
             givenApplication("888", new HashMap<>(Map.of("gaAddlDoc", List.of(listElement("1", URL)))));
 
@@ -642,13 +677,12 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
-        void shouldReportADocumentWhoseOwnerCannotBeRead() {
-            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
-            when(documentManagementService.getDocumentMetaData("system-token", URL))
+        void shouldStillDeleteWhenTheOwnerCannotBeRead() {
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
                 .thenThrow(new IllegalStateException("CDAM unavailable"));
 
-            assertThat(purge(claimWithoutApplications())).containsExactly("Decision.pdf");
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+            assertThat(purge(claimWithoutApplications())).isEmpty();
+            verify(documentManagementService).deleteDocument("Auth", URL);
         }
 
         @Test
@@ -657,7 +691,7 @@ class DocumentRemovalServiceTest {
             doThrow(new DocumentDownloadException(URL, new RuntimeException("server error")))
                 .when(documentManagementService).deleteDocument(anyString(), anyString());
 
-            assertThat(purge(claimWithoutApplications())).containsExactly("Decision.pdf");
+            assertThat(purge(claimWithoutApplications())).singleElement().asString().startsWith("Decision.pdf (");
         }
 
         @Test
@@ -710,8 +744,7 @@ class DocumentRemovalServiceTest {
         }
 
         private void givenMetadata(String caseId, String caseTypeId) {
-            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
-            when(documentManagementService.getDocumentMetaData("system-token", URL))
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
                 .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
                                 .metadata(Map.of("case_id", caseId, "case_type_id", caseTypeId)).build());
         }

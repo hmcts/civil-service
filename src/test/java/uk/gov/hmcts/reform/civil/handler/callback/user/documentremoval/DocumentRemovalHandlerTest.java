@@ -252,12 +252,12 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
             CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
             caseData.setCcdCaseReference(Long.valueOf(caseId));
             when(documentRemovalService.purgeRemovedDocuments(any(), any(), anyLong(), anyString()))
-                .thenReturn(List.of("Witness statement.pdf"));
+                .thenReturn(List.of("Witness_statement*.pdf (abc-123)"));
 
             var response = (SubmittedCallbackResponse) handler.handle(callbackParamsOf(caseData, SUBMITTED));
 
             assertThat(response.getConfirmationHeader()).contains("not fully removed");
-            assertThat(response.getConfirmationBody()).contains("Witness statement.pdf");
+            assertThat(response.getConfirmationBody()).contains("Witness\\_statement\\*\\.pdf \\(abc\\-123\\)");
         }
     }
 }

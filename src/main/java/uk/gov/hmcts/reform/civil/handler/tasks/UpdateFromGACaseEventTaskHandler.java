@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GADetailsRespondentSol;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 import uk.gov.hmcts.reform.civil.service.data.ExternalTaskInput;
 import uk.gov.hmcts.reform.civil.utils.CaseDataContentConverter;
 
@@ -35,6 +36,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -71,6 +73,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
     private final DocumentManagementService documentManagementService;
     private final UserService userService;
     private final SystemUpdateUserConfiguration userConfig;
+    private final DocumentRemovalService documentRemovalService;
 
     public UpdateFromGACaseEventTaskHandler(
         ExternalTaskCompletionService externalTaskCompletionService,
@@ -80,7 +83,8 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         ObjectMapper mapper,
         DocumentManagementService documentManagementService,
         UserService userService,
-        SystemUpdateUserConfiguration userConfig
+        SystemUpdateUserConfiguration userConfig,
+        DocumentRemovalService documentRemovalService
     ) {
         super(externalTaskCompletionService, eventProperties);
         this.coreCaseDataService = coreCaseDataService;
@@ -89,6 +93,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         this.documentManagementService = documentManagementService;
         this.userService = userService;
         this.userConfig = userConfig;
+        this.documentRemovalService = documentRemovalService;
     }
 
     @Override
@@ -161,7 +166,23 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             log.info("civilCaseData case Id {} and generalAppCaseData case Id {} ", civilCaseData.getCcdCaseReference(), generalAppCaseData.getCcdCaseReference());
             log.error(e.getMessage());
         }
-        return output;
+        return withoutRemovedDocuments(output, civilCaseData);
+    }
+
+    /**
+     * Never copies back a document that Remove document took off the claim. The application may still list it,
+     * for example when this sync runs before the submitted callback has cleaned the application, or if cleaning
+     * it failed; the claim's {@code removedDocumentUrls} is the record of what was removed.
+     */
+    protected Map<String, Object> withoutRemovedDocuments(Map<String, Object> output, CaseData civilCaseData) {
+        List<String> removedUrls = Optional.ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of())
+            .stream().map(Element::getValue).filter(Objects::nonNull).toList();
+        if (removedUrls.isEmpty()) {
+            return output;
+        }
+        log.info("Not copying {} document(s) removed with Remove document back to case {}", removedUrls.size(),
+            civilCaseData.getCcdCaseReference());
+        return documentRemovalService.removeDocumentUrls(output, removedUrls);
     }
 
     protected CaseData mergeBundle(CaseData generalAppCaseData) {

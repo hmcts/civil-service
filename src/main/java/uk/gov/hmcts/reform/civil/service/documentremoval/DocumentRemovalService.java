@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -62,6 +63,7 @@ public class DocumentRemovalService {
     protected static final String METADATA_CASE_ID = "case_id";
     protected static final String METADATA_CASE_TYPE_ID = "case_type_id";
     public static final String GA_DOCUMENTS_TO_REMOVE = "gaDocumentsToRemove";
+    public static final String REMOVED_DOCUMENT_URLS = "removedDocumentUrls";
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
@@ -100,6 +102,15 @@ public class DocumentRemovalService {
         ArrayList<DocumentToKeepCollection> documentsUserWantsDeletedList = new ArrayList<>(allExistingDocumentsList);
         Optional<List<DocumentToKeepCollection>> documentsUserWantsToKeepList = Optional.ofNullable(caseData.getDocumentToKeepCollection());
         documentsUserWantsToKeepList.ifPresent(documentsUserWantsDeletedList::removeAll);
+        // Removal works by URL, so a document listed under two fields would lose both references if one is removed
+        // and the other kept. Never remove a URL the caseworker kept anywhere.
+        Set<String> keptUrls = documentsUserWantsToKeepList.orElse(List.of()).stream()
+            .map(DocumentToKeepCollection::getValue).filter(Objects::nonNull)
+            .map(DocumentToKeep::getCaseDocumentToKeep).filter(Objects::nonNull)
+            .map(CaseDocumentToKeep::getDocumentUrl).filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        documentsUserWantsDeletedList.removeIf(document -> keptUrls.contains(
+            document.getValue().getCaseDocumentToKeep().getDocumentUrl()));
 
         // Only the references are removed here. This callback also runs for the warning pass, before the
         // caseworker confirms, so the document store and any general application are purged after the event
@@ -118,6 +129,7 @@ public class DocumentRemovalService {
             + "from CaseData JSON for case ID: %s", caseId));
 
         ((ObjectNode) caseDataJson).remove("documentToKeepCollection");
+        recordRemovedUrls((ObjectNode) caseDataJson, documentsUserWantsDeletedList);
         return new DocumentRemovalCaseDataDTO()
             .setDocumentsMarkedForDelete(documentsUserWantsDeletedList.stream()
                 .map(DocumentToKeepCollection::getValue)
@@ -255,6 +267,49 @@ public class DocumentRemovalService {
         return objectMapper.convertValue(json, new TypeReference<Map<String, Object>>() { });
     }
 
+    /**
+     * Appends the removed document URLs to the claim's {@code removedDocumentUrls}, so the general application
+     * sync ({@code UpdateFromGACaseEventTaskHandler}) never copies them back from an application that still lists
+     * them, for example between this event committing and the applications being cleaned in the submitted callback.
+     */
+    private void recordRemovedUrls(ObjectNode caseDataJson, List<DocumentToKeepCollection> removed) {
+        if (removed.isEmpty()) {
+            return;
+        }
+        Set<String> recorded = new LinkedHashSet<>(removedDocumentUrls(caseDataJson));
+        ArrayNode list = caseDataJson.has(REMOVED_DOCUMENT_URLS) && caseDataJson.get(REMOVED_DOCUMENT_URLS).isArray()
+            ? (ArrayNode) caseDataJson.get(REMOVED_DOCUMENT_URLS) : caseDataJson.putArray(REMOVED_DOCUMENT_URLS);
+        removed.stream().map(document -> document.getValue().getCaseDocumentToKeep().getDocumentUrl())
+            .filter(Objects::nonNull).filter(recorded::add)
+            .forEach(url -> list.addObject().put("id", UUID.randomUUID().toString()).put(VALUE_KEY, url));
+    }
+
+    /**
+     * The document URLs Remove document has taken off a claim, read from its {@code removedDocumentUrls}.
+     */
+    public static List<String> removedDocumentUrls(JsonNode caseDataJson) {
+        JsonNode list = caseDataJson == null ? null : caseDataJson.get(REMOVED_DOCUMENT_URLS);
+        if (list == null || !list.isArray()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>();
+        list.forEach(element -> {
+            JsonNode value = element.get(VALUE_KEY);
+            if (value != null && value.isTextual()) {
+                urls.add(value.asText());
+            }
+        });
+        return urls;
+    }
+
+    private static String describe(DocumentToKeep document) {
+        String name = document.getCaseDocumentToKeep().getDocumentFilename();
+        String url = document.getCaseDocumentToKeep().getDocumentUrl();
+        String id = document.getDocumentId() != null ? document.getDocumentId()
+            : url == null ? "unknown" : url.substring(url.lastIndexOf('/') + 1);
+        return format("%s (%s)", name, id);
+    }
+
     private boolean referencesDocument(JsonNode valueObject, String documentUrl) {
         Iterator<String> fieldNames = valueObject.fieldNames();
         while (fieldNames.hasNext()) {
@@ -301,7 +356,7 @@ public class DocumentRemovalService {
             return List.of();
         }
 
-        Set<String> notFullyRemoved = new LinkedHashSet<>();
+        Set<String> notFullyRemoved = new LinkedHashSet<>(); // "name (document id)", unique per document
         for (String generalApplicationId : linkedGeneralApplicationIds(caseData)) {
             notFullyRemoved.addAll(removeFromGeneralApplication(generalApplicationId, removed, caseId));
         }
@@ -314,7 +369,7 @@ public class DocumentRemovalService {
                 } catch (RuntimeException e) {
                     log.error("Document {} was removed from case {} but could not be deleted from the document store",
                         document.getCaseDocumentToKeep().getDocumentUrl(), caseId, e);
-                    notFullyRemoved.add(document.getCaseDocumentToKeep().getDocumentFilename());
+                    notFullyRemoved.add(describe(document));
                 }
             }
         }
@@ -325,11 +380,16 @@ public class DocumentRemovalService {
         String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
         Map<String, String> metadata;
         try {
-            Document stored = documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
+            // same token as the delete below, so the check can never block a delete the caseworker is allowed
+            Document stored = documentManagementService.getDocumentMetaData(userAuthorisation, documentUrl);
             metadata = stored == null || stored.metadata == null ? Map.of() : stored.metadata;
         } catch (DocumentNotFoundException e) {
             log.info("Document {} removed from case {} is already gone from the document store", documentUrl, caseId);
             return;
+        } catch (RuntimeException e) {
+            log.warn("Could not read the owner of document {} removed from case {}; deleting it as before", documentUrl,
+                caseId, e);
+            metadata = Map.of();
         }
         String ownerCaseId = metadata.get(METADATA_CASE_ID);
         if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))
@@ -399,7 +459,7 @@ public class DocumentRemovalService {
             log.error("Could not remove documents from general application {} (parent case {})",
                 generalApplicationId, parentCaseId, e);
             List<DocumentToKeep> affected = listed.isEmpty() ? removed : listed;
-            return affected.stream().map(document -> document.getCaseDocumentToKeep().getDocumentFilename()).toList();
+            return affected.stream().map(DocumentRemovalService::describe).toList();
         }
     }
 

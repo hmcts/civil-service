@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -51,10 +52,17 @@ public class UpdateGACaseStateCallbackHandler extends CallbackHandler  implement
 
         List<String> documentsToRemove = Optional.ofNullable(caseData.getGaDocumentsToRemove()).orElse(List.of())
             .stream().map(Element::getValue).filter(Objects::nonNull).toList();
-        caseData.setGaDocumentsToRemove(null);
-        Map<String, Object> data = caseData.toMap(objectMapper);
-        if (!documentsToRemove.isEmpty()) {
-            // CCD replaces the application's data with this response, so a field dropped here is cleared
+        Map<String, Object> data;
+        if (documentsToRemove.isEmpty()) {
+            caseData.setGaDocumentsToRemove(null);
+            data = caseData.toMap(objectMapper);
+        } else {
+            // CCD replaces the application's data with this response. Start from the data CCD sent, not from
+            // GeneralApplicationCaseData.toMap, which would leave out (and so wipe) any field the model does not
+            // carry or drops as empty.
+            data = new HashMap<>(callbackParams.getRequest().getCaseDetails().getData());
+            data.remove(DocumentRemovalService.GA_DOCUMENTS_TO_REMOVE);
+            data.remove("nextState");
             data = documentRemovalService.removeDocumentUrls(data, documentsToRemove);
             log.info("Removed {} document(s) from general application {}", documentsToRemove.size(),
                 caseData.getCcdCaseReference());

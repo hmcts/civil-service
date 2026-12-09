@@ -37,6 +37,7 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDetailsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationDetailsBuilder;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 
 import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Objects.requireNonNull;
@@ -109,7 +110,9 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             objectMapper,
             documentManagementService,
             userService,
-            userConfig
+            userConfig,
+            new DocumentRemovalService(objectMapper, documentManagementService, coreCaseDataService, userService,
+                                       userConfig, false)
         );
     }
 
@@ -372,6 +375,33 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
 
         assertThat(toUpdatedDocs).hasSize(1);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldNotCopyBackADocumentRemovedFromTheClaimWithRemoveDocument() {
+        Map<String, Object> removed = Map.of("documentLink", Map.of("document_url", "http://dm-store/documents/removed"));
+        Map<String, Object> kept = Map.of("documentLink", Map.of("document_url", "http://dm-store/documents/kept"));
+        Map<String, Object> output = new HashMap<>();
+        output.put("gaAddlDocStaff", List.of(Map.of("id", "1", "value", removed), Map.of("id", "2", "value", kept)));
+        output.put("gaAddlDocClaimant", List.of(Map.of("id", "3", "value", removed)));
+        CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+        civilCaseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+
+        Map<String, Object> result = handler.withoutRemovedDocuments(output, civilCaseData);
+
+        assertThat((List<Map<String, Object>>) result.get("gaAddlDocStaff"))
+            .extracting(element -> element.get("value")).containsExactly(kept);
+        assertThat((List<Object>) result.get("gaAddlDocClaimant")).isEmpty();
+    }
+
+    @Test
+    void shouldLeaveTheOutputAloneWhenNothingWasRemovedFromTheClaim() {
+        Map<String, Object> output = new HashMap<>(Map.of("gaAddlDocStaff", List.of()));
+
+        assertThat(handler.withoutRemovedDocuments(output, new CaseDataBuilder().atStateClaimDraft().build()))
+            .isSameAs(output);
     }
 
     @Test
