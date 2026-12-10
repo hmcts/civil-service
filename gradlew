@@ -220,7 +220,7 @@ fi
 case " $* $GRADLE_OPTS " in
     *"-Dorg.gradle.jvmargs="*) ;;
     *)
-        set -- "$@" "-Dorg.gradle.jvmargs=-Xmx4096m -Xlog:gc*,gc+phases=info:file=$APP_HOME/build/reports/gc-gradle.log:time,uptime,pid:filecount=3,filesize=20M"
+        set -- "$@" "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m -Xlog:gc*,gc+phases=info:file=$APP_HOME/build/reports/gc-gradle.log:time,uptime,pid:filecount=3,filesize=20M"
         ;;
 esac
 

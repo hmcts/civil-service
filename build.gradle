@@ -999,8 +999,24 @@ tasks.withType(Test).configureEach { t ->
     if (t.name != 'test') {
       jvmArgs '-Xshare:off'
     }
-    // Use Parallel GC for faster, short-lived test forks
-    jvmArgs '-XX:+UseParallelGC'
+
+    // Dynamic GC Selection for Experiment A (defaults to tuned parallel)
+    def gcChoice = project.findProperty('testGc') ?: 'parallel'
+    switch (gcChoice.toLowerCase()) {
+      case 'g1':
+        jvmArgs '-XX:+UseG1GC'
+        jvmArgs '-XX:ParallelGCThreads=2'
+        jvmArgs '-XX:ConcGCThreads=1'
+        jvmArgs '-XX:+UseStringDeduplication'
+        break
+      case 'zgc':
+        jvmArgs '-XX:+UseZGC'
+        break
+      default: // 'parallel'
+        jvmArgs '-XX:+UseParallelGC'
+        jvmArgs '-XX:ParallelGCThreads=2'
+        break
+    }
   }
 
   // Common configuration for all test tasks
@@ -1008,6 +1024,7 @@ tasks.withType(Test).configureEach { t ->
   // count in CI
   maxParallelForks = Runtime.runtime.availableProcessors() - 1 ?: 1
   minHeapSize = "256m"
+  jvmArgs '-XX:MetaspaceSize=256m'
   jvmArgs "-XX:MaxMetaspaceSize=512m"
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
   file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
