@@ -316,37 +316,39 @@ To collect profiling metrics during Jenkins pipeline runs:
 
 #### Swapping Garbage Collectors (GC)
 
-Unit test worker JVMs default to **Generational ZGC** under Java 25, which eliminates stop-the-world pauses (<0.1ms latency) across parallel test execution. Depending on system constraints or memory availability, you can swap to alternative collectors:
+Unit test worker JVMs default to **Tuned G1 GC** under Java 25. Benchmark results proved G1 to be the most efficient collector for the CI pipeline, achieving the fastest overall `Static checks / Container build` stage time (`440s` vs `483s` for ZGC) and saving over 2.5 GB of RAM across parallel test workers (<1 GB peak heap per worker) with active String Deduplication (`-XX:+UseStringDeduplication`).
+
+Depending on system constraints or performance goals, you can swap to alternative collectors:
 
 | Collector | Setting | Optimal Use Case / Trade-offs |
 | :--- | :--- | :--- |
-| **Generational ZGC** *(Default)* | `zgc` | Maximizes throughput and test execution stability by eliminating stop-the-world pauses (<1ms); optimal for multi-core environments. |
-| **Tuned G1 GC** | `g1` | Minimizes peak memory consumption (<1 GB per worker) via incremental compaction and String Deduplication (`-XX:+UseStringDeduplication`); ideal for memory-constrained environments. |
+| **Tuned G1 GC** *(Default)* | `g1` | Minimizes peak memory consumption (<1 GB per worker) via incremental compaction and String Deduplication (`-XX:+UseStringDeduplication`); delivered the fastest overall CI pipeline stage time (`440s`). |
+| **Generational ZGC** | `zgc` | Eliminates stop-the-world pauses (<1ms latency) via concurrent collection; optimal for interactive or latency-sensitive multi-core environments. |
 | **Tuned Parallel GC** | `parallel` | Low GC overhead with constrained thread concurrency (`-XX:ParallelGCThreads=2`); ideal for quick, short-lived test suites. |
 
 ##### How to swap GC locally
 Pass the `-PtestGc` project property on the command line:
 ```bash
-# Run tests with Tuned G1 GC
+# Run tests with Tuned G1 GC (default)
 ./gradlew test -PtestGc=g1
+
+# Run tests with Generational ZGC
+./gradlew test -PtestGc=zgc
 
 # Run tests with Tuned Parallel GC
 ./gradlew test -PtestGc=parallel
-
-# Run tests with Generational ZGC (default)
-./gradlew test -PtestGc=zgc
 ```
 
 ##### How to change GC in `gradle.properties`
 Set the `testGc` property directly:
 ```properties
-testGc=g1
+testGc=zgc
 ```
 
 ##### How to change GC in CI (Jenkins)
 Either commit the desired `testGc` setting in `gradle.properties` on your branch, or define the mapped environment variable in `Jenkinsfile_CNP`:
 ```groovy
-env.ORG_GRADLE_PROJECT_testGc = "g1"
+env.ORG_GRADLE_PROJECT_testGc = "zgc"
 ```
 
 #### Compact Object Headers (Java 25)

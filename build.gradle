@@ -1009,21 +1009,21 @@ tasks.withType(Test).configureEach { t ->
       jvmArgs '-Xshare:off'
     }
 
-    // Java 25 GC configuration for test forks (defaults to Generational ZGC, configurable via -PtestGc)
-    def gcChoice = project.findProperty('testGc') ?: 'zgc'
+    // Java 25 GC configuration for test forks (defaults to Tuned G1 GC, configurable via -PtestGc)
+    def gcChoice = project.findProperty('testGc') ?: 'g1'
     switch (gcChoice.toLowerCase()) {
       case 'parallel':
         jvmArgs '-XX:+UseParallelGC'
         jvmArgs '-XX:ParallelGCThreads=2'
         break
-      case 'g1':
+      case 'zgc':
+        jvmArgs '-XX:+UseZGC'
+        break
+      default: // 'g1'
         jvmArgs '-XX:+UseG1GC'
         jvmArgs '-XX:ParallelGCThreads=2'
         jvmArgs '-XX:ConcGCThreads=1'
         jvmArgs '-XX:+UseStringDeduplication'
-        break
-      default: // 'zgc'
-        jvmArgs '-XX:+UseZGC'
         break
     }
   }
