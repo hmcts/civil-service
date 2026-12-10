@@ -1,8 +1,13 @@
 name: CCD definition mirror
 
-# ccd-definition/civil and ccd-definition/generalapplication are a copy of hmcts/civil-ccd-definition at the
-# commit in ccd-definition/.source-sha (see ccd-definition/README.md). Nothing builds from the copy yet, so an
-# edit made here would be thrown away by CI without any error. This fails the PR instead.
+# Until ccd-definition/SOURCE_OF_TRUTH was added, ccd-definition/civil and ccd-definition/generalapplication were
+# a copy of hmcts/civil-ccd-definition at the commit in ccd-definition/.source-sha (see ccd-definition/README.md),
+# and nothing built from the copy. The mirror jobs failed any PR in which the copy stopped matching, or built
+# different spreadsheets from civil-ccd-definition's build.
+#
+# Once the file is on the branch a change is made against, this repo is the source of truth and definitions are
+# edited here, so only the specs run. The PR that adds the file is still compared, so the definitions it switches
+# to are exactly civil-ccd-definition's at .source-sha.
 
 on:
   pull_request:
@@ -35,8 +40,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mirror:
+    name: Is ccd-definition still a mirror
+    runs-on: ubuntu-latest
+    outputs:
+      enforce: ${{ steps.check.outputs.enforce }}
+    steps:
+      # A pull request checks out its merge commit, whose first parent is the base branch. A push or a manual run
+      # checks out a branch commit, whose first parent is the commit before it (master is squash-merged).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check for SOURCE_OF_TRUTH before this change
+        id: check
+        run: |
+          if ! git rev-parse --verify --quiet 'HEAD^1' > /dev/null; then
+            echo "::error::Could not read the commit before this change, so can't tell whether ccd-definition/ is still a mirror."
+            exit 1
+          fi
+          if git cat-file -e 'HEAD^1:ccd-definition/SOURCE_OF_TRUTH' 2> /dev/null; then
+            echo 'ccd-definition/SOURCE_OF_TRUTH is already here: civil-service is the source of truth, so the definitions are not compared with civil-ccd-definition.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'enforce=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enforce=true' >> "$GITHUB_OUTPUT"
+          fi
+
   matches-source:
     name: Mirror matches civil-ccd-definition
+    needs: mirror
+    if: needs.mirror.outputs.enforce == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -113,12 +147,13 @@ jobs:
 
   same-build:
     name: Build matches civil-ccd-definition
+    needs: mirror
+    if: needs.mirror.outputs.enforce == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       # Builds every environment's spreadsheets with civil-ccd-definition's build-release-ccd-definition.sh
       # and with bin/build-civil-xlsx-definitions.sh, from the same definitions, and fails if any differ.
-      # Until the cutover, change exclusion rules in civil-ccd-definition first, then here.
       - name: Compare the spreadsheets
         run: ./bin/compare-ccd-definition-builds.sh
