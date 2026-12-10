@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.POST_CLAIMANT_LIP_JBA_LETTER;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.JUDGMENT_BY_ADMISSION_CLAIMANT;
+import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.JUDGMENT_BY_ADMISSION_DEFENDANT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
@@ -99,6 +101,28 @@ class PostClaimantLipJbaLetterTest {
             List.of("Mr. John Rambo"),
             List.of("dj.pdf", "default_judgment_cover_letter.pdf")
         );
+    }
+
+    @Test
+    void shouldThrowNamingTheCase_whenClaimantJbaDocumentIsMissing() {
+        CaseDocument otherDocument = new CaseDocument();
+        otherDocument.setDocumentType(JUDGMENT_BY_ADMISSION_DEFENDANT);
+
+        CaseData caseData = CaseDataBuilder.builder().build();
+        caseData.setCcdCaseReference(1234L);
+        caseData.setApplicant1(new PartyBuilder().individual("John").build());
+        caseData.setSystemGeneratedCaseDocuments(List.of(element(otherDocument)));
+        caseData.setApplicant1Represented(NO);
+
+        CallbackParams callbackParams = CallbackParamsBuilder.builder()
+            .of(ABOUT_TO_SUBMIT, caseData)
+            .build();
+
+        assertThatThrownBy(() -> handler.handle(callbackParams))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("No JUDGMENT_BY_ADMISSION_CLAIMANT document in systemGeneratedCaseDocuments for case 1234");
+        verifyNoInteractions(bulkPrintService);
+        verifyNoInteractions(coverLetterService);
     }
 
     @Test
