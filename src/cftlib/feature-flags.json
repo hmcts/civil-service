@@ -1,0 +1,21 @@
+{
+  "bulk_claim_enabled": true,
+  "cam-enabled-for-case": true,
+  "case-progression-location-whitelist": false,
+  "cui-breathing-space": true,
+  "cui-draft-claim-database": true,
+  "cui-query-management": true,
+  "ea-courts-whitelisted-for-ga-lips": false,
+  "early-claim-termination": true,
+  "enableWelshForMainCase": true,
+  "hmcts-access-migration": false,
+  "is-dashboard-enabled-for-case": true,
+  "is-defendant-noc-online-for-case": true,
+  "isCjesServiceAvailable": false,
+  "isJOLiveFeedActive": true,
+  "judgment-buffer": true,
+  "link-defendant-testing-enabled": true,
+  "multi-or-intermediate-track": true,
+  "other-remedy-enabled": true,
+  "spring-scheduler-enabled": true
+}

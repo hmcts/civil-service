@@ -1221,6 +1221,8 @@ tasks.withType(CftlibExec).configureEach {
   environment 'CIVIL_CFTLIB_CAMUNDA_DIR', file('src/main/resources').path
   // The organisational roles civil's test users hold in AAT and preview, which the local users are given too.
   environment 'CIVIL_CFTLIB_ORG_ROLES_SCRIPT', file('bin/shared/add-org-roles-to-users.sh').path
+  // The feature flags this service reads in place of LaunchDarkly's, which tests can change.
+  environment 'CIVIL_CFTLIB_FEATURE_FLAGS', file('src/cftlib/feature-flags.json').path
   environment 'CIVIL_CFTLIB_WA_DMNS_DIR', System.getenv('CIVIL_WA_DMNS_DIR') ?: cftlibDir.get().dir('wa-dmn').asFile.path
 
   // This service

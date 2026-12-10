@@ -1,0 +1,62 @@
+name: cftlib tests
+
+# Runs src/cftlibTest against the local stack docs/cftlib.md describes: CCD, Camunda, work allocation and hearings,
+# with this service's business processes and civil-ccd-definition's master. It runs beside the Jenkins build, which
+# keeps the preview deployment and its Playwright tests.
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: cftlib-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  cftlib-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle') }}
+          restore-keys: ${{ runner.os }}-gradle-
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25.0.5+100000002.0.LTS
+      # cftlib's Docker images are in hmctsprod. The app registration is rse-cft-lib's shared ACR puller, which
+      # hmcts/azure-github-federation-config must list this repository under.
+      - name: Az CLI login
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43
+        with:
+          client-id: 7dbe3da2-315b-4937-bac6-3ab22a9c7b91
+          tenant-id: 531ff96d-0ae9-462a-8d2d-bec7c0b42082
+          allow-no-subscriptions: true
+      - name: ACR login
+        run: az acr login --name hmctsprod
+      - name: Run cftlib tests
+        run: ./gradlew cftlibTest
+      - name: Upload the stack's logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cftlib-tests-logs
+          path: |
+            build/cftlib/logs
+            build/reports
+          if-no-files-found: ignore
