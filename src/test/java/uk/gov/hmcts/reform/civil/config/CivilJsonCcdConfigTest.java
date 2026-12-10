@@ -11,7 +11,7 @@ import uk.gov.hmcts.ccd.sdk.config.CcdCaseDataMapperConfiguration;
 import uk.gov.hmcts.ccd.sdk.impl.json.JsonCallbackBridge;
 import uk.gov.hmcts.ccd.sdk.json.JsonCCDConfigSupport;
 import uk.gov.hmcts.reform.civil.callback.CallbackHandlerFactory;
-import uk.gov.hmcts.reform.civil.callback.DecentralisedCallbackHandler;
+import uk.gov.hmcts.reform.civil.controllers.CallbackController;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.service.http.HttpResponseHeadersService;
 
@@ -28,7 +28,7 @@ import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATI
 
 /**
  * Loads the CCD definition JSON the build packages, through the decentralised runtime and this service's
- * callback dispatcher, as an environment would.
+ * callback controller, as an environment would.
  */
 class CivilJsonCcdConfigTest {
 
@@ -67,11 +67,10 @@ class CivilJsonCcdConfigTest {
     private static ApplicationContextRunner context(String environment) {
         return new ApplicationContextRunner()
             .withUserConfiguration(CivilJsonCcdConfig.class, JsonCCDConfigSupport.class, JsonCallbackBridge.class)
-            .withBean(DecentralisedCallbackHandler.class, () -> new DecentralisedCallbackHandler(
+            .withBean(CallbackController.class, () -> new CallbackController(
                 mock(CallbackHandlerFactory.class),
                 mock(CaseDetailsConverter.class),
-                new HttpResponseHeadersService(new ObjectMapper()),
-                new ObjectMapper()
+                new HttpResponseHeadersService(new ObjectMapper())
             ))
             .withBean(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER, ObjectMapper.class, ObjectMapper::new)
             .withBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class,

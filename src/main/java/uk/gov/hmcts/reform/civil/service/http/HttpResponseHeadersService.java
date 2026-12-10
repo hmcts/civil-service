@@ -10,7 +10,6 @@ import uk.gov.hmcts.reform.civil.model.taskmanagement.ClientContext;
 import uk.gov.hmcts.reform.civil.model.taskmanagement.ClientContextWrapper;
 import uk.gov.hmcts.reform.civil.model.taskmanagement.Task;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Base64;
 import java.util.Optional;
 
@@ -22,11 +21,6 @@ public class HttpResponseHeadersService {
     public static final String CLIENT_CONTEXT = "client-context";
 
     private final ObjectMapper mapper;
-
-    public void addClientContextHeader(CallbackResponse callbackResponse, HttpServletResponse response) {
-        clientContextHeader(callbackResponse)
-            .ifPresent(encodedClientContext -> response.addHeader(CLIENT_CONTEXT, encodedClientContext));
-    }
 
     /**
      * The client-context header that asks ExUI to complete the WA task a submitted callback names, if it names one.

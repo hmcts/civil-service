@@ -13,18 +13,13 @@ import uk.gov.hmcts.reform.civil.model.taskmanagement.ClientContextWrapper;
 import uk.gov.hmcts.reform.civil.model.taskmanagement.Task;
 import uk.gov.hmcts.reform.civil.model.taskmanagement.UserTask;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Base64;
 import java.util.HashMap;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(SpringExtension.class)
@@ -42,8 +37,7 @@ class HttpResponseHeadersServiceTest {
     }
 
     @Test
-    void shouldAddClientContextHeaderWhenCallbackResponseIsCorrectType() {
-        HttpServletResponse mockedResponse = mock(HttpServletResponse.class);
+    void shouldGiveClientContextHeaderWhenCallbackResponseIsCorrectType() {
         String expectedEncodedContext = "ZXhwbGVjaXRseSBlbmNvZGVkIGNsaWVudCBjb250ZXh0";
         HttpResponseHeadersService headerSpyService = spy(responseHeadersService);
         when(headerSpyService.encodeClientContext(any(ClientContextWrapper.class)))
@@ -52,19 +46,14 @@ class HttpResponseHeadersServiceTest {
         TaskCompletionSubmittedCallbackResponse callbackResponse = new TaskCompletionSubmittedCallbackResponse()
             .setClientContext(buildClientContext().getClientContext());
 
-        headerSpyService.addClientContextHeader(callbackResponse, mockedResponse);
-
-        verify(mockedResponse).addHeader("client-context", expectedEncodedContext);
+        assertThat(headerSpyService.clientContextHeader(callbackResponse)).hasValue(expectedEncodedContext);
     }
 
     @Test
-    void shouldNotAddClientContextHeaderWhenCallbackResponseIsIncorrectType() {
-        HttpServletResponse mockedResponse = mock(HttpServletResponse.class);
+    void shouldGiveNoClientContextHeaderWhenCallbackResponseIsIncorrectType() {
         SubmittedCallbackResponse callbackResponse = SubmittedCallbackResponse.builder().build();
 
-        responseHeadersService.addClientContextHeader(callbackResponse, mockedResponse);
-
-        verify(mockedResponse, never()).addHeader(anyString(), anyString());
+        assertThat(responseHeadersService.clientContextHeader(callbackResponse)).isEmpty();
     }
 
     @Test

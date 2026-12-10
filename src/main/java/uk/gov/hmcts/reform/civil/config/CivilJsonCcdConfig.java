@@ -24,7 +24,7 @@ import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATI
 
 /**
  * Registers the CIVIL and GENERALAPPLICATION JSON definitions with the decentralised runtime, which runs their
- * about-to-submit and submitted callbacks through {@code DecentralisedCallbackHandler}. The build packages the
+ * about-to-submit and submitted callbacks by calling {@code CallbackController}. The build packages the
  * definitions from ccd-definition; this environment's files are picked by the patterns
  * {@code ccd-definition/exclusions.json} gives {@code civil.decentralised.definitions-environment}, as the spreadsheet
  * build does.
