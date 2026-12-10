@@ -18,8 +18,8 @@ plugins {
   id "org.flywaydb.flyway" version "13.13.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2594'
+  id 'hmcts.ccd.sdk' version '8.16.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2609'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -49,13 +49,13 @@ def versions = [
   swaggerAnnotations: '3.0.0',
   testcontainers    : '2.0.5',
   assertj           : '3.27.7',
-  azureCore         : '1.61.0',
-  azureCoreAmqp     : '2.13.0',
-  azureCoreHttpNetty: '1.17.0',
+  azureCore         : '1.62.0',
+  azureCoreAmqp     : '2.13.1',
+  azureCoreHttpNetty: '1.18.0',
   azureJson         : '1.5.1',
   azureServiceBus   : '7.19.1',
   cucumber          : '8.1.0',
-  elasticsearch     : '9.5.7',
+  elasticsearch     : '9.6.0',
   httpclient5       : '5.6.5',
   httpcore5         : '5.5',
   jackson           : '2.23.0',
@@ -64,11 +64,11 @@ def versions = [
   log4j             : '2.26.1',
   netty             : '4.2.21.Final',
   pdfbox            : '3.0.8',
-  plexusUtils       : '4.2.0',
+  plexusUtils       : '4.3.0',
   postgresql        : '42.7.15',
   protonJ           : '0.35.0',
-  tika              : '4.2.0',
-  tomcat            : '11.0.29',
+  tika              : '4.3.0',
+  tomcat            : '11.0.30',
   applicationInsights: '3.7.10',
   commonsLang3      : '3.22.0'
 ]
@@ -757,7 +757,7 @@ dependencies {
   implementation "org.camunda.bpm:camunda-external-task-client:${versions.camunda}"
   implementation "org.camunda.bpm:camunda-engine:${versions.camunda}"
   implementation "org.apiguardian:apiguardian-api:1.1.2"
-  implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
+  implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
   implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
