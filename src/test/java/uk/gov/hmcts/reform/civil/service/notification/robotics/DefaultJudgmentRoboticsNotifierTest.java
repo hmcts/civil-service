@@ -9,14 +9,8 @@ import uk.gov.hmcts.reform.civil.enums.CaseCategory;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.breathing.BreathingSpaceInfo;
-import uk.gov.hmcts.reform.civil.model.robotics.RoboticsCaseData;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
-import uk.gov.hmcts.reform.civil.service.robotics.JsonSchemaValidationService;
 import uk.gov.hmcts.reform.civil.service.robotics.RoboticsNotificationService;
-import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForUnspec;
-import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForSpec;
-
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,19 +18,12 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class DefaultJudgmentRoboticsNotifierTest {
 
     @Mock
     private RoboticsNotificationService roboticsNotificationService;
-    @Mock
-    private JsonSchemaValidationService jsonSchemaValidationService;
-    @Mock
-    private RoboticsDataMapperForUnspec roboticsDataMapper;
-    @Mock
-    private RoboticsDataMapperForSpec roboticsDataMapperForSpec;
 
     @InjectMocks
     DefaultJudgmentRoboticsNotifier defaultJudgmentRoboticsNotifier;
@@ -66,7 +53,7 @@ class DefaultJudgmentRoboticsNotifierTest {
     }
 
     @Test
-    void shouldOmitBreathingSpace_whenNotifyRobotics() throws Exception {
+    void shouldOmitBreathingSpace_whenNotifyRobotics() {
         CaseData data = CaseDataBuilder.builder()
             .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
             .respondent1Represented(YesOrNo.YES)
@@ -74,14 +61,12 @@ class DefaultJudgmentRoboticsNotifierTest {
             .toBuilder()
             .breathing(new BreathingSpaceInfo())
             .build();
-        RoboticsCaseData roboticsCaseData = new RoboticsCaseData();
-        when(roboticsDataMapper.toRoboticsCaseData(any(), eq("auth"))).thenReturn(roboticsCaseData);
-        when(jsonSchemaValidationService.validate(any())).thenReturn(Set.of());
 
         defaultJudgmentRoboticsNotifier.notifyRobotics(data, "auth");
 
-        verify(roboticsDataMapper).toRoboticsCaseData(
+        verify(roboticsNotificationService).notifyRobotics(
             argThat(caseData -> caseData.getBreathing() == null),
+            eq(false),
             eq("auth")
         );
         assertThat(data.getBreathing()).isNotNull();

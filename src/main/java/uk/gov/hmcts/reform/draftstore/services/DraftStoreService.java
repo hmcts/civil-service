@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.draftstore.services;
 
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,8 +23,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Draft store operations. There is no class-level transaction.
+ *
+ * <p>Writes that must commit on their own (inserts that can lose a unique race, submission claims, case
+ * links, releases, deletes) run in {@code REQUIRES_NEW} transactions in {@link DraftStoreTransactionService}.
+ * The methods here that call them are not transactional: an outer transaction would hold one pooled
+ * connection while the new transaction waited for a second, so a burst of such requests could use up the
+ * pool. Only {@link #updateDraft} and {@link #applyPaymentRetention}, which read and then write the same
+ * draft, run in a transaction of their own.
+ */
 @Service
-@Transactional
 @Slf4j
 public class DraftStoreService {
 
@@ -33,6 +43,7 @@ public class DraftStoreService {
     private static final String DRAFT_ID_NOT_NULL = "draftId must not be null";
     private static final String SUBMISSION_ID_NOT_NULL = "submissionId must not be null";
     private static final ZoneId EXPIRY_ZONE = ZoneId.of("Europe/London");
+    private static final String USER_CASE_CONSTRAINT = "uq_draft_store_user_case";
     static final String TTL_DAYS_FIELD = "draftClaimCacheTtlDays";
 
     private final DraftStoreRepository draftStoreRepository;
@@ -46,8 +57,8 @@ public class DraftStoreService {
     }
 
     /**
-     * Internal reads go through this proxy. They still join the caller's transaction;
-     * {@code readOnly} applies when the read method is the entry point.
+     * Internal reads go through this proxy, so their read-only transaction applies. They join the
+     * caller's transaction when there is one.
      */
     @Autowired
     public void setSelf(@Lazy DraftStoreService self) {
@@ -138,6 +149,12 @@ public class DraftStoreService {
         );
     }
 
+    /**
+     * Reads and updates the draft in one transaction, which holds the draft's row lock until it commits.
+     * Do not call this and a {@code DraftStoreTransactionService} write on the same draft in one
+     * transaction: the {@code REQUIRES_NEW} write would wait for that lock forever.
+     */
+    @Transactional
     public Optional<DraftStoreEntity> updateDraft(UUID draftId,
                                                   String userId,
                                                   String caseId,
@@ -270,7 +287,7 @@ public class DraftStoreService {
         );
         try {
             return Optional.of(draftStoreTransactionService.saveInNewTransaction(claimRow));
-        } catch (DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException _) {
             return reuseBlankDraftForLegacySubmission(userId, submissionId, draftType)
                 .or(() -> {
                     log.info(
@@ -309,6 +326,14 @@ public class DraftStoreService {
         return payload == null || payload.isEmpty();
     }
 
+    /**
+     * Shortens the draft's expiry to the payment window with one targeted UPDATE of
+     * {@code expires_at} and {@code updated_at}, in the caller's transaction. That UPDATE clears the
+     * persistence context, so the loaded draft is detached and the values set on it for the response are
+     * not written again. Changing the managed draft instead would flush every column on commit, including
+     * a payload that a concurrent PUT may have replaced since it was read.
+     */
+    @Transactional
     public Optional<DraftStoreEntity> applyPaymentRetention(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
@@ -320,13 +345,8 @@ public class DraftStoreService {
             if (!paymentExpiresAt.isBefore(draft.getExpiresAt())) {
                 return draft;
             }
-            draftStoreTransactionService.updateExpiresAtInNewTransaction(
-                draftId,
-                userId,
-                draftType,
-                paymentExpiresAt,
-                now
-            );
+            log.info("Updating expiresAt for draft type={} draftId={}", draftType, draftId);
+            draftStoreRepository.updateExpiresAt(draftId, userId, draftType, paymentExpiresAt, now);
             draft.setExpiresAt(paymentExpiresAt);
             draft.setUpdatedAt(now);
             return draft;
@@ -349,15 +369,63 @@ public class DraftStoreService {
         draftStoreTransactionService.deleteInNewTransaction(draft);
     }
 
+    /**
+     * Updates the draft in the caller's transaction, where {@code existingDraft} is already managed, so the
+     * change is written with a single UPDATE. Saving it through {@code saveInNewTransaction} instead merged it
+     * into a second persistence context (a SELECT and an UPDATE) and then the outer transaction flushed the
+     * same dirty entity again: two SELECTs and two full-payload UPDATEs per save.
+     */
     private DraftStoreEntity applyDraftUpdate(DraftStoreEntity existingDraft,
                                               String caseId,
                                               Map<String, Object> payload) {
-        if (caseId != null) {
-            existingDraft.setCaseId(caseId);
+        log.info("Updating draft type={} draftId={}", existingDraft.getDraftType(), existingDraft.getId());
+        try {
+            if (caseId != null) {
+                linkToCase(existingDraft, caseId);
+            }
+            existingDraft.setPayload(copyPayload(payload));
+            existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+            return draftStoreRepository.saveAndFlush(existingDraft);
+        } catch (DataIntegrityViolationException ex) {
+            if (violates(ex, USER_CASE_CONSTRAINT)) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Another draft for this user is already linked to the case",
+                    ex
+                );
+            }
+            throw ex;
         }
-        existingDraft.setPayload(copyPayload(payload));
-        existingDraft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        return draftStoreTransactionService.saveInNewTransaction(existingDraft);
+    }
+
+    /**
+     * Callers send the case id on every save once the case exists, so the same id again is a no-op. A
+     * draft already linked to one case is never moved to another: {@code linkCaseId} has the same rule.
+     *
+     * <p>A draft this request read as unlinked is linked by a conditional UPDATE, not by the entity's UPDATE.
+     * Another request may have linked it since the read. The conditional UPDATE waits for that request's row
+     * lock and then checks the case id it committed. It also matches no row if the draft was deleted since the
+     * read, which returns 409 as well. Once it succeeds, this transaction holds the row lock until it commits,
+     * so the entity's UPDATE writing the same case id again cannot overwrite another request's link.
+     */
+    private void linkToCase(DraftStoreEntity draft, String caseId) {
+        if (caseId.equals(draft.getCaseId())) {
+            return;
+        }
+        if (draft.getCaseId() != null || draftStoreRepository.linkCaseIdUnlessLinkedElsewhere(
+            draft.getId(),
+            draft.getUserId(),
+            draft.getDraftType(),
+            caseId
+        ) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Draft is already linked to a different case");
+        }
+        draft.setCaseId(caseId);
+    }
+
+    private static boolean violates(DataIntegrityViolationException ex, String constraintName) {
+        return ex.getCause() instanceof ConstraintViolationException violation
+            && constraintName.equalsIgnoreCase(violation.getConstraintName());
     }
 
     private Map<String, Object> copyPayload(Map<String, Object> payload) {
@@ -387,7 +455,7 @@ public class DraftStoreService {
         if (value instanceof String text) {
             try {
                 return Long.parseLong(text.trim());
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException _) {
                 return null;
             }
         }

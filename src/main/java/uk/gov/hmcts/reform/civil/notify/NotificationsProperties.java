@@ -392,6 +392,9 @@ public class NotificationsProperties {
     private String notifyDefendantLRClaimantSettleTheClaimTemplate;
 
     @NotEmpty
+    private String notifyDefendantLRClaimantSettleTheUnspecClaimTemplate;
+
+    @NotEmpty
     private String  evidenceUploadLipTemplate;
 
     @NotEmpty
@@ -399,6 +402,33 @@ public class NotificationsProperties {
 
     @NotEmpty
     private String notifyLipUpdateTemplateBilingual;
+
+    @NotEmpty
+    private String notifyLipJudgmentVariedDeterminationOfMeansTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentClaimantTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentDefendantTemplate;
+
+    @NotEmpty
+    private String notifyLipHearingFeeUnpaidTemplate;
+
+    @NotEmpty
+    private String notifyLipJudgmentVariedDeterminationOfMeansBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLipDjNonDivergentClaimantBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLipHearingFeeUnpaidBilingualTemplate;
+
+    @NotEmpty
+    private String notifyLiPClaimantTranslatedDocumentUploadedTemplate;
+
+    @NotEmpty
+    private String notifyLiPDefendantTranslatedDocumentUploadedTemplate;
 
     @NotEmpty
     private String notifyUpdateTemplate;
@@ -824,6 +854,8 @@ public class NotificationsProperties {
     private String notifyApplicantForNoRemission;
     @NotEmpty
     private String notifyApplicantForHwfPaymentOutcome;
+    @NotEmpty
+    private String notifyApplicantForHwfPaymentOutcomeBilingual;
     @NotEmpty
     private String notifyApplicantLiPTranslatedDocumentUploadedWhenParentCaseInBilingual;
     @NotEmpty

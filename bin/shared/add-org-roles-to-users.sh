@@ -13,6 +13,12 @@ JUDGE_PWD="${JUDGE_PASSWORD:-${JUDGE_DEFAULT_PASSWORD}}"
 ADMIN_PWD="${DEFAULT_PASSWORD:-${CITIZEN_PASSWORD}}"
 WLU_PWD="${WLU_DEFAULT_PASSWORD:-Password123}"
 
+# Each user is given several roles. organisational-role-assignment.sh keeps a user's tokens here after the first
+# role, so the user signs in to IDAM once per run instead of once per role. Private to this run, removed on exit.
+ORG_ROLE_TOKEN_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/org-role-tokens.XXXXXX")
+export ORG_ROLE_TOKEN_CACHE
+trap 'rm -rf "${ORG_ROLE_TOKEN_CACHE}"' EXIT
+
 echo ""
 echo "Setting up Users with role assignments..."
 
@@ -44,6 +50,48 @@ ${dir}/organisational-role-assignment.sh "DJ.Amy.Powell@ejudiciary.net" "${JUDGE
 ${dir}/organisational-role-assignment.sh "DJ.Amy.Powell@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"739514","workTypes":"hearing_work,decision_making_work,applications"}' "JUDICIAL" '["294"]'
 ${dir}/organisational-role-assignment.sh "DJ.Amy.Powell@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"739514"}' "JUDICIAL"
 ${dir}/organisational-role-assignment.sh "DJ.Amy.Powell@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"739514"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg1@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"20262"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg1@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"20262","region":"1","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg1@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"20262","region":"1","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg1@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"20262"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg1@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"20262"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg2@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg2@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg2@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg2@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg2@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"455174"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"455174","region":"3","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"455174","region":"3","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"455174"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg3@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"455174"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"345663","region":"4","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"345663","region":"4","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg4@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"345663"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg5@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"185657"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg5@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"185657","region":"5","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg5@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"185657","region":"5","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg5@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"185657"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg5@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"185657"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg6@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"819890"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg6@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"819890","region":"6","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg6@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"819890","region":"6","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg6@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"819890"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg6@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"819890"}' "JUDICIAL"
+
+${dir}/organisational-role-assignment.sh "judge_reg7@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"234850"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg7@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"234850","region":"7","workTypes":"hearing_work,decision_making_work,applications,routine_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg7@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "district-judge" '{"jurisdiction":"CIVIL","primaryLocation":"234850","region":"7","workTypes":"decision_making_work,applications,multi_track_decision_making_work,intermediate_track_decision_making_work"}' "JUDICIAL" '["294","315"]'
+${dir}/organisational-role-assignment.sh "judge_reg7@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"234850"}' "JUDICIAL"
+${dir}/organisational-role-assignment.sh "judge_reg7@hmcts.net" "${JUDGE_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"234850"}' "JUDICIAL"
 
 ${dir}/organisational-role-assignment.sh "4924246EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"214320"}' "JUDICIAL"
 ${dir}/organisational-role-assignment.sh "4924246EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "judge" '{"jurisdiction":"CIVIL","primaryLocation":"214320","workTypes":"hearing_work,decision_making_work,applications"}' "JUDICIAL"
@@ -177,6 +225,13 @@ ${dir}/organisational-role-assignment.sh "nbc_admin_region1@justice.gov.uk" "${A
 ${dir}/organisational-role-assignment.sh "nbc_admin_region2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hmcts-admin" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "nbc_admin_region2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,query_work"}' "ADMIN"
 
+# Used by civil-ccd-definition's playwright-tests as its National Business Centre admin, with the roles it has on AAT
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PRIVATE" "hmcts-admin" '{"primaryLocation":"424213"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,query_work"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "nbc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"424213","region":"2","workTypes":"routine_work,access_requests"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hearing-manager" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "nbc_admin_reg2@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"424213"}' "ADMIN"
+
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "nbc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "national-business-centre" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "ga_nbc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "task-supervisor" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "ADMIN"
@@ -191,6 +246,7 @@ ${dir}/organisational-role-assignment.sh "ga_nbc_admin_national@justice.gov.uk" 
 # --- WLU ---
 
 ${dir}/organisational-role-assignment.sh "casewrokerWLU@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
+${dir}/organisational-role-assignment.sh "welsh_translation_unit@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
 
 ${dir}/organisational-role-assignment.sh "caseworkerwlutl@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"
 ${dir}/organisational-role-assignment.sh "caseworkerwlutl@justice.gov.uk" "${WLU_PWD}" "PUBLIC" "wlu-admin" '{"jurisdiction":"CIVIL","primaryLocation":"420219","workTypes":"welsh_translation_work,routine_work,query_work"}' "ADMIN"

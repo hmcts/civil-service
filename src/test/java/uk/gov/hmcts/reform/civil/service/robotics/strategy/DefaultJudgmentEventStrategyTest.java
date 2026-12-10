@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.dto.RepaymentDecisionType;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.PaymentBySetDate;
 import uk.gov.hmcts.reform.civil.model.robotics.EventDetails;
 import uk.gov.hmcts.reform.civil.model.robotics.EventHistory;
@@ -68,6 +69,11 @@ class DefaultJudgmentEventStrategyTest {
     }
 
     @Test
+    void supportsReturnsFalseWhenCaseDataIsNull() {
+        assertThat(strategy.supports(null)).isFalse();
+    }
+
+    @Test
     void supportsReturnsFalseWhenDefendantDetailsMissing() {
         assertThat(strategy.supports(CaseDataBuilder.builder().build())).isFalse();
     }
@@ -76,6 +82,52 @@ class DefaultJudgmentEventStrategyTest {
     void supportsReturnsTrueWhenDefendantDetailsPresent() {
         CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Case();
         assertThat(strategy.supports(caseData)).isTrue();
+    }
+
+    @Test
+    void supportsReturnsFalseWhileTheBufferHoldsTheJudgment() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
+            .build();
+
+        assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
+    void supportsReturnsFalseWhenTheJudgmentWasCancelledAfterTheDefendantResponded() {
+        // Case 000JE020 on preview pr-8664. Default judgment was requested, the defendant then filed a
+        // defence, so clearJOCaseData removed activeJudgment and the other judgment fields. Only
+        // defendantDetailsSpec survives, because the cleanup does not clear it. Before this guard a case
+        // note was enough to report a judgment of 1500 to Caseman on a defended case where none existed.
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(null)
+            .joDJCreatedDate(null)
+            .build();
+
+        assertThat(caseData.getDefendantDetailsSpec()).isNotNull();
+        assertThat(strategy.supports(caseData)).isFalse();
+    }
+
+    @Test
+    void supportsReturnsTrueOnceTheJudgmentIsIssued() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.ISSUED))
+            .build();
+
+        assertThat(strategy.supports(caseData)).isTrue();
+    }
+
+    @Test
+    void contributesNothingWhileTheBufferHoldsTheJudgment() {
+        CaseData caseData = StrategyTestDataFactory.defaultJudgment1v1Builder()
+            .activeJudgment(new JudgmentDetails().setState(JudgmentState.PENDING_ISSUE))
+            .build();
+
+        EventHistory builder = new EventHistory();
+        strategy.contribute(builder, caseData, null);
+
+        assertThat(builder.getDefaultJudgment()).isNullOrEmpty();
+        assertThat(builder.getMiscellaneous()).isNullOrEmpty();
     }
 
     @Test

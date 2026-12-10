@@ -29,13 +29,14 @@ public class RoboticsAddressMapper {
             .setAddressLine3(address.thirdNonNull())
             .setAddressLine4(address.fourthNonNull())
             .setAddressLine5(address.fifthNonNull())
-            .setPostCode(address.getPostCode());
+            .setPostCode(address.getPostCode())
+            .setCountry(address.getCountry());
     }
 
     public RoboticsAddresses toRoboticsAddresses(Address address) {
-        requireNonNull(address);
-        return new RoboticsAddresses()
-            .setContactAddress(toRoboticsAddress(address));
+        return address == null
+            ? null
+            : new RoboticsAddresses().setContactAddress(toRoboticsAddress(address));
     }
 
     public RoboticsAddresses toRoboticsAddresses(List<ContactInformation> contactInformation) {
