@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import uk.gov.hmcts.ccd.sdk.CCDDefinitionGenerator;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -76,6 +77,8 @@ class CivilJsonCcdConfigTest {
             .withBean(CcdCaseDataMapperConfiguration.CCD_CASE_DATA_OBJECT_MAPPER, ObjectMapper.class, ObjectMapper::new)
             .withBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class,
                       RequestMappingHandlerMapping::new)
+            .withBean("requestMappingHandlerAdapter", RequestMappingHandlerAdapter.class,
+                      RequestMappingHandlerAdapter::new)
             .withPropertyValues(
                 "civil.decentralised.enabled=true",
                 "civil.decentralised.definitions-root=classpath:ccd-definitions",
