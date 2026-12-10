@@ -94,7 +94,7 @@ allprojects {
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
   }
 
-  tasks.withType(Checkstyle).configureEach {
+  tasks.withType(Checkstyle).configureEach { t ->
     // Jenkins sets CHECKSTYLE_SKIP on non-PR builds, where checkstyle used to run in full and its
     // result was then ignored, costing about 35s of the master Static checks stage for nothing.
     // PR builds leave it unset, so checkstyle still gates every change.
@@ -102,6 +102,37 @@ allprojects {
     reports {
       xml.required = false
       html.required = true
+    }
+
+    // Dynamic JVM options for Experiment B (JIT Tiering) & Experiment C (Compact Object Headers)
+    def checkstyleJvmArgs = []
+    if (project.findProperty('jitTiered') == 'c1') {
+      checkstyleJvmArgs << '-XX:TieredStopAtLevel=1'
+    }
+    if (project.findProperty('compactHeaders') == 'true') {
+      checkstyleJvmArgs << '-XX:+UnlockExperimentalVMOptions' << '-XX:+UseCompactObjectHeaders'
+    }
+    if (!checkstyleJvmArgs.isEmpty()) {
+      def orig = t.workerExecutor
+      def proxy = [
+        noIsolation: { orig.noIsolation() },
+        classLoaderIsolation: { Object[] a -> orig.classLoaderIsolation(*a) },
+        processIsolation: { Object[] a ->
+          if (a.length == 0) return orig.processIsolation()
+          orig.processIsolation { spec ->
+            a[0].execute(spec)
+            spec.forkOptions.jvmArgs(checkstyleJvmArgs)
+          }
+        },
+        await: { orig.await() }
+      ] as org.gradle.workers.WorkerExecutor
+      try {
+        def f = t.class.getDeclaredField('__workerExecutor__')
+        f.setAccessible(true)
+        f.set(t, proxy)
+      } catch (Exception ignored) {
+        // Fallback if class decoration changes
+      }
     }
   }
 
@@ -240,8 +271,23 @@ tasks.register('preparePatchedMigrations', Copy) {
   }
 }
 
-tasks.withType(JavaCompile).configureEach {
+tasks.withType(JavaCompile).configureEach { t ->
   options.compilerArgs << "-Xlint:unchecked" << "-Xlint:-removal" << "-Werror"
+
+  // Dynamic JVM options for Experiment B (JIT Tiering) & Experiment C (Compact Object Headers)
+  if (t.name != 'nullAwayCompile') {
+    def extraCompileJvmArgs = []
+    if (project.findProperty('jitTiered') == 'c1') {
+      extraCompileJvmArgs << '-XX:TieredStopAtLevel=1'
+    }
+    if (project.findProperty('compactHeaders') == 'true') {
+      extraCompileJvmArgs << '-XX:+UnlockExperimentalVMOptions' << '-XX:+UseCompactObjectHeaders'
+    }
+    if (!extraCompileJvmArgs.isEmpty()) {
+      options.fork = true
+      options.forkOptions.jvmArgs = (options.forkOptions.jvmArgs ?: []) + extraCompileJvmArgs
+    }
+  }
 }
 
 // Keep normal compilation strict; the baseline compiles into a separate directory
@@ -269,6 +315,17 @@ def nullAwayCompile = tasks.register('nullAwayCompile', JavaCompile) {
   options.forkOptions.jvmArgumentProviders.remove(errorProneJvmArgs)
   options.forkOptions.jvmArgumentProviders.add({
     errorProneJvmArgs.asArguments().collect { "-J${it}".toString() }
+  } as CommandLineArgumentProvider)
+  options.forkOptions.jvmArgumentProviders.add({
+    def extraArgs = []
+    if (project.findProperty('jitTiered') == 'c1') {
+      extraArgs << '-J-XX:TieredStopAtLevel=1'
+    }
+    if (project.findProperty('compactHeaders') == 'true') {
+      extraArgs << '-J-XX:+UnlockExperimentalVMOptions'
+      extraArgs << '-J-XX:+UseCompactObjectHeaders'
+    }
+    return extraArgs
   } as CommandLineArgumentProvider)
   options.compilerArgs += ['-Xstdout', nullAwayDiagnostics.get().asFile.absolutePath]
   doFirst {
@@ -1029,13 +1086,17 @@ tasks.withType(Test).configureEach { t ->
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
   file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
   jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
-  // JDK 21.0.10 on Apple Silicon crashes the test worker (SIGSEGV in C2, BoolNode::Ideal)
-  // while compiling this Jackson method about 40s into the unit suite. The surviving
-  // forks still report a green run, so the failure is easy to miss: a full run shows
-  // ~17,400 tests, a truncated one ~12,700. Excluding the one method from JIT sidesteps
-  // the bug at no measurable cost; remove once the JDK is upgraded past it.
-  jvmArgs '-XX:CompileCommand=quiet'
-  jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'
+
+  // Experiment C: Compact Object Headers on test workers
+  if (project.findProperty('compactHeaders') == 'true') {
+    jvmArgs '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
+  }
+
+  // Experiment D: Legacy Jackson C2 exclusion workaround (retired in Java 25; configurable if needed)
+  if (project.findProperty('legacyJacksonC2Workaround') == 'true') {
+    jvmArgs '-XX:CompileCommand=quiet'
+    jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'
+  }
   // Docker Desktop 29 (Engine API 1.54) rejects docker-java's older default API version.
   systemProperty 'api.version', System.getProperty('api.version', '1.40')
 
