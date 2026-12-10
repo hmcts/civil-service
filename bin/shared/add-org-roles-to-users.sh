@@ -36,6 +36,12 @@ ${dir}/organisational-role-assignment.sh "ga_ctsc_team_leader_national@justice.g
 ${dir}/organisational-role-assignment.sh "ga_ctsc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "case-allocator" '{"jurisdiction":"CIVIL","primaryLocation":"283922"}' "CTSC"
 ${dir}/organisational-role-assignment.sh "ga_ctsc_team_leader_national@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "ctsc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"283922","workTypes":"routine_work,access_requests"}' "CTSC"
 
+${dir}/organisational-role-assignment.sh "ctsc_team_leader@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hmcts-ctsc" '{"jurisdiction":"CIVIL","primaryLocation":"366774"}' "CTSC"
+${dir}/organisational-role-assignment.sh "ctsc_team_leader@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "hearing-viewer" '{"jurisdiction":"CIVIL","primaryLocation":"366774"}' "CTSC"
+${dir}/organisational-role-assignment.sh "ctsc_team_leader@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "ctsc" '{"jurisdiction":"CIVIL","primaryLocation":"366774","workTypes":"routine_work,query_work"}' "CTSC"
+${dir}/organisational-role-assignment.sh "ctsc_team_leader@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "ctsc-team-leader" '{"jurisdiction":"CIVIL","primaryLocation":"366774","workTypes":"routine_work,access_requests,query_work"}' "CTSC"
+${dir}/organisational-role-assignment.sh "ctsc_team_leader@justice.gov.uk" "${ADMIN_PWD}" "PUBLIC" "task-supervisor" '{"jurisdiction":"CIVIL","primaryLocation":"366774","workTypes":"routine_work,hearing_work,access_requests"}' "CTSC"
+
 # --- JUDICIAL ---
 
 ${dir}/organisational-role-assignment.sh "4917924EMP-@ejudiciary.net" "${JUDGE_PWD}" "PUBLIC" "hmcts-judiciary" '{"jurisdiction":"CIVIL","primaryLocation":"20262"}' "JUDICIAL"
