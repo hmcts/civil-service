@@ -189,6 +189,8 @@ final class CivilTestUsers {
         user(Kind.NATIONAL_BUSINESS_CENTRE, "Local NBC", "Team Leader", "nbc-team-leader@mailnesia.com", ADMIN_ROLES),
 
         user(Kind.WELSH_LANGUAGE_UNIT, "WLU", "Caseworker", "casewrokerWLU@justice.gov.uk", ADMIN_ROLES),
+        user(Kind.WELSH_LANGUAGE_UNIT, "WLU", "Translation Unit", "welsh_translation_unit@justice.gov.uk",
+             ADMIN_ROLES),
         user(Kind.WELSH_LANGUAGE_UNIT, "WLU", "Team Leader", "caseworkerwlutl@justice.gov.uk", ADMIN_ROLES),
 
         // Citizens' journeys create their own users. These are the ones e2e/config.js names for local testing.
