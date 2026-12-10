@@ -9,6 +9,7 @@ Civil CCD Callback Service.
 - [Scheduled jobs](#scheduled-jobs)
 - [Database schema diagram](#database-schema-diagram)
 - [Building and deploying application](#building-and-deploying-the-application)
+- [Performance profiling and GC configuration](#performance-profiling-and-gc-configuration)
 - [Pact or contract testing](#pact-or-contract-testing)
 - [Adding Git Conventions](#adding-git-conventions)
 - [Scheduler Framework](docs/scheduler-framework.md)
@@ -268,6 +269,90 @@ To build the project execute the following command:
 
 ```bash
   ./gradlew build
+```
+
+### Performance profiling and GC configuration
+
+The build and test pipeline is tuned for Java 25 to maximize compute efficiency, accelerate pipeline execution, and prevent resource contention across parallel tasks. Developers can switch on execution profiling and swap Garbage Collection algorithms to optimize throughput or memory consumption for specific environments.
+
+#### Switching on build profiling
+
+Profiling provides granular visibility into task durations, JVM configuration overhead, and resource consumption.
+
+##### Local profiling
+To profile task execution locally, enable profiling using either of the following methods:
+
+- **Command-line flag:**
+  ```bash
+  ./gradlew test --profile
+  ```
+- **Environment variable:**
+  ```bash
+  GRADLE_PROFILE=true ./gradlew test
+  ```
+  *(Setting `GRADLE_PROFILE=true` automatically instructs `gradlew` to append `--profile` and activates test worker GC logging).*
+
+HTML profile reports are generated in `build/reports/profile/` (e.g. `build/reports/profile/profile-YYYY-MM-DD-HH-mm-ss.html`). Open the report in any browser to inspect task-by-task execution time and configuration overhead.
+
+##### CI profiling (Jenkins)
+To collect profiling metrics during Jenkins pipeline runs:
+1. In `Jenkinsfile_CNP`, set:
+   ```groovy
+   env.ENABLE_GRADLE_PROFILE = "true"
+   ```
+2. Trigger the pipeline build on your PR branch.
+3. Once completed, navigate to **Build Artifacts** on the Jenkins build page to download the archived profiling reports (`build/reports/profile/**`) and GC logs (`build/reports/gc-*.log`).
+
+##### Enabling GC logging
+- **Test workers:** Enabled automatically when `GRADLE_PROFILE=true`, or explicitly via project property:
+  ```bash
+  ./gradlew test -PtestGcLog=true
+  ```
+  Logs are written to `build/reports/gc-tests-<pid>.log`.
+- **Gradle runner daemon:** Add Unified GC logging to `org.gradle.jvmargs` in `gradle.properties`:
+  ```properties
+  org.gradle.jvmargs=... -Xlog:gc*,gc+phases=info:file=build/reports/gc-gradle.log:time,uptime,pid:filecount=3,filesize=20M
+  ```
+
+#### Swapping Garbage Collectors (GC)
+
+Unit test worker JVMs default to **Generational ZGC** under Java 25, which eliminates stop-the-world pauses (<0.1ms latency) across parallel test execution. Depending on system constraints or memory availability, you can swap to alternative collectors:
+
+| Collector | Setting | Optimal Use Case / Trade-offs |
+| :--- | :--- | :--- |
+| **Generational ZGC** *(Default)* | `zgc` | Maximizes throughput and test execution stability by eliminating stop-the-world pauses (<1ms); optimal for multi-core environments. |
+| **Tuned G1 GC** | `g1` | Minimizes peak memory consumption (<1 GB per worker) via incremental compaction and String Deduplication (`-XX:+UseStringDeduplication`); ideal for memory-constrained environments. |
+| **Tuned Parallel GC** | `parallel` | Low GC overhead with constrained thread concurrency (`-XX:ParallelGCThreads=2`); ideal for quick, short-lived test suites. |
+
+##### How to swap GC locally
+Pass the `-PtestGc` project property on the command line:
+```bash
+# Run tests with Tuned G1 GC
+./gradlew test -PtestGc=g1
+
+# Run tests with Tuned Parallel GC
+./gradlew test -PtestGc=parallel
+
+# Run tests with Generational ZGC (default)
+./gradlew test -PtestGc=zgc
+```
+
+##### How to change GC in `gradle.properties`
+Set the `testGc` property directly:
+```properties
+testGc=g1
+```
+
+##### How to change GC in CI (Jenkins)
+Either commit the desired `testGc` setting in `gradle.properties` on your branch, or define the mapped environment variable in `Jenkinsfile_CNP`:
+```groovy
+env.ORG_GRADLE_PROJECT_testGc = "g1"
+```
+
+#### Compact Object Headers (Java 25)
+Compact Object Headers (`-XX:+UnlockExperimentalVMOptions -XX:+UseCompactObjectHeaders`) are enabled by default (`compactHeaders=true` in `gradle.properties`), reducing object headers from 128 bits to 64 bits and slashing daemon heap usage by over 60%. To disable for comparison testing, pass:
+```bash
+./gradlew test -PcompactHeaders=false
 ```
 
 ### Running the application

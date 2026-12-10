@@ -94,7 +94,7 @@ allprojects {
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
   }
 
-  tasks.withType(Checkstyle).configureEach { t ->
+  tasks.withType(Checkstyle).configureEach {
     // Jenkins sets CHECKSTYLE_SKIP on non-PR builds, where checkstyle used to run in full and its
     // result was then ignored, costing about 35s of the master Static checks stage for nothing.
     // PR builds leave it unset, so checkstyle still gates every change.
@@ -102,37 +102,6 @@ allprojects {
     reports {
       xml.required = false
       html.required = true
-    }
-
-    // Dynamic JVM options for Experiment B (JIT Tiering) & Experiment C (Compact Object Headers)
-    def checkstyleJvmArgs = []
-    if (project.findProperty('jitTiered') == 'c1') {
-      checkstyleJvmArgs << '-XX:TieredStopAtLevel=1'
-    }
-    if (project.findProperty('compactHeaders') == 'true') {
-      checkstyleJvmArgs << '-XX:+UnlockExperimentalVMOptions' << '-XX:+UseCompactObjectHeaders'
-    }
-    if (!checkstyleJvmArgs.isEmpty()) {
-      def orig = t.workerExecutor
-      def proxy = [
-        noIsolation: { orig.noIsolation() },
-        classLoaderIsolation: { Object[] a -> orig.classLoaderIsolation(*a) },
-        processIsolation: { Object[] a ->
-          if (a.length == 0) return orig.processIsolation()
-          orig.processIsolation { spec ->
-            a[0].execute(spec)
-            spec.forkOptions.jvmArgs(checkstyleJvmArgs)
-          }
-        },
-        await: { orig.await() }
-      ] as org.gradle.workers.WorkerExecutor
-      try {
-        def f = t.class.getDeclaredField('__workerExecutor__')
-        f.setAccessible(true)
-        f.set(t, proxy)
-      } catch (Exception ignored) {
-        // Fallback if class decoration changes
-      }
     }
   }
 
@@ -271,23 +240,8 @@ tasks.register('preparePatchedMigrations', Copy) {
   }
 }
 
-tasks.withType(JavaCompile).configureEach { t ->
+tasks.withType(JavaCompile).configureEach {
   options.compilerArgs << "-Xlint:unchecked" << "-Xlint:-removal" << "-Werror"
-
-  // Dynamic JVM options for Experiment B (JIT Tiering) & Experiment C (Compact Object Headers)
-  if (t.name != 'nullAwayCompile') {
-    def extraCompileJvmArgs = []
-    if (project.findProperty('jitTiered') == 'c1') {
-      extraCompileJvmArgs << '-XX:TieredStopAtLevel=1'
-    }
-    if (project.findProperty('compactHeaders') == 'true') {
-      extraCompileJvmArgs << '-XX:+UnlockExperimentalVMOptions' << '-XX:+UseCompactObjectHeaders'
-    }
-    if (!extraCompileJvmArgs.isEmpty()) {
-      options.fork = true
-      options.forkOptions.jvmArgs = (options.forkOptions.jvmArgs ?: []) + extraCompileJvmArgs
-    }
-  }
 }
 
 // Keep normal compilation strict; the baseline compiles into a separate directory
@@ -318,10 +272,7 @@ def nullAwayCompile = tasks.register('nullAwayCompile', JavaCompile) {
   } as CommandLineArgumentProvider)
   options.forkOptions.jvmArgumentProviders.add({
     def extraArgs = []
-    if (project.findProperty('jitTiered') == 'c1') {
-      extraArgs << '-J-XX:TieredStopAtLevel=1'
-    }
-    if (project.findProperty('compactHeaders') == 'true') {
+    if (project.findProperty('compactHeaders') != 'false') {
       extraArgs << '-J-XX:+UnlockExperimentalVMOptions'
       extraArgs << '-J-XX:+UseCompactObjectHeaders'
     }
@@ -1040,6 +991,7 @@ tasks.withType(Test).configureEach { t ->
 
   doFirst {
     logger.lifecycle("Available Processors for ${t.name}: ${Runtime.runtime.availableProcessors()}")
+    file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
   }
 
   if (t.name == 'integration') {
@@ -1057,21 +1009,21 @@ tasks.withType(Test).configureEach { t ->
       jvmArgs '-Xshare:off'
     }
 
-    // Dynamic GC Selection for Experiment A (defaults to tuned parallel)
-    def gcChoice = project.findProperty('testGc') ?: 'parallel'
+    // Java 25 GC configuration for test forks (defaults to Generational ZGC, configurable via -PtestGc)
+    def gcChoice = project.findProperty('testGc') ?: 'zgc'
     switch (gcChoice.toLowerCase()) {
+      case 'parallel':
+        jvmArgs '-XX:+UseParallelGC'
+        jvmArgs '-XX:ParallelGCThreads=2'
+        break
       case 'g1':
         jvmArgs '-XX:+UseG1GC'
         jvmArgs '-XX:ParallelGCThreads=2'
         jvmArgs '-XX:ConcGCThreads=1'
         jvmArgs '-XX:+UseStringDeduplication'
         break
-      case 'zgc':
+      default: // 'zgc'
         jvmArgs '-XX:+UseZGC'
-        break
-      default: // 'parallel'
-        jvmArgs '-XX:+UseParallelGC'
-        jvmArgs '-XX:ParallelGCThreads=2'
         break
     }
   }
@@ -1084,15 +1036,18 @@ tasks.withType(Test).configureEach { t ->
   jvmArgs '-XX:MetaspaceSize=256m'
   jvmArgs "-XX:MaxMetaspaceSize=512m"
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
-  file("${layout.buildDirectory.get().asFile.absolutePath}/reports").mkdirs()
-  jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
 
-  // Experiment C: Compact Object Headers on test workers
-  if (project.findProperty('compactHeaders') == 'true') {
+  // Java 25 Compact Object Headers on test workers
+  if (project.findProperty('compactHeaders') != 'false') {
     jvmArgs '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
   }
 
-  // Experiment D: Legacy Jackson C2 exclusion workaround (retired in Java 25; configurable if needed)
+  // Optional GC logging when profiling is active or enabled via -PtestGcLog=true
+  if (project.findProperty('testGcLog') == 'true' || System.getenv('GRADLE_PROFILE') == 'true') {
+    jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
+  }
+
+  // Legacy Jackson C2 exclusion workaround (retired in Java 25; configurable if needed)
   if (project.findProperty('legacyJacksonC2Workaround') == 'true') {
     jvmArgs '-XX:CompileCommand=quiet'
     jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'

@@ -167,7 +167,9 @@ withPipeline(type, product, component) {
   env.BEFTA_S2S_CLIENT_ID = "ccd_data"
   env.DMN_DEFINITION_BRANCH = dmnBranch
   env.WIREMOCK_MAPPINGS_BRANCH = wiremockMappingsBranch
-  env.GRADLE_PROFILE = "true"
+  if (env.ENABLE_GRADLE_PROFILE == "true") {
+    env.GRADLE_PROFILE = "true"
+  }
 
   env.PLAYWRIGHT_TEST_RESULTS_DIR = 'playwright-test-results'
   env.PLAYWRIGHT_BOOTSTRAP_TEST_RESULTS_DIR = 'civil-service-bootstrap'
