@@ -59,7 +59,11 @@ public class PostClaimantLipJbaLetterHandler extends CallbackHandler {
         if (caseData.isApplicantLiP()) {
             var claimantDJDoc = caseData.getSystemGeneratedCaseDocuments().stream()
                 .filter(document -> JUDGMENT_BY_ADMISSION_CLAIMANT.equals(document.getValue().getDocumentType()))
-                .toList().get(0);
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(String.format(
+                    "No %s document in systemGeneratedCaseDocuments for case %s",
+                    JUDGMENT_BY_ADMISSION_CLAIMANT, caseData.getCcdCaseReference()
+                )));
 
             List<DocumentMetaData> documents = List.of(new DocumentMetaData(
                 claimantDJDoc.getValue().getDocumentLink(),
