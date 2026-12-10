@@ -1,0 +1,36 @@
+#!groovy
+
+// Configure as a standalone Pipeline from SCM using this Jenkinsfile on master.
+properties([parameters([
+  string(name: 'PACT_URL', description: 'Versioned civil_citizen_ui pact URL from the HMCTS Pact Broker'),
+  string(name: 'PROVIDER_SHA', description: 'Full civil-service master commit requested by the broker'),
+  string(name: 'PROVIDER_BRANCH', defaultValue: 'master', description: 'Provider branch requested by the broker')
+])])
+
+if (params.PROVIDER_BRANCH != 'master' || !(params.PROVIDER_SHA ==~ /[0-9a-f]{40}/)) {
+  error('Expected a full civil-service commit SHA and provider branch master')
+}
+
+timeout(time: 30, unit: 'MINUTES') {
+  node(env.BUILD_AGENT_TYPE) {
+    try {
+      stage('Checkout Civil provider version') {
+        checkout scm
+        sh '''
+          set -eu
+          git fetch origin refs/heads/master:refs/remotes/origin/master
+          git merge-base --is-ancestor "$PROVIDER_SHA" refs/remotes/origin/master
+          git checkout --detach "$PROVIDER_SHA"
+        '''
+      }
+      stage('Verify changed CUI pact') {
+        sh '''
+          ./gradlew --no-daemon verifyChangedCuiPact "-PcuiPactUrl=$PACT_URL" \
+            -Ppact.provider.branch=master -Ppact.verifier.publishResults=true
+        '''
+      }
+    } finally {
+      deleteDir()
+    }
+  }
+}
