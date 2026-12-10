@@ -429,8 +429,29 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "ID": "generalAppRespondent1Representative",
-    "Label": "Do you agree that the court should make the order that the applicant has requested?",
+    "Label": " ",
     "FieldType": "GARespondentRepresentativeGAspec",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "generalAppRespondent1RepresentativeLabel1v2SS",
+    "Label": "Have both defendants agreed to the order the applicant asked the court to make?",
+    "FieldType": "Label",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "generalAppRespondent1RepresentativeLabelDefault",
+    "Label": "Do you agree that the court should make the order that the applicant has requested?",
+    "FieldType": "Label",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "respondent2SameLegalRepresentative",
+    "Label": " ",
+    "FieldType": "YesOrNo",
     "SecurityClassification": "Public"
   },
   {
@@ -1092,8 +1113,29 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "ID": "gaRespondentConsent",
-    "Label": "The applicant has confirmed that you have agreed to the order that the applicant has requested the court to make. Is this correct?",
+    "Label": " ",
     "FieldType": "YesOrNo",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "gaRespondentConsentLabel1v2SS",
+    "Label": "Have both defendants agreed to the order the applicant asked the court to make?",
+    "FieldType": "Label",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "gaRespondentConsentLabel1v2SSVaryJudgement",
+    "Label": "Do both defendants agree the court should make the order that the applicant has requested?",
+    "FieldType": "Label",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "gaRespondentConsentLabelDefault",
+    "Label": "The applicant has confirmed that you have agreed to the order that the applicant has requested the court to make. Is this correct?",
+    "FieldType": "Label",
     "SecurityClassification": "Public"
   },
   {
