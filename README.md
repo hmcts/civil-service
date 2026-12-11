@@ -631,8 +631,6 @@ including when analysis is up to date. Full compiler diagnostics are saved to
 `build/reports/nullaway/diagnostics.txt` instead
 of printing each warning in the console. If analysis compilation fails, its
 diagnostics are also printed in the console and the build fails.
-`check` runs this baseline, except on Jenkins pull request builds, where `NULLAWAY_SKIP=true` removes it from `check` (it still runs on master). It can always be run directly with `./gradlew nullAwayBaseline`.
-
 Use `./gradlew nullAwayBaseline --rerun-tasks` to force a fresh analysis.
 
 Analysis compiles into `build/classes/nullaway`, outside application outputs.

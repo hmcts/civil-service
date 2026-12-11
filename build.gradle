@@ -320,12 +320,8 @@ def nullAwayBaseline = tasks.register('nullAwayBaseline') {
   }
 }
 
-// The baseline only reports and never gates, so pull request builds skip it (NULLAWAY_SKIP=true is set by
-// Jenkinsfile_CNP for PRs). It still runs on master and for local `./gradlew check`.
 tasks.named('check') {
-  if (System.getenv('NULLAWAY_SKIP') != 'true') {
-    dependsOn nullAwayBaseline
-  }
+  dependsOn nullAwayBaseline
 }
 
 tasks.named('test', Test) {

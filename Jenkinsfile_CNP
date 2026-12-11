@@ -164,8 +164,6 @@ withPipeline(type, product, component) {
   env.PACT_BROKER_SCHEME = "https"
   env.ENABLE_SECURE_URL = true
   env.CHECKSTYLE_SKIP = (env.CHANGE_ID != null) ? "false" : "true"
-  // NullAway baseline only reports warnings and never gates, so skip it on PR builds
-  env.NULLAWAY_SKIP = (env.CHANGE_ID != null) ? "true" : "false"
   env.BEFTA_S2S_CLIENT_ID = "ccd_data"
   env.DMN_DEFINITION_BRANCH = dmnBranch
   env.WIREMOCK_MAPPINGS_BRANCH = wiremockMappingsBranch
