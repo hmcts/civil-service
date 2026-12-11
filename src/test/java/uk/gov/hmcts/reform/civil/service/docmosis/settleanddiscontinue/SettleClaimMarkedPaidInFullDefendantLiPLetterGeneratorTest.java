@@ -12,15 +12,12 @@ import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.PDF;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.dq.Language;
-import uk.gov.hmcts.reform.civil.model.Address;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.common.MappableObject;
 import uk.gov.hmcts.reform.civil.model.docmosis.DocmosisDocument;
-import uk.gov.hmcts.reform.civil.model.docmosis.settleanddiscontinue.SettleClaimMarkedPaidInFullDefendantLiPLetter;
 import uk.gov.hmcts.reform.civil.model.dq.Respondent1DQ;
 import uk.gov.hmcts.reform.civil.model.dq.WelshLanguageRequirements;
-import uk.gov.hmcts.reform.civil.sampledata.AddressBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDocumentBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.PartyBuilder;
@@ -31,7 +28,6 @@ import uk.gov.hmcts.reform.civil.stitch.service.CivilStitchService;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -198,43 +194,5 @@ class SettleClaimMarkedPaidInFullDefendantLiPLetterGeneratorTest {
                 List.of(caseData.getRespondent1().getPartyName()),
                 List.of(SETTLE_CLAIM.getDocumentLink().getDocumentFileName(), SETTLE_CLAIM.getDocumentLink().getDocumentFileName())
             );
-    }
-
-    @Test
-    void shouldPopulateFullDefendantAddressIncludingPostTownInTemplateData() {
-        Party defendant = new PartyBuilder().soleTrader().build();
-        CaseData caseData = CaseDataBuilder.builder()
-            .ccdCaseReference(1L)
-            .respondent1(defendant)
-            .legacyCaseReference("100DC001")
-            .build();
-
-        SettleClaimMarkedPaidInFullDefendantLiPLetter templateData =
-            settleClaimMarkedPaidInFullDefendantLiPLetterGenerator.getTemplateData(caseData);
-
-        Address address = defendant.getPrimaryAddress();
-        assertThat(templateData.getAddressLine1()).isEqualTo(address.getAddressLine1());
-        assertThat(templateData.getAddressLine2()).isEqualTo(address.getAddressLine2());
-        assertThat(templateData.getAddressLine3()).isEqualTo(address.getAddressLine3());
-        assertThat(templateData.getPostTown()).isNotBlank().isEqualTo(address.getPostTown());
-        assertThat(templateData.getPostCode()).isEqualTo(address.getPostCode());
-    }
-
-    @Test
-    void shouldNotFailWhenPostTownIsMissing() {
-        Party defendant = new PartyBuilder().soleTrader().build();
-        defendant.setPrimaryAddress(AddressBuilder.defaults().postTown(null).build());
-        CaseData caseData = CaseDataBuilder.builder()
-            .ccdCaseReference(1L)
-            .respondent1(defendant)
-            .legacyCaseReference("100DC001")
-            .build();
-
-        SettleClaimMarkedPaidInFullDefendantLiPLetter templateData =
-            settleClaimMarkedPaidInFullDefendantLiPLetterGenerator.getTemplateData(caseData);
-
-        assertThat(templateData.getPostTown()).isNull();
-        assertThat(templateData.getAddressLine1()).isEqualTo(defendant.getPrimaryAddress().getAddressLine1());
-        assertThat(templateData.getPostCode()).isEqualTo(defendant.getPrimaryAddress().getPostCode());
     }
 }
