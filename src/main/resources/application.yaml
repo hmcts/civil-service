@@ -304,6 +304,14 @@ idam:
     scope: ${IDAM_SCOPE:openid profile roles}
 
 auth:
+  checker:
+    cache:
+      # The auth-checker filter resolves every user token against IDAM /details. The library caches the
+      # result per pod for 60s by default, which still meant ~1.26M /details calls a week in prod (~37ms each).
+      # A revoked token can stay accepted for up to this long; userInfoCache already holds /o/userinfo for 1h.
+      user:
+        ttlInSeconds: ${AUTH_CHECKER_USER_CACHE_TTL_SECONDS:300}
+        maximumSize: ${AUTH_CHECKER_USER_CACHE_MAX_SIZE:5000}
   idam:
     client:
       baseUrl: ${IDAM_API_URL:http://localhost:5000}
