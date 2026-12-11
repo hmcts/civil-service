@@ -42,13 +42,12 @@ public class JudgmentByAdmissionIssuedDefendantDashboardService extends Dashboar
             return true;
         }
         return caseData.isLipvLipOneVOne()
-            && (isIndividualOrSoleTraderWithJoIssued(caseData)
+            && (hasIssuedJudgment(caseData)
             || isCompanyOrOrganisationWithRepaymentPlanAccepted(caseData));
     }
 
-    private boolean isIndividualOrSoleTraderWithJoIssued(CaseData caseData) {
-        return caseData.getRespondent1().isIndividualORSoleTrader()
-            && caseData.getActiveJudgment() != null
+    private boolean hasIssuedJudgment(CaseData caseData) {
+        return caseData.getActiveJudgment() != null
             && JudgmentState.ISSUED.equals(caseData.getActiveJudgment().getState());
     }
 
