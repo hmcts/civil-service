@@ -85,6 +85,11 @@ jobs:
           else
             ./gradlew check
           fi
+      - name: Dump CCD definition snapshots
+        # The decentralised runtime derives Global Search's SearchCriteria from these, which the integration tests check.
+        # cftlib starts CCD, imports ccd-definition and writes them to build/cftlib/definition-snapshots.
+        timeout-minutes: 20
+        run: ./gradlew dumpCCDDefinitions
       - name: Run integration tests
         env:
           SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver

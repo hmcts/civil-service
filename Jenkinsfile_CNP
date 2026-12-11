@@ -326,6 +326,12 @@ withPipeline(type, product, component) {
     }
   }
 
+  // The decentralised runtime reads the CCD definition snapshots the image ships, as et-ccd-callbacks' does. cftlib
+  // starts CCD, imports ccd-definition and writes them to build/cftlib/definition-snapshots, which the Dockerfile copies.
+  afterSuccess('build') {
+    sh './gradlew --no-daemon dumpCCDDefinitions'
+  }
+
   afterAlways('test') {
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: '**/build/reports/jacoco/**'
   }

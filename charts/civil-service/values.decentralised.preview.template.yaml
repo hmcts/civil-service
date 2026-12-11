@@ -6,8 +6,8 @@ java:
     CIVIL_DECENTRALISED_ENABLED: true
     # The ccd-definition/exclusions.json entry this environment loads.
     CIVIL_DECENTRALISED_DEFINITIONS_ENVIRONMENT: preview
-    # The image ships no CCD definition snapshots, which the SDK needs to publish case events, and it refuses
-    # to start with messaging on and none to publish from. Preview published nothing without them anyway.
+    # Publishing case events for work allocation is a follow-up. The image now ships the CCD definition snapshots
+    # it needs, but nothing here sends the published events on to Service Bus yet.
     CCD_MESSAGING_ENABLED: false
 
 ccd:
