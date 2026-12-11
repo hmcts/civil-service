@@ -1093,6 +1093,13 @@ public class JudicialDecisionHandler extends CallbackHandler implements GeneralA
             && (caseData.getJudicialListForHearing().getHearingPreferredLocation() == null)) {
             errors.add(PREFERRED_LOCATION_REQUIRED);
         }
+        List<String> timeEstimateErrors = timeEstimateHelper.validateCustomEstimate(caseData.getJudicialListForHearing());
+        if (!timeEstimateErrors.isEmpty()) {
+            errors.addAll(timeEstimateErrors);
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(errors)
+                .build();
+        }
         GeneralApplicationCaseData caseDataBuilder = caseData.copy();
         caseDataBuilder.judicialHearingGeneralOrderHearingText(getJudgeHearingPrePopulatedText(caseData))
             .judicialHearingGOHearingReqText(populateJudgeGOSupportRequirement(caseData))
