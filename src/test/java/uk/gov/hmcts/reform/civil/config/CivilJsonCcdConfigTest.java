@@ -40,7 +40,7 @@ class CivilJsonCcdConfigTest {
             var configs = resolved(context.getBeansOfType(CCDConfig.class).values());
 
             var civil = configs.get(CASE_TYPE);
-            assertThat(civil.getEvents()).containsKeys("CREATE_CLAIM", "DISCONTINUE_CLAIM", "WITHDRAW_CLAIM");
+            assertThat(civil.getEvents()).containsKeys("CREATE_CLAIM", "LINK_DEFENDANT_TO_CLAIM");
             assertThat(civil.getEvents().get("CREATE_CLAIM").getAboutToSubmitCallback()).isNotNull();
             assertThat(configs.get(GENERALAPPLICATION_CASE_TYPE).getEvents()).isNotEmpty();
         });
@@ -54,7 +54,7 @@ class CivilJsonCcdConfigTest {
 
             assertThat(configs.get(CASE_TYPE).getEvents())
                 .containsKey("CREATE_CLAIM")
-                .doesNotContainKeys("DISCONTINUE_CLAIM", "WITHDRAW_CLAIM");
+                .doesNotContainKey("LINK_DEFENDANT_TO_CLAIM");
             assertThat(configs.get(GENERALAPPLICATION_CASE_TYPE).getEvents()).isNotEmpty();
         });
     }
