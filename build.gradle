@@ -273,6 +273,7 @@ def nullAwayCompile = tasks.register('nullAwayCompile', JavaCompile) {
   options.forkOptions.jvmArgumentProviders.add({
     def extraArgs = []
     if (project.findProperty('compactHeaders') != 'false') {
+      extraArgs << '-J-XX:+IgnoreUnrecognizedVMOptions'
       extraArgs << '-J-XX:+UnlockExperimentalVMOptions'
       extraArgs << '-J-XX:+UseCompactObjectHeaders'
     }
@@ -1004,8 +1005,9 @@ tasks.withType(Test).configureEach { t ->
   } else {
     description = "Runs unit tests"
     maxHeapSize = "1536m"
-    // Retain the existing CDS setting for test tasks outside the unit-test comparison.
-    if (t.name != 'test') {
+    // Class Data Sharing stays at the JVM default (-Xshare:auto); -Xshare:off was a leftover from older JDKs.
+    // Set -PdisableCds=true to switch it off again if it misbehaves.
+    if (project.findProperty('disableCds') == 'true') {
       jvmArgs '-Xshare:off'
     }
 
@@ -1039,7 +1041,7 @@ tasks.withType(Test).configureEach { t ->
 
   // Java 25 Compact Object Headers on test workers
   if (project.findProperty('compactHeaders') != 'false') {
-    jvmArgs '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
+    jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
   }
 
   // Optional GC logging when profiling is active or enabled via -PtestGcLog=true
