@@ -377,30 +377,62 @@ public class UpdateFromGACaseEventTaskHandlerTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void shouldNotCopyBackADocumentRemovedFromTheClaimWithRemoveDocument() {
-        Map<String, Object> removed = Map.of("documentLink", Map.of("document_url", "http://dm-store/documents/removed"));
-        Map<String, Object> kept = Map.of("documentLink", Map.of("document_url", "http://dm-store/documents/kept"));
-        Map<String, Object> output = new HashMap<>();
-        output.put("gaAddlDocStaff", List.of(Map.of("id", "1", "value", removed), Map.of("id", "2", "value", kept)));
-        output.put("gaAddlDocClaimant", List.of(Map.of("id", "3", "value", removed)));
+        CaseDocument removedDocument = documentWithUrl("http://dm-store/documents/removed");
+        CaseDocument keptDocument = documentWithUrl("http://dm-store/documents/kept");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setDirectionOrderDocument(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(removedDocument),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(keptDocument)));
         CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
         civilCaseData.setRemovedDocumentUrls(List.of(
             new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
 
-        Map<String, Object> result = handler.withoutRemovedDocuments(output, civilCaseData);
+        CaseData filtered = handlerWithCcdMapper().withoutRemovedDocuments(gaCaseData, civilCaseData);
 
-        assertThat((List<Map<String, Object>>) result.get("gaAddlDocStaff"))
-            .extracting(element -> element.get("value")).containsExactly(kept);
-        assertThat((List<Object>) result.get("gaAddlDocClaimant")).isEmpty();
+        assertThat(filtered.getDirectionOrderDocument()).extracting(Element::getValue).containsExactly(keptDocument);
+        assertThat(gaCaseData.getDirectionOrderDocument()).hasSize(2);
     }
 
     @Test
-    void shouldLeaveTheOutputAloneWhenNothingWasRemovedFromTheClaim() {
-        Map<String, Object> output = new HashMap<>(Map.of("gaAddlDocStaff", List.of()));
+    void shouldOnlyFilterTheApplicationNotTheClaim() throws Exception {
+        // the claim's own data is never filtered: a removed URL back on the claim is left for support to handle
+        CaseDocument removedDocument = documentWithUrl("http://dm-store/documents/removed");
+        CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+        civilCaseData.setDirectionOrderDocStaff(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(removedDocument)));
+        civilCaseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+        UpdateFromGACaseEventTaskHandler ccdHandler = handlerWithCcdMapper();
+        Map<String, Object> output = civilCaseData.toMap(objectMapper);
 
-        assertThat(handler.withoutRemovedDocuments(output, new CaseDataBuilder().atStateClaimDraft().build()))
-            .isSameAs(output);
+        ccdHandler.updateDocCollection(
+            output, ccdHandler.withoutRemovedDocuments(caseDataAtStateClaimDraftWithBusinessProcessStatusReady(), civilCaseData),
+            "directionOrderDocument", civilCaseData, "directionOrderDocStaff");
+
+        assertThat(output.get("directionOrderDocStaff")).asList().hasSize(1);
+    }
+
+    /**
+     * A handler whose mapper writes document links as CCD stores them ({@code document_url}): the application's
+     * mapper registers the parameter names module, which the plain mapper used by the other tests does not.
+     */
+    private UpdateFromGACaseEventTaskHandler handlerWithCcdMapper() {
+        ObjectMapper ccdMapper = new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+            .registerModule(new com.fasterxml.jackson.module.paramnames.ParameterNamesModule());
+        return new UpdateFromGACaseEventTaskHandler(
+            new ExternalTaskCompletionService(), new EventProperties(), coreCaseDataService, caseDetailsConverter,
+            ccdMapper, documentManagementService, userService, userConfig,
+            new DocumentRemovalService(ccdMapper, documentManagementService, coreCaseDataService, false));
+    }
+
+    @Test
+    void shouldLeaveTheApplicationAloneWhenNothingWasRemovedFromTheClaim() {
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+
+        assertThat(handler.withoutRemovedDocuments(gaCaseData, new CaseDataBuilder().atStateClaimDraft().build()))
+            .isSameAs(gaCaseData);
     }
 
     @Test

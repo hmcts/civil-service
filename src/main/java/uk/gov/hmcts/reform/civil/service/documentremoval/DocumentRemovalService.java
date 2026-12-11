@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeep;
 import uk.gov.hmcts.reform.civil.model.documentremoval.DocumentToKeepCollection;
 import uk.gov.hmcts.reform.civil.model.genapplication.CaseLink;
@@ -42,7 +43,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static java.lang.String.format;
-import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_CASE_DATA;
 
 @Service
@@ -59,7 +59,6 @@ public class DocumentRemovalService {
     protected static final String CIVIL = "Civil";
     // keys CDAM writes into a document's metadata when it is attached to a case
     protected static final String METADATA_CASE_ID = "case_id";
-    protected static final String METADATA_CASE_TYPE_ID = "case_type_id";
     public static final String GA_DOCUMENTS_TO_REMOVE = "gaDocumentsToRemove";
     public static final String REMOVED_DOCUMENT_URLS = "removedDocumentUrls";
     private final ObjectMapper objectMapper;
@@ -343,24 +342,35 @@ public class DocumentRemovalService {
         Set<String> remainingUrls = getCaseDocumentsList(caseData).stream()
             .map(document -> document.getValue().getCaseDocumentToKeep().getDocumentUrl())
             .collect(Collectors.toSet());
+        // Only documents the caseworker chose to remove, as recorded in removedDocumentUrls. Removing a document
+        // drops the whole collection item that references it, so another document in that item (for example a
+        // translation) also disappears from the claim, but it was not chosen and must not be purged.
+        Set<String> recordedAsRemoved = Optional.ofNullable(caseData.getRemovedDocumentUrls()).orElse(List.of())
+            .stream().map(Element::getValue).filter(Objects::nonNull).collect(Collectors.toSet());
         List<DocumentToKeep> removed = getCaseDocumentsList(caseDataBefore).stream()
             .map(DocumentToKeepCollection::getValue)
             .filter(document -> !remainingUrls.contains(document.getCaseDocumentToKeep().getDocumentUrl()))
+            .filter(document -> recordedAsRemoved.contains(document.getCaseDocumentToKeep().getDocumentUrl()))
             .toList();
         if (removed.isEmpty()) {
             return List.of();
         }
 
         Set<String> notFullyRemoved = new LinkedHashSet<>(); // "name (document id)", unique per document
-        for (String generalApplicationId : linkedGeneralApplicationIds(caseData)) {
+        Set<String> linkedApplicationIds = linkedGeneralApplicationIds(caseData);
+        for (String generalApplicationId : linkedApplicationIds) {
             notFullyRemoved.addAll(removeFromGeneralApplication(generalApplicationId, removed, caseId));
         }
+        Set<String> ownCaseIds = new LinkedHashSet<>(linkedApplicationIds);
+        ownCaseIds.add(String.valueOf(caseId));
         // the file is deleted even if an application could not be updated: a deleted file is skipped when the
         // application next copies its documents to the claim, whereas a surviving one would be copied back
         if (docStoreRemovalEnabled) {
             for (DocumentToKeep document : removed) {
                 try {
-                    deleteFromDocumentStore(document, caseId, userAuthorisation);
+                    if (!deleteFromDocumentStore(document, caseId, ownCaseIds, userAuthorisation)) {
+                        notFullyRemoved.add(describe(document));
+                    }
                 } catch (RuntimeException e) {
                     log.error("Document {} was removed from case {} but could not be deleted from the document store",
                         document.getCaseDocumentToKeep().getDocumentUrl(), caseId, e);
@@ -371,29 +381,40 @@ public class DocumentRemovalService {
         return List.copyOf(notFullyRemoved);
     }
 
-    private void deleteFromDocumentStore(DocumentToKeep document, Long caseId, String userAuthorisation) {
+    /**
+     * Deletes the document only if CDAM says it belongs to this claim or to one of its general applications: a
+     * document attached to any other case is still in use there and is kept.
+     *
+     * @return false if the owner could not be read, so the document was not deleted and should be reported
+     */
+    private boolean deleteFromDocumentStore(DocumentToKeep document, Long caseId, Set<String> ownCaseIds,
+                                            String userAuthorisation) {
         String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
-        Map<String, String> metadata;
+        String ownerCaseId;
         try {
             // same token as the delete below, so the check can never block a delete the caseworker is allowed
             Document stored = documentManagementService.getDocumentMetaData(userAuthorisation, documentUrl);
-            metadata = stored == null || stored.metadata == null ? Map.of() : stored.metadata;
+            ownerCaseId = stored == null || stored.metadata == null ? null : stored.metadata.get(METADATA_CASE_ID);
         } catch (DocumentNotFoundException _) {
             log.info("Document {} removed from case {} is already gone from the document store", documentUrl, caseId);
-            return;
+            return true;
         } catch (RuntimeException e) {
-            log.warn("Could not read the owner of document {} removed from case {}; deleting it as before", documentUrl,
-                caseId, e);
-            metadata = Map.of();
+            log.warn("Not deleting document {} removed from case {}: could not read its owner from the document store",
+                documentUrl, caseId, e);
+            return false;
         }
-        String ownerCaseId = metadata.get(METADATA_CASE_ID);
-        if (ownerCaseId != null && !ownerCaseId.equals(String.valueOf(caseId))
-            && !GENERALAPPLICATION_CASE_TYPE.equals(metadata.get(METADATA_CASE_TYPE_ID))) {
-            log.info("Keeping document {} in the document store: it belongs to case {} ({}), not case {}",
-                documentUrl, ownerCaseId, metadata.get(METADATA_CASE_TYPE_ID), caseId);
-            return;
+        if (ownerCaseId == null) {
+            log.warn("Not deleting document {} removed from case {}: the document store names no owning case",
+                documentUrl, caseId);
+            return false;
+        }
+        if (!ownCaseIds.contains(ownerCaseId)) {
+            log.info("Keeping document {} in the document store: it belongs to case {}, which is not case {} or one of "
+                + "its general applications", documentUrl, ownerCaseId, caseId);
+            return true;
         }
         deleteDocument(document, userAuthorisation);
+        return true;
     }
 
     private Set<String> linkedGeneralApplicationIds(CaseData caseData) {
@@ -423,7 +444,7 @@ public class DocumentRemovalService {
      */
     private List<String> removeFromGeneralApplication(String generalApplicationId, List<DocumentToKeep> removed,
                                                       Long parentCaseId) {
-        List<DocumentToKeep> listed = List.of();
+        List<DocumentToKeep> listed = null;
         try {
             String gaJson = objectMapper.writeValueAsString(
                 coreCaseDataService.getCase(Long.valueOf(generalApplicationId)).getData());
@@ -453,8 +474,11 @@ public class DocumentRemovalService {
         } catch (JsonProcessingException | RuntimeException e) {
             log.error("Could not remove documents from general application {} (parent case {})",
                 generalApplicationId, parentCaseId, e);
-            List<DocumentToKeep> affected = listed.isEmpty() ? removed : listed;
-            return affected.stream().map(DocumentRemovalService::describe).toList();
+            if (listed == null) {
+                // the application could not be read, so which removed documents it lists is unknown
+                return List.of(format("general application %s (could not be checked)", generalApplicationId));
+            }
+            return listed.stream().map(DocumentRemovalService::describe).toList();
         }
     }
 

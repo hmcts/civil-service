@@ -139,6 +139,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
 
     private Map<String, Object> getUpdatedCaseData(CaseData civilCaseData, CaseData generalAppCaseData) {
         Map<String, Object> output = civilCaseData.toMap(mapper);
+        generalAppCaseData = withoutRemovedDocuments(generalAppCaseData, civilCaseData);
         try {
             updateDocCollectionField(output, civilCaseData, generalAppCaseData, "generalOrder");
             updateDocCollectionField(output, civilCaseData, generalAppCaseData, "dismissalOrder");
@@ -166,23 +167,25 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             log.info("civilCaseData case Id {} and generalAppCaseData case Id {} ", civilCaseData.getCcdCaseReference(), generalAppCaseData.getCcdCaseReference());
             log.error(e.getMessage());
         }
-        return withoutRemovedDocuments(output, civilCaseData);
+        return output;
     }
 
     /**
      * Never copies back a document that Remove document took off the claim. The application may still list it,
      * for example when this sync runs before the submitted callback has cleaned the application, or if cleaning
-     * it failed; the claim's {@code removedDocumentUrls} is the record of what was removed.
+     * it failed; the claim's {@code removedDocumentUrls} is the record of what was removed. Only the application's
+     * documents are filtered, before they are merged: the claim's own data is left as it is.
      */
-    protected Map<String, Object> withoutRemovedDocuments(Map<String, Object> output, CaseData civilCaseData) {
+    protected CaseData withoutRemovedDocuments(CaseData generalAppCaseData, CaseData civilCaseData) {
         List<String> removedUrls = Optional.ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of())
             .stream().map(Element::getValue).filter(Objects::nonNull).toList();
         if (removedUrls.isEmpty()) {
-            return output;
+            return generalAppCaseData;
         }
-        log.info("Not copying {} document(s) removed with Remove document back to case {}", removedUrls.size(),
-            civilCaseData.getCcdCaseReference());
-        return documentRemovalService.removeDocumentUrls(output, removedUrls);
+        log.info("Not copying document(s) removed with Remove document from general application {} back to case {}",
+            generalAppCaseData.getCcdCaseReference(), civilCaseData.getCcdCaseReference());
+        return mapper.convertValue(
+            documentRemovalService.removeDocumentUrls(generalAppCaseData.toMap(mapper), removedUrls), CaseData.class);
     }
 
     protected CaseData mergeBundle(CaseData generalAppCaseData) {
@@ -451,7 +454,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
             return false;
         } catch (DocumentNotFoundException _) {
-            log.error("Not adding document {} from general application {} to the parent case: it no longer exists "
+            log.warn("Not adding document {} from general application {} to the parent case: it no longer exists "
                 + "in the document store", documentUrl, gaCaseReference);
             return true;
         } catch (RuntimeException e) {
