@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import uk.gov.hmcts.reform.ccd.client.model.CaseEventDetail;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.defaultjudgment.CaseLocationCivil;
@@ -133,6 +134,28 @@ class LocationServiceTest {
         assertEquals(getExpectedGACaseLocation(CIVIL_NATIONAL_BUSINESS_CENTRE), location.getLeft());
         assertEquals(true, location.getRight());
         verify(locationRefDataService, never()).getCourtLocationsByEpimmsIdWithCML(any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "JUDGE_TRANSFER_ONLINE_CASE, AWAITING_RESPONDENT_ACKNOWLEDGEMENT",
+        "JUDGE_TRANSFER_ONLINE_CASE, AWAITING_APPLICANT_INTENTION",
+        "TRANSFER_ONLINE_CASE, AWAITING_APPLICANT_INTENTION"
+    })
+    void usesCurrentParentCourtForNewApplicationAfterTransfer(String event, CaseState state) {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getCaseDataForWorkAllocation(state, SPEC_CLAIM, INDIVIDUAL, null, respondent1DQ, respondent2DQ);
+        String localCourt = caseData.getCaseManagementLocation().getBaseLocation();
+        when(coreCaseEventDataService.getEventsForCase(caseData.getCcdCaseReference().toString()))
+            .thenReturn(List.of(CaseEventDetail.builder().id(event).build()));
+        when(locationRefDataService.getCourtLocationsByEpimmsIdWithCML("authToken", localCourt, "AAA6"))
+            .thenReturn(List.of(new LocationRefData().setEpimmsId(localCourt).setSiteName("Local hearing centre")));
+
+        var location = service.getWorkAllocationLocation(caseData, "authToken");
+
+        assertEquals(localCourt, location.getLeft().getBaseLocation());
+        assertEquals(false, location.getRight());
+        verify(locationRefDataService, never()).getCnbcLocation(any(), any());
     }
 
     protected List<LocationRefData> getSampleCourLocationsRefObjectPostSdoNotInRefData(String siteName) {

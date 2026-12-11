@@ -971,7 +971,7 @@ class InitiateGeneralApplicationServiceTest extends LocationRefSampleDataBuilder
 
     @Test
     void shouldPopulateWorkAllocationLocationOnAboutToSubmit_beforeSDOHasBeenMadeAndCaseTransferred() {
-        when(locationService.getWorkAllocationLocation(any(), anyString())).thenReturn(Pair.of(getSampleCourtLocationsTransferred(), true));
+        when(locationService.getWorkAllocationLocation(any(), anyString())).thenReturn(Pair.of(getSampleCourtLocationsTransferred(), false));
         when(coreCaseEventDataService.getEventsForCase(any())).thenReturn(buildCaseEventDetails());
         CaseData caseData = GeneralApplicationDetailsBuilder.builder()
             .getCaseDataForWorkAllocation(CASE_ISSUED,  SPEC_CLAIM, INDIVIDUAL, applicant1DQ, respondent1DQ,
@@ -986,7 +986,7 @@ class InitiateGeneralApplicationServiceTest extends LocationRefSampleDataBuilder
             .isEqualTo("1");
         assertThat(result.getGeneralApplications().getFirst().getValue().getCaseManagementLocation().getSiteName())
             .isEqualTo("transferred sitename");
-        assertThat(result.getGeneralApplications().getFirst().getValue().getIsCcmccLocation()).isEqualTo(YES);
+        assertThat(result.getGeneralApplications().getFirst().getValue().getIsCcmccLocation()).isEqualTo(NO);
         assertThat(result.getGeneralApplications().getFirst().getValue().getCaseManagementCategory().getValue().getLabel())
             .isEqualTo("Civil");
     }

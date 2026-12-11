@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
@@ -24,7 +25,6 @@ import uk.gov.hmcts.reform.civil.service.referencedata.LocationReferenceDataServ
 import uk.gov.hmcts.reform.civil.utils.CourtLocationUtils;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,8 +34,11 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.MID;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.JUDGE_TRANSFER_ONLINE_CASE;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.TRANSFER_ONLINE_CASE;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.TRIGGER_TASK_RECONFIG_GA;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.AWAITING_APPLICANT_INTENTION;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.model.common.DynamicList.fromList;
 import static uk.gov.hmcts.reform.civil.utils.CaseServiceUtil.getCaseServiceId;
@@ -45,7 +48,9 @@ import static uk.gov.hmcts.reform.civil.utils.CaseServiceUtil.getCaseServiceId;
 @Slf4j
 public class TransferOnlineCaseCallbackHandler extends CallbackHandler {
 
-    private static final List<CaseEvent> EVENTS = Collections.singletonList(TRANSFER_ONLINE_CASE);
+    private static final List<CaseEvent> EVENTS = List.of(TRANSFER_ONLINE_CASE, JUDGE_TRANSFER_ONLINE_CASE);
+    @Value("${court-location.specified-claim.epimms-id}")
+    private String cnbcEpimmsId;
     protected final ObjectMapper objectMapper;
     private final LocationReferenceDataService locationRefDataService;
     private final CourtLocationUtils courtLocationUtils;
@@ -69,7 +74,27 @@ public class TransferOnlineCaseCallbackHandler extends CallbackHandler {
         return EVENTS;
     }
 
+    private boolean judicialTransferUnavailable(CallbackParams params) {
+        if (!JUDGE_TRANSFER_ONLINE_CASE.name().equals(params.getRequest().getEventId())) {
+            return false;
+        }
+        CaseData caseData = params.getCaseData();
+        return caseData.getCaseManagementLocation() == null
+            || !cnbcEpimmsId.equals(caseData.getCaseManagementLocation().getBaseLocation())
+            || (caseData.getCcdState() != AWAITING_RESPONDENT_ACKNOWLEDGEMENT
+                && caseData.getCcdState() != AWAITING_APPLICANT_INTENTION);
+    }
+
+    private CallbackResponse judicialTransferUnavailableResponse() {
+        return AboutToStartOrSubmitCallbackResponse.builder()
+            .errors(List.of("Judges can only transfer a CNBC claim awaiting a defendant response or claimant intention."))
+            .build();
+    }
+
     private CallbackResponse populateTransferCourtLocationList(CallbackParams callbackParams) {
+        if (judicialTransferUnavailable(callbackParams)) {
+            return judicialTransferUnavailableResponse();
+        }
         CaseData caseData = callbackParams.getCaseData();
         caseData.setTransferCourtLocationList(toDynamicList(fetchLocationData(callbackParams)));
 
@@ -100,11 +125,25 @@ public class TransferOnlineCaseCallbackHandler extends CallbackHandler {
      * @return the callback response with updated case data and business process
      */
     private CallbackResponse saveTransferOnlineCase(CallbackParams callbackParams) {
+        if (judicialTransferUnavailable(callbackParams)) {
+            return judicialTransferUnavailableResponse();
+        }
         CaseData caseData = callbackParams.getCaseData();
         Optional<LocationRefData> newCourtLocation = Optional.ofNullable(courtLocationUtils.findPreferredLocationData(
             fetchLocationData(callbackParams),
             caseData.getTransferCourtLocationList()
         ));
+
+        if (JUDGE_TRANSFER_ONLINE_CASE.name().equals(callbackParams.getRequest().getEventId())) {
+            String destinationId = newCourtLocation.map(LocationRefData::getEpimmsId).orElse("");
+            if (destinationId.isBlank()) {
+                return AboutToStartOrSubmitCallbackResponse.builder()
+                    .errors(List.of("The selected hearing court could not be found. Select a hearing court again.")).build();
+            }
+            if (cnbcEpimmsId.equals(destinationId)) {
+                return AboutToStartOrSubmitCallbackResponse.builder().errors(List.of(ERROR_SELECT_DIFF_LOCATION)).build();
+            }
+        }
 
         newCourtLocation.ifPresent(location -> {
             caseData.setCaseManagementLocation(LocationHelper.buildCaseLocation(location));

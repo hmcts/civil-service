@@ -301,8 +301,8 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "ID": "TRIGGER_TASK_RECONFIG",
-    "Name": "Update General App Location",
-    "Description": "Update General App Location",
+    "Name": "Transfer online case",
+    "Description": "Application transferred with the parent claim",
     "PreConditionState(s)": "*",
     "PostConditionState": "*",
     "SecurityClassification": "Public",

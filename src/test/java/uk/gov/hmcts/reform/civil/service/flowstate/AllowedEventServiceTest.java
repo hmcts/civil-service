@@ -1,11 +1,13 @@
 package uk.gov.hmcts.reform.civil.service.flowstate;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.DefaultResourceLoader;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.service.flowstate.repository.AllowedEventRepository;
+import uk.gov.hmcts.reform.civil.service.flowstate.repository.ScenarioConfigLoader;
 import uk.gov.hmcts.reform.civil.service.flowstate.scenario.AllowedEventScenario;
 import uk.gov.hmcts.reform.civil.stateflow.StateFlow;
 import uk.gov.hmcts.reform.civil.stateflow.model.State;
@@ -29,6 +31,15 @@ import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.UNSPEC_CLAIM;
 
 class AllowedEventServiceTest {
+
+    @Test
+    void allowsJudgeTransferThroughTheConfiguredWhitelist() {
+        var repository = new ScenarioConfigLoader(new DefaultResourceLoader());
+        var service = new AllowedEventService(repository, mock(IStateFlowEngine.class),
+                                              mock(CaseDetailsConverter.class), List.of());
+
+        assertThat(service.isAllowed(CaseDetails.builder().build(), CaseEvent.JUDGE_TRANSFER_ONLINE_CASE)).isTrue();
+    }
 
     @Test
     void returnsTrue_whenWhitelistEvent() {
