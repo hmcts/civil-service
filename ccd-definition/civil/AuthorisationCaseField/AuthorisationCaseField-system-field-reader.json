@@ -10399,6 +10399,12 @@
   },
   {
     "CaseTypeID": "CIVIL",
+    "CaseFieldID": "isReferToJudgeClaim",
+    "UserRole": "caseworker-civil-system-field-reader",
+    "CRUD": "R"
+  },
+  {
+    "CaseTypeID": "CIVIL",
     "CaseFieldID": "applicant1PartyNameLabel",
     "UserRole": "caseworker-civil-system-field-reader",
     "CRUD": "R"
