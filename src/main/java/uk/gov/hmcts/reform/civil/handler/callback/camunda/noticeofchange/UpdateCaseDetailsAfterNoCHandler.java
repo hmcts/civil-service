@@ -36,6 +36,7 @@ import java.util.function.Consumer;
 import static java.util.Objects.nonNull;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_CASE_DETAILS_AFTER_NOC;
+import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.UNSPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORONE;
 import static uk.gov.hmcts.reform.civil.enums.MultiPartyScenario.ONE_V_TWO_ONE_LEGAL_REP;
@@ -129,7 +130,7 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
         updateOrgPolicyReferences(caseData, replacedSolicitorCaseRole);
 
         if (!is1v1(caseData)) {
-            if (isSameSolicitorScenario(caseData)) {
+            if (isSameSolicitorScenario(caseData) && !isSpecClaimWithOnlyOneDefendantResponded(caseData)) {
                 caseData.setRespondent2SameLegalRepresentative(YES);
             } else {
                 caseData.setRespondent2SameLegalRepresentative(NO);
@@ -367,6 +368,11 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
 
     private boolean is1v1(CaseData caseData) {
         return caseData.getRespondent2() == null;
+    }
+
+    private boolean isSpecClaimWithOnlyOneDefendantResponded(CaseData caseData) {
+        return SPEC_CLAIM.equals(caseData.getCaseAccessCategory())
+            && (caseData.getRespondent1ResponseDate() != null) != (caseData.getRespondent2ResponseDate() != null);
     }
 
     private boolean isSameSolicitorScenario(CaseData caseData) {

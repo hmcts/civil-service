@@ -54,6 +54,20 @@ class ResponseRepaymentDetailsFormTest {
         assertThat(form.amountToPay()).isEqualTo("500.00");
     }
 
+    @Test
+    void shouldUseRespondent2OwingAmount_when1v2SameSolicitorAndOnlyRespondent2HasResponded() {
+        CaseData caseData = oneVTwoDifferentSolicitorsRespondent2RespondedFirst();
+        caseData.setRespondent2SameLegalRepresentative(YesOrNo.YES);
+        caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+        caseData.setDefenceAdmitPartPaymentTimeRouteRequired(RespondentResponsePartAdmissionPaymentTimeLRspec.IMMEDIATELY);
+        caseData.setSpecDefenceAdmitted2Required(YesOrNo.NO);
+        caseData.setRespondToAdmittedClaimOwingAmount2(new BigDecimal("50000"));
+
+        ResponseRepaymentDetailsForm form = ResponseRepaymentDetailsForm.toSealedClaimResponseCommonContent(caseData);
+
+        assertThat(form.amountToPay()).isEqualTo("500.00");
+    }
+
     private CaseData oneVTwoDifferentSolicitorsRespondent2RespondedFirst() {
         Party respondent1 = new Party();
         respondent1.setType(Party.Type.INDIVIDUAL);

@@ -499,6 +499,62 @@ class SetApplicantResponseDeadlineSpecTest {
         }
     }
 
+    @Test
+    void shouldRecordRespondent1Response_whenSolicitorHoldsBothRolesAndOnlyRespondent2HasResponded() {
+        final LocalDateTime respondent2ResponseDate = LocalDateTime.of(2025, 7, 1, 10, 0);
+        LocalDateTime fixedNow = LocalDateTime.of(2025, 7, 21, 10, 0);
+        when(time.now()).thenReturn(fixedNow);
+        when(deadlinesCalculator.calculateApplicantResponseDeadlineSpec(any(LocalDateTime.class)))
+            .thenReturn(fixedNow.plusMonths(1));
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+
+        CaseData caseData = twoLegalRepCaseData();
+        caseData.setRespondent2ResponseDate(respondent2ResponseDate);
+
+        CaseData updatedCaseData = objectMapper.convertValue(
+            executeCallback(buildCallbackParams(caseData).caseDataBefore(caseData.toBuilder().build())).getData(), CaseData.class);
+
+        assertThat(updatedCaseData.getRespondent1ResponseDate()).isEqualTo(fixedNow);
+        assertThat(updatedCaseData.getRespondent2ResponseDate()).isEqualTo(respondent2ResponseDate);
+        assertNull(updatedCaseData.getRespondent2DocumentGeneration());
+    }
+
+    @Test
+    void shouldRecordRespondent2Response_whenSolicitorHoldsBothRolesAndOnlyRespondent1HasResponded() {
+        final LocalDateTime respondent1ResponseDate = LocalDateTime.of(2025, 7, 1, 10, 0);
+        LocalDateTime fixedNow = LocalDateTime.of(2025, 7, 21, 10, 0);
+        when(time.now()).thenReturn(fixedNow);
+        when(deadlinesCalculator.calculateApplicantResponseDeadlineSpec(any(LocalDateTime.class)))
+            .thenReturn(fixedNow.plusMonths(1));
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+
+        CaseData caseData = twoLegalRepCaseData();
+        caseData.setRespondent1ResponseDate(respondent1ResponseDate);
+
+        CaseData updatedCaseData = objectMapper.convertValue(
+            executeCallback(buildCallbackParams(caseData).caseDataBefore(caseData.toBuilder().build())).getData(), CaseData.class);
+
+        assertThat(updatedCaseData.getRespondent1ResponseDate()).isEqualTo(respondent1ResponseDate);
+        assertThat(updatedCaseData.getRespondent2ResponseDate()).isEqualTo(fixedNow);
+        assertThat(updatedCaseData.getRespondent2DocumentGeneration()).isEqualTo("userRespondent2");
+    }
+
+    private CaseData twoLegalRepCaseData() {
+        Party respondent1 = new Party();
+        respondent1.setType(Party.Type.INDIVIDUAL);
+        Party respondent2 = new Party();
+        respondent2.setType(Party.Type.INDIVIDUAL);
+
+        CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+        caseData.setRespondent1(respondent1);
+        caseData.setRespondent1DQ(new Respondent1DQ());
+        caseData.setRespondent2(respondent2);
+        caseData.setRespondent2DQ(new Respondent2DQ());
+        caseData.setRespondent2SameLegalRepresentative(NO);
+        caseData.setCcdCaseReference(1234L);
+        return caseData;
+    }
+
     private Address buildAddress(String line1, String postCode) {
         Address address = new Address();
         address.setAddressLine1(line1);

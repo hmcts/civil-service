@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORONE;
@@ -39,6 +40,7 @@ import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.Defendan
 import static uk.gov.hmcts.reform.civil.handler.callback.user.spec.show.DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_2;
 import static uk.gov.hmcts.reform.civil.handler.callback.user.task.respondtoclaimcallbackhandlertasks.PopulateRespondentTabDetails.updateDataForClaimDetailsTab;
 import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.TWO_RESPONDENT_REPRESENTATIVES;
+import static uk.gov.hmcts.reform.civil.utils.RespondingDefendantUtils.isRespondingForDefendant;
 
 @Component
 @RequiredArgsConstructor
@@ -197,11 +199,13 @@ public class PopulateRespondent1Copy implements CaseTask {
                 userInfo.getUid()
         );
 
-        if (roles.contains(RESPONDENTSOLICITORONE.getFormattedName())) {
+        CaseData caseData = callbackParams.getCaseData();
+        Predicate<CaseRole> userHasCaseRole = role -> roles.contains(role.getFormattedName());
+        if (isRespondingForDefendant(caseData, RESPONDENTSOLICITORONE, userHasCaseRole)) {
             log.debug("CaseId {}: Adding Respondent 1 tag", callbackParams.getCaseData().getCcdCaseReference());
             set.add(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_1);
         }
-        if (roles.contains(RESPONDENTSOLICITORTWO.getFormattedName())) {
+        if (isRespondingForDefendant(caseData, RESPONDENTSOLICITORTWO, userHasCaseRole)) {
             log.debug("CaseId {}: Adding Respondent 2 tag", callbackParams.getCaseData().getCcdCaseReference());
             set.add(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_2);
         }
@@ -223,11 +227,11 @@ public class PopulateRespondent1Copy implements CaseTask {
 
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
         boolean isRepresenting = stateFlowEngine.evaluate(caseData).isFlagSet(TWO_RESPONDENT_REPRESENTATIVES)
-                && coreCaseUserService.userHasCaseRole(
+                && isRespondingForDefendant(caseData, caseRole, role -> coreCaseUserService.userHasCaseRole(
                 caseData.getCcdCaseReference().toString(),
                 userInfo.getUid(),
-                caseRole
-        );
+                role
+        ));
 
         log.debug("CaseId {}: Solicitor representing status for caseRole {}: {}", caseData.getCcdCaseReference(), caseRole, isRepresenting);
         return isRepresenting;
