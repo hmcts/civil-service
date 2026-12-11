@@ -2,7 +2,9 @@ package uk.gov.hmcts.reform.civil.helpers;
 
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationConfig;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
+import com.fasterxml.jackson.databind.util.NameTransformer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * callback's data, which this service has read into its model and written back as plain dates, and validates that.
  * For a decentralised case CCD validates the event's own data instead, before the runtime runs the callback, and
  * refuses a date-time in a Date field. So each value whose field is a {@link LocalDate} in the model is read as the
- * model reads it, and written as the callback would write it. Everything else is left as it was sent.
+ * model reads it, and written as the callback would write it, including the fields of {@code @JsonUnwrapped}
+ * properties, which are the case's own. Everything else is left as it was sent.
  *
  * <p>Centralised, CCD validates after the callback, so with {@code civil.decentralised.enabled} off the updates are
  * sent as they came.
@@ -87,11 +90,19 @@ public class CaseDataDateNormaliser {
 
     private Map<String, JavaType> propertyTypes(JavaType beanType) {
         Map<String, JavaType> types = new ConcurrentHashMap<>();
-        for (BeanPropertyDefinition property : objectMapper.getSerializationConfig().introspect(beanType)
-            .findProperties()) {
+        SerializationConfig config = objectMapper.getSerializationConfig();
+        for (BeanPropertyDefinition property : config.introspect(beanType).findProperties()) {
             JavaType propertyType = property.getPrimaryType();
-            if (propertyType != null) {
+            if (propertyType == null) {
+                continue;
+            }
+            NameTransformer unwrapped = property.getPrimaryMember() == null ? null
+                : config.getAnnotationIntrospector().findUnwrappingNameTransformer(property.getPrimaryMember());
+            if (unwrapped == null) {
                 types.put(property.getName(), propertyType);
+            } else {
+                // A @JsonUnwrapped property's fields are the case's own, such as Respondent1DQ's in CaseData.
+                propertyTypes(propertyType).forEach((name, type) -> types.put(unwrapped.transform(name), type));
             }
         }
         return types;

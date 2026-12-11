@@ -38,6 +38,20 @@ class CaseDataDateNormaliserTest {
     }
 
     @Test
+    void writesTheDatesInTheFieldsOfAnUnwrappedProperty() {
+        // Respondent1DQ is unwrapped into CaseData, as civil-citizen-ui sends a defendant's unavailable dates.
+        Map<String, Object> updates = Map.of("respondent1DQHearingFastClaim", Map.of(
+            "unavailableDates", List.of(Map.of("id", "1", "value", Map.of(
+                "date", "2026-12-01T00:00:00.000Z", "fromDate", "2026-12-01T00:00:00.000Z")))
+        ));
+
+        assertThat(normaliser.normalise(updates, CaseData.class)).isEqualTo(Map.of(
+            "respondent1DQHearingFastClaim", Map.of("unavailableDates", List.of(
+                Map.of("id", "1", "value", Map.of("date", "2026-12-01", "fromDate", "2026-12-01"))))
+        ));
+    }
+
+    @Test
     void leavesDatesDateTimesAndFieldsTheModelDoesNotKnowAsTheyWereSent() {
         Map<String, Object> updates = Map.of(
             "respondToClaimAdmitPartLRspec", Map.of("whenWillThisAmountBePaid", "2026-11-24"),
