@@ -13,8 +13,6 @@ java:
 ccd:
   ccd-data-store-api:
     java:
-      # Until hmcts/ccd-data-store-api#3077 is released: it passes Client-Context through decentralised submissions.
-      image: hmctsprod.azurecr.io/ccd/data-store-api:pr-3077-8a4a4d7-20261116124731
       environment:
         # A decentralised event holds a connection while civil-service runs it, then takes a second to record the
         # result, so concurrent events can each hold one and wait for another. The chart's 10 ran out in the full
@@ -31,9 +29,3 @@ ccd:
               }
             }
           }
-
-ccd-case-document-am-api:
-  java:
-    # Until hmcts/ccd-case-document-am-api#820 is released: it lets civil_service attach the documents its
-    # callbacks return.
-    image: hmctsprod.azurecr.io/ccd/case-document-am-api:pr-820-54c0f0b-20261116124734
