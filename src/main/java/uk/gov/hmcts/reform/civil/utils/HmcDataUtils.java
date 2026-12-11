@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.dq.Language;
+import uk.gov.hmcts.reform.civil.exceptions.HearingLocationNotFoundException;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.dq.Applicant1DQ;
 import uk.gov.hmcts.reform.civil.model.dq.Respondent1DQ;
@@ -126,7 +127,7 @@ public class HmcDataUtils {
     private static boolean hearingScheduleChangedSinceLastNotification(HearingGetResponse hearing,
                                                                        PartiesNotifiedServiceData serviceData) {
         List<HearingDaySchedule> schedule = hearing.getHearingResponse().getHearingDaySchedule();
-        if (serviceData == null || serviceData.getDays() == null) {
+        if (schedule == null || schedule.isEmpty() || serviceData == null || serviceData.getDays() == null) {
             return true;
         } else {
             if (serviceData.getDays().size() != schedule.size()) {
@@ -437,12 +438,12 @@ public class HmcDataUtils {
     public static LocationRefData getLocationRefData(String hearingId, String venueId,
                                                      String bearerToken, String serviceId,
                                                      LocationReferenceDataService locationRefDataService) {
-        List<LocationRefData> locations = locationRefDataService.getHearingCourtLocations(bearerToken, serviceId);
+        List<LocationRefData> locations = locationRefDataService.fetchHearingCourtLocations(bearerToken, serviceId);
         var matchedLocations =  locations.stream().filter(loc -> loc.getEpimmsId().equals(venueId)).toList();
         if (!matchedLocations.isEmpty()) {
             return matchedLocations.getFirst();
         } else {
-            throw new IllegalArgumentException("Hearing location data not available for hearing " + hearingId + " venueId " + venueId);
+            throw new HearingLocationNotFoundException(hearingId, venueId);
         }
     }
 
