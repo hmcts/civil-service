@@ -25,6 +25,11 @@ timeout(time: 30, unit: 'MINUTES') {
       }
       stage('Verify changed CUI pact') {
         sh '''
+          set -eu
+          JAVA_HOME=$(ls -d /usr/lib/jvm/temurin-25-jdk-*)
+          export JAVA_HOME
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --version
           ./gradlew --no-daemon verifyChangedCuiPact "-PcuiPactUrl=$PACT_URL" \
             -Ppact.provider.branch=master -Ppact.verifier.publishResults=true
         '''
