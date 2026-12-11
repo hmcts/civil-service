@@ -1,0 +1,38 @@
+{
+  "finalOrderSelection": "ASSISTED_ORDER",
+  "finalOrderGiveReasonsYesNo": "Yes",
+  "finalOrderDateHeardComplex": {
+    "singleDateSelection": {
+      "singleDate": "${today+0}"
+    },
+    "finalOrderMadeRadioList": "SINGLE_DATE"
+  },
+  "publicFundingCostsProtection": "No",
+  "orderMadeOnDetailsOrderCourt": {
+    "ownInitiativeText": "As this order was made on the court's own initiative any party affected by the order may apply to set aside, vary or stay the order. Any such application must be made by 4pm on",
+    "ownInitiativeDate": "${today+7}"
+  },
+  "finalOrderMadeSelection": "Yes",
+  "finalOrderJudgePapers": [
+    "CONSIDERED"
+  ],
+  "finalOrderOrderedThatText": "The court orders that...",
+  "assistedOrderCostList": "COSTS_IN_THE_CASE",
+  "orderMadeOnDetailsList": "COURTS_INITIATIVE",
+  "finalOrderGiveReasonsComplex": {
+    "reasonsText": "Breif reasons"
+  },
+  "finalOrderDocument": {
+    "documentLink": {
+      "document_url": "${document}",
+      "document_binary_url": "${document}/binary",
+      "document_filename": "Order_09/12/2026.pdf",
+      "document_hash": "46952875a4eef7e4ab74ad62b4183256e59432609c0fc6d6f61c4695d4707d8c"
+    },
+    "documentName": "Order_09/12/2026.pdf",
+    "documentType": "JUDGE_FINAL_ORDER",
+    "documentSize": 249917,
+    "createdDatetime": "${today+0}T10:53:10",
+    "createdBy": "Civil"
+  }
+}

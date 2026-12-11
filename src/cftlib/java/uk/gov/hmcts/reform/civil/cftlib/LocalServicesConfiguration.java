@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.civil.cftlib;
 
+import com.launchdarkly.sdk.server.Components;
+import com.launchdarkly.sdk.server.LDClient;
+import com.launchdarkly.sdk.server.LDConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,5 +25,17 @@ public class LocalServicesConfiguration {
     public NotificationClient localNotificationClient(NotificationsProperties properties,
                                                       @Value("${GOV_NOTIFY_BASE_URL}") String baseUrl) {
         return new NotificationClient(properties.getGovNotifyApiKey(), baseUrl);
+    }
+
+    /**
+     * LaunchDarkly, replaced by the flags in {@link FeatureFlags}, which tests can change.
+     */
+    @Bean
+    @Primary
+    public LDClient localLdClient(FeatureFlags flags) {
+        return new LDClient("cftlib", new LDConfig.Builder()
+            .dataSource(flags.dataSource())
+            .events(Components.noEvents())
+            .build());
     }
 }

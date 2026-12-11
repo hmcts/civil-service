@@ -1,0 +1,187 @@
+{
+  "sdoR2FastTrackWitnessOfFact": {
+    "sdoStatementOfWitness": "string",
+    "sdoR2RestrictWitness": {
+      "isRestrictWitness": "No",
+      "restrictNoOfWitnessDetails": {
+        "noOfWitnessClaimant": 3,
+        "noOfWitnessDefendant": 3,
+        "partyIsCountedAsWitnessTxt": "For this limitation, a party is counted as a witness."
+      }
+    },
+    "sdoRestrictPages": {
+      "isRestrictPages": "No",
+      "restrictNoOfPagesDetails": {
+        "witnessShouldNotMoreThanTxt": "Each witness statement should be no more than",
+        "noOfPages": 12,
+        "fontDetails": "pages of A4 (including exhibits). Statements should be double spaced using a font size of 12."
+      }
+    },
+    "sdoWitnessDeadline": "string",
+    "sdoWitnessDeadlineDate": "${today+35}",
+    "sdoWitnessDeadlineText": "string"
+  },
+  "fastTrackOrderWithoutJudgement": {
+    "input": "string"
+  },
+  "fastTrackPersonalInjury": {
+    "input1": "string",
+    "input2": "string",
+    "date2": "${today+49}",
+    "input3": "string",
+    "date3": "${today+63}",
+    "input4": "string",
+    "date4": "${today+70}",
+    "date1": "${today+1}"
+  },
+  "fastTrackJudgesRecital": {
+    "input": "string"
+  },
+  "hearingMethodValuesFastTrack": {
+    "value": {
+      "code": "bb578365-97fa-463a-9dc1-bb3092468ea1",
+      "label": "In Person"
+    },
+    "list_items": [
+      {
+        "code": "bb578365-97fa-463a-9dc1-bb3092468ea1",
+        "label": "In Person"
+      }
+    ]
+  },
+  "fastTrackBuildingDispute": {
+    "input1": "string",
+    "input2": "string",
+    "input3": "string",
+    "date1": "${today+70}",
+    "input4": "string",
+    "date2": "${today+84}"
+  },
+  "fastTrackDisclosureOfDocuments": {
+    "input1": "string",
+    "date1": "${today+14}",
+    "input2": "string",
+    "date2": "${today+21}",
+    "input3": "string"
+  },
+  "fastTrackPPI": {
+    "ppiDate": "${today+28}",
+    "text": "string"
+  },
+  "fastTrackSchedulesOfLoss": {
+    "input1": "string",
+    "date1": "${today+84}",
+    "input2": "string",
+    "date2": "${today+98}",
+    "input3": "string"
+  },
+  "fastTrackMethodInPerson": {
+    "value": {
+      "code": "c6b7221d-ffb8-4d9e-8dfc-f71d4fdc9450",
+      "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+    },
+    "list_items": [
+      {
+        "code": "c6b7221d-ffb8-4d9e-8dfc-f71d4fdc9450",
+        "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+      }
+    ]
+  },
+  "sdoR2FastTrackCreditHire": {
+    "input1": "string",
+    "input5": "string",
+    "input6": "string",
+    "input7": "string",
+    "input8": "string",
+    "date3": "${today+56}",
+    "date4": "${today+70}",
+    "detailsShowToggle": [
+      "ADD"
+    ],
+    "sdoR2FastTrackCreditHireDetails": {
+      "input2": "string",
+      "input3": "string",
+      "input4": "string",
+      "date1": "${today+28}",
+      "date2": "${today+42}"
+    }
+  },
+  "fastTrackClinicalNegligence": {
+    "input1": "string",
+    "input2": "string",
+    "input3": "string",
+    "input4": "string"
+  },
+  "fastTrackHearingTime": {
+    "dateFrom": "${today+140}",
+    "dateTo": "${today+203}",
+    "dateToToggle": [
+      "SHOW"
+    ],
+    "helpText1": "string",
+    "hearingDuration": "ONE_HOUR"
+  },
+  "fastTrackRoadTrafficAccident": {
+    "input": "string",
+    "date": "${today+56}"
+  },
+  "fastTrackHousingDisrepair": {
+    "clauseA": "string",
+    "clauseB": "string",
+    "firstReportDateBy": "${today+28}",
+    "clauseCBeforeDate": "string",
+    "jointStatementDateBy": "${today+56}",
+    "clauseCAfterDate": "string",
+    "clauseD": "string",
+    "clauseE": "string"
+  },
+  "drawDirectionsOrderRequired": "Yes",
+  "drawDirectionsOrder": {
+    "judgementSum": "100.0"
+  },
+  "drawDirectionsOrderSmallClaims": "No",
+  "fastTrackJudgementDeductionValue": {
+    "value": "100.0%"
+  },
+  "orderType": "DECIDE_DAMAGES",
+  "trialAdditionalDirectionsForFastTrack": [
+    "fastClaimBuildingDispute",
+    "fastClaimClinicalNegligence",
+    "fastClaimCreditHire",
+    "fastClaimEmployersLiability",
+    "fastClaimHousingDisrepair",
+    "fastClaimPPI",
+    "fastClaimPersonalInjury",
+    "fastClaimRoadTrafficAccident"
+  ],
+  "fastTrackAllocation": {
+    "assignComplexityBand": "Yes",
+    "band": "BAND_1",
+    "reasons": "string"
+  },
+  "fastTrackAddNewDirections": [
+    {
+      "value": {
+        "directionComment": "string"
+      },
+      "id": "e27163c4-9c05-4c5e-840c-8cfb36512e3d"
+    }
+  ],
+  "fastTrackHearingNotes": {
+    "input": "string"
+  },
+  "sdoOrderDocument": {
+    "documentLink": {
+      "document_url": "${document}",
+      "document_binary_url": "${document}/binary",
+      "document_filename": "${today+0}_Circuit Judge Region 1.pdf",
+      "document_hash": "13eac5e68032ff8f2572e10643c251a569252bfeb374cc25b8b2aa404ab50486",
+      "category_id": "caseManagementOrders"
+    },
+    "documentName": "${today+0}_Circuit Judge Region 1.pdf",
+    "documentType": "SDO_ORDER",
+    "documentSize": 249917,
+    "createdDatetime": "${today+0}T10:52:57",
+    "createdBy": "Civil"
+  }
+}

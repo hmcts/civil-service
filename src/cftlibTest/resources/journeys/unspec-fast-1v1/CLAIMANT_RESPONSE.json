@@ -1,0 +1,123 @@
+{
+  "applicant1ProceedWithClaim": "Yes",
+  "applicant1DefenceResponseDocument": {
+    "file": {
+      "document_url": "${document}",
+      "document_binary_url": "${document}/binary",
+      "document_filename": "TestFile.pdf"
+    }
+  },
+  "applicant1DQFileDirectionsQuestionnaire": {
+    "explainedToClient": [
+      "CONFIRM"
+    ],
+    "oneMonthStayRequested": "Yes",
+    "reactionProtocolCompliedWith": "No",
+    "reactionProtocolNotCompliedWithReason": "Reaction protocol not complied reason - claimant1"
+  },
+  "applicant1DQFixedRecoverableCosts": {
+    "isSubjectToFixedRecoverableCostRegime": "Yes",
+    "band": "BAND_1",
+    "complexityBandingAgreed": "Yes",
+    "reasons": "Recoverable costs reason - claimant1"
+  },
+  "applicant1DQDisclosureOfNonElectronicDocuments": {
+    "directionsForDisclosureProposed": "Yes",
+    "standardDirectionsRequired": "No",
+    "bespokeDirections": "Directions are proposed for disclosure - claimant1"
+  },
+  "applicant1DQExperts": {
+    "expertRequired": "Yes",
+    "expertReportsSent": "NOT_OBTAINED",
+    "jointExpertSuitable": "Yes",
+    "details": [
+      {
+        "id": "cd9b7a18-97cb-46b5-a913-397b1bf807de",
+        "value": {
+          "firstName": "ClaimantExpert1",
+          "lastName": "Expert",
+          "emailAddress": "claimantExpert1@experts.com",
+          "phoneNumber": "07688543210",
+          "fieldOfExpertise": "Field of expertise - claimantExpert1",
+          "whyRequired": "Reason required - claimantExpert1",
+          "estimatedCost": "587"
+        }
+      },
+      {
+        "id": "da1543ff-2dd4-44c7-9dd8-76d230ad3b11",
+        "value": {
+          "firstName": "ClaimantExpert2",
+          "lastName": "Expert",
+          "emailAddress": "claimantExpert2@experts.com",
+          "phoneNumber": "07872345678",
+          "fieldOfExpertise": "Field of expertise - claimantExpert2",
+          "whyRequired": "Reason required - claimantExpert2",
+          "estimatedCost": "344"
+        }
+      }
+    ]
+  },
+  "applicant1DQWitnesses": {
+    "witnessesToAppear": "Yes",
+    "details": [
+      {
+        "id": "602e7df9-b233-46e4-a0bd-c8454df45f59",
+        "value": {
+          "firstName": "ClaimantWitness1",
+          "lastName": "Witness",
+          "phoneNumber": "07501234567",
+          "emailAddress": "claimantWitness1@witnesses.com",
+          "reasonForWitness": "Reason for witness - claimantWitness1"
+        }
+      },
+      {
+        "id": "4afa1414-8237-4d1a-850e-76ce7b837236",
+        "value": {
+          "firstName": "ClaimantWitness2",
+          "lastName": "Witness",
+          "phoneNumber": "07984112233",
+          "emailAddress": "claimantWitness2@witnesses.com",
+          "reasonForWitness": "Reason for witness - claimantWitness2"
+        }
+      }
+    ]
+  },
+  "applicant1DQLanguage": {
+    "court": "BOTH",
+    "documents": "BOTH"
+  },
+  "applicant1DQHearing": {
+    "unavailableDatesRequired": "Yes",
+    "unavailableDates": [
+      {
+        "id": "aabae065-2b3a-40fd-b0c9-a4638990a62b",
+        "value": {
+          "unavailableDateType": "SINGLE_DATE",
+          "date": "${today+182}"
+        }
+      }
+    ]
+  },
+  "applicant1DQDraftDirections": {
+    "document_url": "${document}",
+    "document_binary_url": "${document}/binary",
+    "document_filename": "TestFile.pdf"
+  },
+  "applicant1DQHearingSupport": {
+    "supportRequirements": "Yes",
+    "supportRequirementsAdditional": "Support requirements for claimant1"
+  },
+  "applicant1DQVulnerabilityQuestions": {
+    "vulnerabilityAdjustmentsRequired": "Yes",
+    "vulnerabilityAdjustments": "Vulnerability adjustments - claimant1"
+  },
+  "applicant1DQFurtherInformation": {
+    "futureApplications": "Yes",
+    "reasonForFutureApplications": "Further information - claimant1",
+    "otherInformationForJudge": "Further information - claimant1"
+  },
+  "uiStatementOfTruth": {
+    "name": "Claimant Solicitor",
+    "role": "Solicitor"
+  }
+}

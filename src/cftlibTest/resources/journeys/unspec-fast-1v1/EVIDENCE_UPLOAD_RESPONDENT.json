@@ -1,0 +1,59 @@
+{
+  "disclosureSelectionEvidenceRes": [
+    "DISCLOSURE_LIST"
+  ],
+  "witnessSelectionEvidenceRes": [
+    "WITNESS_SUMMARY"
+  ],
+  "expertSelectionEvidenceRes": [
+    "QUESTIONS_FOR_EXPERTS"
+  ],
+  "trialSelectionEvidenceRes": [
+    "COSTS"
+  ],
+  "documentDisclosureListRes": [
+    {
+      "id": "b7cb7705-4f78-49f4-8d6f-d27b4f944251",
+      "value": {
+        "documentUpload": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:03"
+      }
+    }
+  ],
+  "documentWitnessSummaryRes": [
+    {
+      "id": "ffad9e5c-134e-4f8c-adee-5fbb83cdb441",
+      "value": {
+        "witnessOptionName": "Defendant1Witness1 Witness",
+        "witnessOptionUploadDate": "${today+0}",
+        "witnessOptionDocument": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:03"
+      }
+    }
+  ],
+  "documentQuestionsRes": [
+    {
+      "id": "673ab339-b734-46b1-bd3b-5b17b976e0f1",
+      "value": {
+        "expertOptionName": "Defendant1Expert1 Expert",
+        "expertOptionOtherParty": "text",
+        "expertDocumentQuestion": "question",
+        "expertOptionUploadDate": "${today+0}",
+        "expertDocument": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:03"
+      }
+    }
+  ]
+}

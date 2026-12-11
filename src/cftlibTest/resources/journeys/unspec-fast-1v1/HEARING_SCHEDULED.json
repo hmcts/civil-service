@@ -1,0 +1,21 @@
+{
+  "hearingNoticeList": "FAST_TRACK_TRIAL",
+  "hearingLocation": {
+    "list_items": [
+      {
+        "code": "843440c2-cf45-4963-8833-4652ea9f1007",
+        "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+      }
+    ],
+    "value": {
+      "code": "843440c2-cf45-4963-8833-4652ea9f1007",
+      "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+    }
+  },
+  "listingOrRelisting": "LISTING",
+  "channel": "IN_PERSON",
+  "hearingDate": "${today+60}",
+  "hearingTimeHourMinute": "1015",
+  "hearingDuration": "MINUTES_55",
+  "information": "string"
+}
