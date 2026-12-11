@@ -114,8 +114,8 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
             unAssignCaseFromClaimantLip(caseData);
             updateApplicantSolicitorDetails(caseData, addedSolicitorDetails);
         } else {
-            unassignCaseFromDefendantLip(caseData);
             if (replacedSolicitorCaseRole.equals(CaseRole.RESPONDENTSOLICITORONE.getFormattedName())) {
+                unassignCaseFromDefendantLip(caseData);
                 updateRespondentSolicitor1Details(caseData, addedOrganisation, addedSolicitorDetails);
             } else {
                 if (replacedSolicitorCaseRole.equals(CaseRole.RESPONDENTSOLICITORTWO.getFormattedName())) {
@@ -168,21 +168,30 @@ public class UpdateCaseDetailsAfterNoCHandler extends CallbackHandler {
     }
 
     private void unassignCaseFromDefendantLip(CaseData caseData) {
-        if (caseData.isRespondent1LiP() && caseData.getDefendantUserDetails() != null) {
-            coreCaseUserService.unassignCase(caseData.getCcdCaseReference().toString(), caseData.getDefendantUserDetails().getId(), null, CaseRole.DEFENDANT);
+        if (caseData.isRespondent1LiP()) {
+            unassignAllUsersWithCitizenRole(caseData, CaseRole.DEFENDANT);
         }
     }
 
     private void unAssignCaseFromClaimantLip(CaseData caseData) {
-        if (caseData.isApplicantLiP() && caseData.getClaimantUserDetails() != null) {
-            coreCaseUserService.unassignCase(
-                caseData.getCcdCaseReference().toString(),
-                caseData.getClaimantUserDetails().getId(),
-                null,
-                CaseRole.CLAIMANT
-            );
+        if (caseData.isApplicantLiP()) {
+            unassignAllUsersWithCitizenRole(caseData, CaseRole.CLAIMANT);
             caseData.setApplicant1Represented(YES);
         }
+    }
+
+    /**
+     * Removes the citizen role from every user who holds it, not only the user recorded in
+     * defendantUserDetails or claimantUserDetails. Those fields can be empty or hold a different user, and a
+     * citizen left on the case after the party is represented breaks role assignment on general applications.
+     *
+     * <p>A failed role lookup fails the event on purpose, so Camunda retries it, rather than leaving the citizen
+     * role in place without a trace.</p>
+     */
+    private void unassignAllUsersWithCitizenRole(CaseData caseData, CaseRole citizenRole) {
+        String caseId = caseData.getCcdCaseReference().toString();
+        coreCaseUserService.getUserIdsWithCaseRoles(caseId, citizenRole)
+            .forEach(userId -> coreCaseUserService.unassignCase(caseId, userId, null, citizenRole));
     }
 
     private void clearLRIndividuals(String replacedSolicitorCaseRole, CaseData caseData, MultiPartyScenario originalMultiPartyScenario) {

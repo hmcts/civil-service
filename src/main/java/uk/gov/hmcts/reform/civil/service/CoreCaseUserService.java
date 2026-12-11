@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CaseAccessDataStoreApi;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
+import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRole;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResource;
 import uk.gov.hmcts.reform.ccd.model.AddCaseAssignedUserRolesRequest;
 import uk.gov.hmcts.reform.ccd.model.CaseAssignedUserRole;
@@ -21,8 +22,11 @@ import uk.gov.hmcts.reform.civil.config.CrossAccessUserConfiguration;
 import uk.gov.hmcts.reform.civil.enums.CaseRole;
 import uk.gov.hmcts.reform.civil.exceptions.RetryableCaseUserException;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -109,6 +113,22 @@ public class CoreCaseUserService {
             authTokenGenerator.generate(),
             List.of(caseId)
         );
+    }
+
+    /**
+     * Returns the ids of every user who holds any of the given case roles on the case.
+     */
+    public List<String> getUserIdsWithCaseRoles(String caseId, CaseRole... caseRoles) {
+        List<String> roleNames = Arrays.stream(caseRoles).map(CaseRole::getFormattedName).toList();
+        return Optional.ofNullable(getUserRoles(caseId))
+            .map(CaseAssignmentUserRolesResource::getCaseAssignmentUserRoles)
+            .orElse(Collections.emptyList())
+            .stream()
+            .filter(assignment -> roleNames.contains(assignment.getCaseRole()))
+            .map(CaseAssignmentUserRole::getUserId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
     }
 
     private String getCaaAccessToken() {
