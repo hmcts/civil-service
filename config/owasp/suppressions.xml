@@ -84,4 +84,14 @@
         <cve>CVE-2026-54428</cve>
         <cve>CVE-2026-54399</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   False positive. elasticsearch-java is the Java client, which dependency-check matches to the Elasticsearch
+   server's CPEs, so it reports the server's CVEs against it. The CCD SDK pins the client
+   to 9.4.5 strictly. Scoped to that version, so a newer client is checked again.
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/co\.elastic\.clients/elasticsearch\-java@9\.4\.5$</packageUrl>
+        <cpe>cpe:/a:elastic:elasticsearch</cpe>
+        <cpe>cpe:/a:elasticsearch:elasticsearch</cpe>
+    </suppress>
 </suppressions>
