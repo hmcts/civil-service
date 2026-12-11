@@ -9,6 +9,7 @@ Civil CCD Callback Service.
 - [Scheduled jobs](#scheduled-jobs)
 - [Database schema diagram](#database-schema-diagram)
 - [Building and deploying application](#building-and-deploying-the-application)
+- [Performance profiling and GC configuration](#performance-profiling-and-gc-configuration)
 - [Pact or contract testing](#pact-or-contract-testing)
 - [Adding Git Conventions](#adding-git-conventions)
 - [Scheduler Framework](docs/scheduler-framework.md)
@@ -269,6 +270,75 @@ To build the project execute the following command:
 ```bash
   ./gradlew build
 ```
+
+### Performance profiling and GC configuration
+
+The build is tuned for Java 25. This section explains how to switch on profiling and how to change the garbage collector used by the unit test JVMs.
+
+#### Build profiling
+
+Profiling is off by default. It records task durations and configuration time, and enables GC logging for test workers.
+
+**Locally**, use either:
+
+```bash
+./gradlew test --profile
+GRADLE_PROFILE=true ./gradlew test   # also appends --profile via gradlew and enables test GC logging
+```
+
+HTML reports are written to `build/reports/profile/`.
+
+**On Jenkins**, add the following to `Jenkinsfile_CNP`, push, and download the archived `build/reports/profile/**` and `build/reports/gc-*.log` from the build artifacts. Remove the line again before merging.
+
+```groovy
+env.ENABLE_GRADLE_PROFILE = "true"
+```
+
+**GC logging**:
+
+- Test workers: enabled by `GRADLE_PROFILE=true`, or with `./gradlew test -PtestGcLog=true`. Logs go to `build/reports/gc-tests-<pid>.log`.
+- Gradle daemon: append `-Xlog:gc*,gc+phases=info:file=build/reports/gc-gradle.log:time,uptime,pid:filecount=3,filesize=20M` to `org.gradle.jvmargs` in `gradle.properties`.
+
+#### Choosing the test garbage collector
+
+Unit test JVMs default to tuned G1 (`testGc=g1`). Benchmarks showed overall stage time within run-to-run noise (about ±20s) for all collectors, so G1 was chosen for its lower memory use (under 1 GB per worker, against about 1.5 GB for ZGC) and String Deduplication.
+
+| `testGc` | Collector | Notes |
+| :--- | :--- | :--- |
+| `g1` *(default)* | Tuned G1 | Lowest memory use; `-XX:ParallelGCThreads=2 -XX:ConcGCThreads=1 -XX:+UseStringDeduplication`. |
+| `zgc` | Generational ZGC | Near-zero pauses, higher heap use. |
+| `parallel` | Tuned Parallel | `-XX:ParallelGCThreads=2`; fine for short runs. |
+
+Set it in one of three ways:
+
+```bash
+./gradlew test -PtestGc=zgc                 # locally, per run
+```
+
+```properties
+testGc=zgc                                  # gradle.properties
+```
+
+```groovy
+env.ORG_GRADLE_PROJECT_testGc = "zgc"       // Jenkinsfile_CNP
+```
+
+All test tasks also pre-allocate Metaspace (`-XX:MetaspaceSize=256m`) to avoid repeated Full GCs while classes load.
+
+#### Compact Object Headers
+
+`compactHeaders=true` (the default in `gradle.properties`) enables `-XX:+UseCompactObjectHeaders` for the Gradle daemon, test forks and the NullAway compiler fork, which shrinks object headers from 16 to 8 bytes. It is a product feature from JDK 25; `-XX:+UnlockExperimentalVMOptions` and `-XX:+IgnoreUnrecognizedVMOptions` keep JDK 24 and older working. To disable it for the test and compiler forks:
+
+```bash
+./gradlew test -PcompactHeaders=false
+```
+
+The Gradle daemon flag lives in `org.gradle.jvmargs` and is not affected by this switch.
+
+#### Class Data Sharing
+
+Class Data Sharing uses the JVM default. To turn it off for unit-style test tasks, pass `-PdisableCds=true`.
+
 
 ### Running the application
 

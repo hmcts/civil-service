@@ -98,3 +98,12 @@ jobs:
         with:
           name: integration-tests-results
           path: build/reports/tests/integration
+      - name: Upload profiling and GC logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-benchmarks
+          path: |
+            build/reports/profile/**
+            build/reports/gc-*.log
+          if-no-files-found: ignore
