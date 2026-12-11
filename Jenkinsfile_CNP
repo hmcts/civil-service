@@ -167,8 +167,6 @@ withPipeline(type, product, component) {
   env.BEFTA_S2S_CLIENT_ID = "ccd_data"
   env.DMN_DEFINITION_BRANCH = dmnBranch
   env.WIREMOCK_MAPPINGS_BRANCH = wiremockMappingsBranch
-  // TEMPORARY: benchmark run for DTSCCI-7283 - remove before merging so normal PR builds run without profiling
-  env.ENABLE_GRADLE_PROFILE = "true"
   if (env.ENABLE_GRADLE_PROFILE == "true") {
     env.GRADLE_PROFILE = "true"
   }
@@ -334,14 +332,12 @@ withPipeline(type, product, component) {
   afterAlways('build') {
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/profile/**'
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/gc-*.log'
-    steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/parallel-static-checks.log'
   }
 
   afterAlways('test') {
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: '**/build/reports/jacoco/**'
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/profile/**'
     steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/gc-*.log'
-    steps.archiveArtifacts allowEmptyArchive: true, artifacts: 'build/reports/parallel-static-checks.log'
   }
 
   afterAlways('pact-provider-verification') {

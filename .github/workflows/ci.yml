@@ -106,5 +106,4 @@ jobs:
           path: |
             build/reports/profile/**
             build/reports/gc-*.log
-            build/reports/parallel-static-checks.log
           if-no-files-found: ignore
