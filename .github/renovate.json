@@ -17,7 +17,8 @@
     "after 7am and before 9am every weekday",
     "after 5pm and before 8pm every weekday"
   ],
-  "rebaseWhen": "behind-base-branch",
+  "updateNotScheduled": false,
+  "rebaseWhen": "automerging",
   "automergeStrategy": "squash",
   "prConcurrentLimit": 5,
   "helmv3": {
@@ -201,6 +202,16 @@
         "/org.projectlombok/",
         "/io.freefair.lombok/"
       ]
+    },
+    {
+      "description": "Gradle major updates wait on the Dependency Dashboard until someone ticks them. Since March 2026, 37 of the 45 major PRs closed without merging were Gradle dependencies, and an open one that can't pass is rebuilt on every merge to master and holds one of the five PR slots. Majors from other managers (GitHub Actions, npm, Node, Docker, Helm, Terraform) mostly merge unattended, so they still open straight away. Once ticked, a Gradle major still automerges when its checks pass. Security updates don't need approval",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
     }
   ]
 }

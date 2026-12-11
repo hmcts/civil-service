@@ -9,12 +9,14 @@ Repo-level settings:
 - `timezone`: `Europe/London`.
 - `schedule` and `automergeSchedule`: after 7am and before 9am, and after 5pm and before 8pm, every weekday.
 - `platformAutomerge`: `false`, so Renovate enforces the configured merge windows instead of queuing GitHub auto-merge.
-- `rebaseWhen`: `behind-base-branch`, so Renovate refreshes branches that fall behind `master`.
+- `updateNotScheduled`: `false`, so Renovate leaves existing branches alone outside the schedule windows (see [Rebuilds on Renovate PRs](#rebuilds-on-renovate-prs)).
+- `rebaseWhen`: `automerging`. Renovate rebases a PR that has `automerge: true` when it is behind `master`, but only inside the windows, because of `updateNotScheduled`. That is what lets automerge PRs meet branch protection's up-to-date rule. PRs with `automerge: false` aren't rebased, even when they conflict with `master`.
 - `automergeStrategy`: `squash`.
 - `prConcurrentLimit`: `5`.
 - Non-major, Helm, Spring-related, Terraform, Lombok and Byte Buddy updates set `automerge: true` and `automergeType: pr`.
 - Byte Buddy (`byte-buddy`, `byte-buddy-agent`) has its own group, so an update that fails the unit tests doesn't hold back the rest of the non-major group.
 - Camunda updates deliberately set `automerge: false`.
+- Gradle major updates need approval on the Dependency Dashboard before Renovate opens a PR. Once ticked, they automerge like any other update when their checks pass. Majors from other managers, and security updates, don't need approval.
 - Pact updates are disabled.
 
 `CODEOWNERS` globally assigns `*` to `@hmcts/civil`, then has more specific ownerless entries intended to exempt some Renovate-updated files from code-owner review. The workflow exemption only covered `.github/workflows/*.yaml`; this repo also uses `.yml` workflow files, so GitHub Actions Renovate PRs still matched the global `* @hmcts/civil` owner rule.
@@ -47,7 +49,7 @@ The GitHub branch protection endpoint returned `404` for `master` with the avail
 
 Added `.github/workflows/*.yml` to the ownerless Renovate exemption block in `.github/CODEOWNERS`, matching the existing `.github/workflows/*.yaml` exemption. This should prevent GitHub Actions workflow update PRs from requiring `@hmcts/civil` code-owner approval solely because of the global owner rule.
 
-Updated Renovate `rebaseWhen` from `conflicted` to `behind-base-branch`. This keeps automerge candidates up to date with `master`, avoiding the follow-on blocker where green and approved Renovate PRs remain open because the branch is behind the base branch.
+Updated Renovate `rebaseWhen` from `conflicted` to `behind-base-branch`. This keeps automerge candidates up to date with `master`, avoiding the follow-on blocker where green and approved Renovate PRs remain open because the branch is behind the base branch. `rebaseWhen` is now `automerging`, and rebases only happen inside the windows: see [Rebuilds on Renovate PRs](#rebuilds-on-renovate-prs).
 
 This fix is local to `civil-service`. It does not change CODEOWNERS behaviour in `civil-citizen-ui`, `cmc-claim-store`, or `cmc-citizen-frontend`; separate PRs are needed there if their Renovate PRs are blocked by the same ownership gap.
 
@@ -77,7 +79,7 @@ To enable Slack delivery, add repository secret `RENOVATE_ALERT_SLACK_WEBHOOK_UR
 
 `.github/renovate.json` sets the `Europe/London` timezone. PTL Jenkins runs on `cft-ptl-00-aks`, which [`hmcts/auto-shutdown`](https://github.com/hmcts/auto-shutdown) normally stops from 20:00 to 06:30 daily. There is no scheduled weekend startup. An approved exclusion is required for overnight or weekend use; it can postpone shutdown until 23:00 or keep PTL running overnight.
 
-If Renovate updates or rebases a PR while Jenkins is unavailable, the required check cannot complete and automerge remains blocked. Each Renovate merge also advances `master`, which can make developer and other Renovate branches stale and trigger rebases or repeated CI. Branch creation and automerge therefore share the same windows, when Jenkins is online and developer activity is lower:
+If Renovate updates or rebases a PR while Jenkins is unavailable, the required check cannot complete and automerge remains blocked. `updateNotScheduled: false` keeps rebases inside the windows as well, except on security PRs (see [Rebuilds on Renovate PRs](#rebuilds-on-renovate-prs)). Each Renovate merge also advances `master`, which can make developer and other Renovate branches stale and trigger rebases or repeated CI. Branch creation and automerge therefore share the same windows, when Jenkins is online and developer activity is lower:
 
 ```json
 "schedule": [
@@ -93,9 +95,36 @@ If Renovate updates or rebases a PR while Jenkins is unavailable, the required c
 
 The 07:00-09:00 and 17:00-20:00 weekday windows fall inside PTL's normal hours and avoid the busiest part of the developer day. A PR created or rebased late in the evening window may not finish its Jenkins build before the 20:00 shutdown; it then merges in a later window. `platformAutomerge` must be `false`; otherwise Renovate enables GitHub auto-merge and GitHub can merge later whenever checks pass, regardless of `automergeSchedule`. Automerge-enabled package rules inherit the repository-level schedule so they cannot widen it. PRs that miss a window wait for a later Renovate run, and the stalled-queue alert remains the control for updates that do not merge.
 
+## Rebuilds on Renovate PRs
+
+Branch protection on `master` requires branches to be up to date. So an automerge PR has to be rebased every time `master` moves, and each rebase starts a full Jenkins PR build. Three settings keep those rebuilds to the ones that can lead to a merge.
+
+Measured from the GitHub PR timelines for the 90 days to 2026-12-07, before these settings:
+
+- 80 Renovate PRs were force-pushed 1,510 times, about 19 each. Every push was a Jenkins build, though `abortPrevious` cut some of them short.
+- 22 of those PRs never merged, mostly majors that needed code changes, and they took 680 of the pushes. `tika-core` v4 was rebuilt 103 times over 40 days before it was closed.
+- From 12 November, when the current windows took effect, 240 of 375 rebases (64%) on PRs opened since 1 November happened outside the windows, 13 of them while PTL Jenkins is normally shut down. Those builds can't automerge, and the branch is usually behind again by the time the next window opens.
+
+| Setting | Effect |
+|---|---|
+| `updateNotScheduled: false` | Outside `schedule`, Renovate leaves existing branches alone: no rebases and no new versions. It also skips automerge there, so `automergeSchedule` must stay inside `schedule`. Today the two are identical. |
+| `rebaseWhen: automerging` | PRs with `automerge: true` are rebased when they are behind `master`, inside the windows. PRs with `automerge: false` aren't rebased, even when they conflict with `master`, until someone ticks their rebase checkbox. Those are Camunda, the AAC chart, the Terraform version and Jenkins library majors (the `hmcts/.github` preset turns automerge off for those). |
+| Gradle majors need Dependency Dashboard approval | A Gradle major PR is only opened when someone ticks it on the [Dependency Dashboard](https://github.com/hmcts/civil-service/issues/2251), so it no longer takes one of the five PR slots or a build on every merge while nobody is working on it. After that it automerges like any other update when its checks pass. Since March 2026, 37 of the 45 major PRs closed without merging were Gradle dependencies. Majors from other managers, such as GitHub Actions, npm, Node, Docker, Helm and Terraform, mostly merged unattended, so they still open straight away. |
+
+Security PRs are the exception to the first and third rows. Renovate's `vulnerabilityAlerts` defaults turn approval off and set an empty schedule, so a security PR opens straight away, at any hour. Because it always counts as scheduled, it is also rebased whenever `master` moves, including while PTL Jenkins is off. There were four security PRs between March and December 2026, so that costs little, and opening them straight away lets someone merge a fix by hand during the day.
+
+Gradle majors waiting for approval have no PR, so the stalled-queue alert doesn't see them. Check **Pending Approval** on the dashboard when planning dependency work.
+
+Working with this:
+
+- To refresh a Renovate PR, tick the rebase checkbox in its description. Renovate honours it outside the schedule too. Don't use GitHub's **Update branch** button: it adds a merge commit from someone other than Renovate, and Renovate then treats the branch as edited by a person and stops updating it.
+- To try a Gradle major, tick it under **Pending Approval** on the Dependency Dashboard. A ticked item isn't held to the schedule, so Renovate opens the PR on its next run. Ticking it outside the windows means its first build may run while PTL Jenkins is off.
+- Check that Renovate PRs still merge in each window. Automerge PRs aren't rebased between windows, and `master` usually moves during the day, so at 07:00 and 17:00 Renovate's first run can only rebase. The merge needs a later run inside the same window, after a Jenkins build of about 30 minutes, with `master` unchanged in between. The dashboard's edit history shows Renovate runs on this repo anywhere from 15 minutes to several hours apart. If the queue backs up, start `schedule` before `automergeSchedule`, for example from 06:30 when PTL Jenkins starts, or widen the windows.
+- If `master` gets a GitHub merge queue, `automerging` switches to rebasing only on conflicts, because the queue tests each PR against the head of `master`. That would remove most of the remaining rebuilds, but Jenkins would first have to build the queue's branches.
+
 ## Holds for updates master cannot build
 
-`rebaseWhen: behind-base-branch` rebuilds every open Renovate PR on each merge to `master`. That is what keeps green PRs mergeable, but a PR that can never pass is rebuilt, and fails, every time too. In the 30 days to 2026-11-20, five such PRs took 313 Jenkins builds, about 23 agent-hours, without one green build.
+Renovate rebases every open automerge PR when it falls behind `master`. That is what keeps green PRs mergeable, but a PR that can never pass is rebuilt, and fails, every time too. In the 30 days to 2026-11-20, five such PRs took 313 Jenkins builds, about 23 agent-hours, without one green build. Gradle major updates now wait for approval on the Dependency Dashboard (see [Rebuilds on Renovate PRs](#rebuilds-on-renovate-prs)), so this mostly affects minor and patch updates and majors from other managers.
 
 Updates that master can't build, or that break the tests, are therefore held in `.github/renovate.json`, each with the reason in its `description`:
 
@@ -119,7 +148,7 @@ The holds set for the Spring Boot 4 and Java 25 migrations were removed once the
 
 The `core-case-data-store-client` hold moved from below 5.4.0 (Spring Boot 4) to below 6.0.0 (Jackson 3). A "Restrict HMCTS library upgrades" rule was also removed: it set only `matchUpdateTypes`, so it had no effect.
 
-Spring and related majors now come in the "Spring Boot and related updates" group with automerge on, like its minors. They still need every required check to pass before they merge.
+Spring and related majors now come in the "Spring Boot and related updates" group with automerge on, like its minors. Like every Gradle major, Renovate opens the PR only after someone ticks it on the Dependency Dashboard. It still needs every required check to pass before it merges.
 
 An `auth-checker-lib` update will fail the `jackson2ClasspathGuard` check until the `allowedClasses` entry in `build.gradle` names the new version. The entry is pinned to 3.2.2 so that each upgrade is re-checked.
 
