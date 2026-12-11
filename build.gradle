@@ -1181,8 +1181,43 @@ dependencies {
   cftlibTestImplementation 'org.junit.platform:junit-platform-console'
 }
 
+// CivilTestUsersTest checks the local stack's users against bin/shared/add-org-roles-to-users.sh in check, so a
+// change to the script fails the pull request that makes it. It has a source set of its own, as src/cftlib's Spring
+// beans would join the application contexts of the unit and integration tests if src/cftlib were on their classpath.
+sourceSets {
+  cftlibUnitTest {
+    compileClasspath += main.output + cftlib.output
+    runtimeClasspath += main.output + cftlib.output
+  }
+}
+
+configurations {
+  cftlibUnitTestImplementation.extendsFrom testImplementation
+  cftlibUnitTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+  // cftlib's API, which the users are built with.
+  cftlibUnitTestImplementation(configurations.cftlibImplementation.dependencies.find { it.name == 'bootstrapper' }.copy()) {
+    transitive = false
+  }
+}
+
+def cftlibUnitTest = tasks.register('cftlibUnitTest', Test) {
+  description = "Checks the local stack's test users against bin/shared/add-org-roles-to-users.sh."
+  group = 'verification'
+  testClassesDirs = sourceSets.cftlibUnitTest.output.classesDirs
+  classpath = sourceSets.cftlibUnitTest.runtimeClasspath
+}
+
+tasks.named('check') {
+  dependsOn cftlibUnitTest
+}
+
 tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
+  // cftlib runs every service in one Java 21 JVM by default, which can't load this service's Java 25 classes.
+  javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 
@@ -1194,14 +1229,18 @@ tasks.withType(CftlibExec).configureEach {
   features 'wa', 'hmc'
   // As in AAT, WA's system user reads civil's cases through civil's own roles.
   environment 'RSE_LIB_WA_SYSTEM_USER_ROLES', 'caseworker-civil,caseworker-civil-systemupdate'
-  environment 'RSE_LIB_SERVICEBUS_CONFIG', file('src/cftlib/servicebus.json').path
   // The shared cftlib database volume other services' cftlib runs create, as dtsse-ccd-config-generator's e2e does.
   environment 'POSTGRES_VERSION', '15'
   environment 'RSE_LIB_ADDITIONAL_DATABASES', 'cmc'
   environment 'XUI_JURISDICTIONS', 'CIVIL'
+  // civil-wiremock-mappings, as startCftlibWiremock writes it, whose court venues and hearing channels
+  // CivilReferenceData gives cftlib's refData stand-in, so they stay as civil's other environments have them.
+  environment 'CIVIL_CFTLIB_WIREMOCK_DIR', cftlibDir.get().dir('wiremock').asFile.path
   environment 'CIVIL_CFTLIB_CCD_DEFINITIONS_DIR', definitions
   environment 'CIVIL_CFTLIB_CCD_TEMPLATE', cftlibDir.get().file('ccd-template.xlsx').asFile.path
   environment 'CIVIL_CFTLIB_CAMUNDA_DIR', file('src/main/resources').path
+  // The organisational roles civil's test users hold in AAT and preview, which the local users are given too.
+  environment 'CIVIL_CFTLIB_ORG_ROLES_SCRIPT', file('bin/shared/add-org-roles-to-users.sh').path
   environment 'CIVIL_CFTLIB_WA_DMNS_DIR', System.getenv('CIVIL_WA_DMNS_DIR') ?: cftlibDir.get().dir('wa-dmn').asFile.path
 
   // This service
@@ -1228,9 +1267,12 @@ tasks.withType(CftlibExec).configureEach {
   environment 'CIVIL_PRD_ADMIN_PASSWORD', 'password'
   environment 'CIVIL_CROSS_ACCESS_USERNAME', 'caseworker-caa@mailnesia.com'
   environment 'CIVIL_CROSS_ACCESS_PASSWORD', 'password'
-  ['FEES_API_URL', 'PAYMENTS_API_URL', 'RD_PROFESSIONAL_API_URL', 'RD_COMMONDATA_API_URL', 'GENAPP_LRD_URL',
+  ['FEES_API_URL', 'PAYMENTS_API_URL', 'RD_PROFESSIONAL_API_URL', 'GENAPP_LRD_URL',
    'SEND_LETTER_URL', 'CLAIM_STORE_URL', 'DOCMOSIS_TORNADO_URL', 'EM_CCD_ORCHESTRATOR_URL',
    'PRD_HOST'].each { environment it, wiremock }
+  // cftlib's refData stand-in, which serves the lists of values CivilReferenceData gives it to ExUI and this service
+  // alike: the case types a hearing request's case categories come from, and the hearing channels.
+  environment 'RD_COMMONDATA_API_URL', 'http://localhost:8489'
   // cftlib's hmc-cft-hearing-service, whose updates this service receives on the hmc-to-cft topic. The listener
   // builds its connection string from these parts, which together make the Service Bus emulator's.
   environment 'HMC_API_URL', 'http://localhost:4561'
@@ -1240,8 +1282,12 @@ tasks.withType(CftlibExec).configureEach {
   environment 'HMC_HEARINGS_TOPIC_POLICY_NAME', 'RootManageSharedAccessKey'
   environment 'HMC_HEARINGS_TOPIC_ACCESS_KEY', 'SAS_KEY_VALUE;UseDevelopmentEmulator=true'
   environment 'HMC_HEARINGS_TOPIC_NAME', 'hmc-to-cft'
+  // CivilCftlibBoot gives cftlib this subscription, so the Service Bus emulator creates the one the listener reads.
   environment 'HMC_HEARINGS_TOPIC_SUBSCRIPTION_NAME', 'hmc-to-civil-subscription'
   environment 'STITCHING_API_ENABLED', 'false'
+  // As in preview and AAT: civil-ccd-definition's API tests assign case roles and wait on business processes
+  // through the testing-support endpoints.
+  environment 'TESTING_SUPPORT_ENABLED', 'true'
   // Robotics emails go to SendGrid, which civil-wiremock-mappings stubs; test mode sends them over plain HTTP.
   environment 'SENDGRID_API_KEY', 'cftlib'
   environment 'SENDGRID_HOST', 'localhost:8765'

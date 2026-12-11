@@ -14,24 +14,24 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * Seeds the local CCD stack for civil: roles, the users civil's tests sign in as, the CIVIL and GENERALAPPLICATION
- * definitions, civil's business processes and work allocation DMNs in the cftlib Camunda engine, and the system
- * user's hearing roles.
+ * Seeds the local CCD stack for civil: roles, a login for each kind of civil user ({@link CivilTestUsers}) with the
+ * organisational roles they hold in AAT, the reference data ExUI's hearing journeys read ({@link CivilReferenceData}),
+ * the CIVIL and GENERALAPPLICATION definitions, and civil's business processes and work allocation DMNs in the cftlib
+ * Camunda engine. {@link CivilCftlibBoot} declares civil's hearings before cftlib starts.
  */
 @Slf4j
 @Component
 public class CivilCftlibConfig implements CFTLibConfigurer {
 
-    static final String SERVICE_URL = "http://localhost:4000";
+    static final String SERVICE_URL = "http://localhost:" + CivilCftlibBoot.PORT;
     static final String CAMUNDA_URL = "http://localhost:8999";
 
     // Roles the definitions grant access to, as HighLevelDataSetupApp adds them in preview and AAT, plus the
@@ -99,41 +99,35 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         "payments"
     };
 
-    private static final String[] SOLICITOR = {
-        "caseworker", "caseworker-civil", "caseworker-civil-solicitor", "pui-case-manager", "pui-organisation-manager",
-        "pui-user-manager", "pui-finance-manager", "pui-caa", "payments"
-    };
-
-    // The professional users civil's Playwright tests sign in as (civil-ccd-definition playwright-e2e/config/users).
-    private static final Map<String, String[]> USERS = Map.ofEntries(
-        Map.entry("hmcts.civil+organisation.1.solicitor.1@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.1.solicitor.2@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.1.superuser@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.2.solicitor.1@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.2.superuser@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.3.solicitor.1@gmail.com", SOLICITOR),
-        Map.entry("hmcts.civil+organisation.3.superuser@gmail.com", SOLICITOR),
-        Map.entry("civil.damages.claims+organisation.1.solicitor.1@gmail.com", SOLICITOR),
-        Map.entry("civil.damages.claims+organisation.2.solicitor.1@gmail.com", SOLICITOR),
-        Map.entry("civil-system-update@mailnesia.com", new String[] {
-            "caseworker", "caseworker-civil", "caseworker-civil-systemupdate", "caseworker-caa", "caseworker-approver",
-            "next-hearing-date-admin", "prd-admin"
-        }),
-        Map.entry("civil.prd.admin@example.com", new String[] {"caseworker", "prd-admin"}),
-        Map.entry("caseworker-caa@mailnesia.com", new String[] {"caseworker", "caseworker-caa"})
-    );
-
     @Override
     public void configure(CFTLib lib) throws Exception {
         lib.createRoles(ROLES);
-        USERS.forEach((email, roles) -> {
-            lib.createIdamUser(email, roles);
-            lib.createProfile(email, "CIVIL", "CIVIL", "CASE_ISSUED");
-        });
+        Map<String, String> ids = new LinkedHashMap<>();
+        for (CivilTestUsers.TestUser user : CivilTestUsers.all()) {
+            String id = lib.createIdamUser(user.idam());
+            if (id != null) {
+                ids.put(user.email(), id);
+            }
+            if (user.kind() != CivilTestUsers.Kind.CITIZEN) {
+                lib.createProfile(user.email(), "CIVIL", "CIVIL", "CASE_ISSUED");
+            }
+        }
+        if (ids.isEmpty()) {
+            // A real IDAM, in which these users and their roles are set up as AAT's are.
+            log.warn("The stack signs in through a real IDAM, so civil's test users aren't given roles locally");
+        } else {
+            // The judges ExUI's hearing journeys offer, from cftlib's stand-in for judicial reference data.
+            CivilTestUsers.all().stream()
+                .filter(user -> user.personalCode() != null)
+                .forEach(user -> lib.createJudicialUser(user.email(), user.personalCode()));
+            grantOrganisationalRoles(lib, ids);
+        }
+        // The rest of the reference data ExUI's hearing journeys read.
+        CivilReferenceData.load(lib);
 
-        File definitions = new File(System.getenv("CIVIL_CFTLIB_CCD_DEFINITIONS_DIR"));
+        File definitions = new File(requiredEnv("CIVIL_CFTLIB_CCD_DEFINITIONS_DIR"));
         // ccd-definition-processor's template, as preview's xlsx build uses: it decides the columns each sheet keeps.
-        File template = new File(System.getenv("CIVIL_CFTLIB_CCD_TEMPLATE"));
+        File template = new File(requiredEnv("CIVIL_CFTLIB_CCD_TEMPLATE"));
         Map<String, String> substitutions = Map.of("CCD_DEF_CASE_SERVICE_BASE_URL", SERVICE_URL);
         for (String caseType : List.of("civil", "generalapplication")) {
             // The variants preview excludes: production-only sheets and the shuttered authorisations.
@@ -143,45 +137,47 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
 
         deployBusinessProcesses();
         deployWorkAllocation(lib);
-        grantHearingRoles(lib);
+    }
+
+    /**
+     * The organisational roles civil's staff and judicial test users hold in AAT, which work allocation and hearings
+     * read. Organisational role mapping gives them in an environment. Each boot replaces them, keeping the case roles
+     * users have gained. Where the script and {@link CivilTestUsers} have drifted apart, the users still sign in, and
+     * CivilTestUsersTest fails the change that caused it.
+     */
+    private void grantOrganisationalRoles(CFTLib lib, Map<String, String> ids) {
+        var script = OrganisationalRoles.fromScript(Path.of(requiredEnv("CIVIL_CFTLIB_ORG_ROLES_SCRIPT")));
+        CivilTestUsers.differencesFrom(script).forEach(difference -> log.warn(
+            "bin/shared/add-org-roles-to-users.sh and CivilTestUsers differ: {}", difference));
+        Map<String, List<Map<String, Object>>> roles = CivilTestUsers.organisationalRoles(script.byUser());
+        lib.configureRoleAssignments(toJson(roles.entrySet().stream()
+            .map(entry -> Map.of(
+                "id", ids.get(entry.getKey()),
+                "replaceOrganisationRoles", true,
+                "roleAssignments", entry.getValue()
+            ))
+            .toList()));
+        log.info("Gave {} test users their organisational roles", roles.size());
+    }
+
+    static String requiredEnv(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(name + " isn't set. bootWithCCD and cftlibTest set it in build.gradle.");
+        }
+        return value;
     }
 
     /**
      * civil-wa-task-configuration's DMNs, which decide the tasks civil's case events create, for cftlib's wa feature.
      */
     private void deployWorkAllocation(CFTLib lib) {
-        File dir = new File(System.getenv("CIVIL_CFTLIB_WA_DMNS_DIR"));
+        File dir = new File(requiredEnv("CIVIL_CFTLIB_WA_DMNS_DIR"));
         File[] dmns = dir.listFiles((parent, name) -> name.endsWith(".dmn"));
         if (dmns == null || dmns.length == 0) {
             throw new IllegalStateException("No WA DMNs in " + dir);
         }
         lib.importCamundaDefinitions("civil", dmns);
-    }
-
-    /**
-     * HMC checks its callers' organisational hearing roles. In an environment the system update user holds them
-     * through organisational role mapping.
-     */
-    private void grantHearingRoles(CFTLib lib) {
-        List<Map<String, Object>> roles = List.of("hearing-manager", "hearing-viewer").stream()
-            .map(role -> Map.<String, Object>of(
-                "roleType", "ORGANISATION",
-                "roleName", role,
-                "grantType", "STANDARD",
-                "roleCategory", "SYSTEM",
-                "classification", "PUBLIC",
-                "readOnly", false,
-                "attributes", Map.of("jurisdiction", "CIVIL"),
-                "authorisations", List.of()
-            ))
-            .toList();
-        String systemUpdate = "civil-system-update@mailnesia.com";
-        lib.configureRoleAssignments(toJson(List.of(Map.of(
-            // The IDAM simulator derives each user's id from their email.
-            "id", UUID.nameUUIDFromBytes(systemUpdate.getBytes(StandardCharsets.UTF_8)).toString(),
-            "overrideAll", false,
-            "roleAssignments", roles
-        ))));
     }
 
     private static String toJson(Object value) {
@@ -200,7 +196,7 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
                 "S2S_URL_BASE", "http://localhost:" + System.getenv().getOrDefault("RSE_LIB_S2S_PORT", "8489"),
                 "S2S_SECRET", "AABBCCDDEEFFGGHH"
             ),
-            Path.of(System.getenv("CIVIL_CFTLIB_CAMUNDA_DIR"))
+            Path.of(requiredEnv("CIVIL_CFTLIB_CAMUNDA_DIR"))
         );
         new CamundaDefinitionImporter(configuration).importDefinitions();
     }
