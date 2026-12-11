@@ -363,6 +363,7 @@ Gradle runs the tasks of one project one after another, so Checkstyle and the Nu
 
 - The second process only pre-warms the work. The main build still schedules the same tasks after `test`: it skips them as `UP-TO-DATE` if they passed, and re-runs and reports them itself if they failed. A static check cannot be skipped or hidden.
 - It only applies when `test` and at least one static task are in the same build (for example `./gradlew check`). `check -x test` is unchanged, and Checkstyle stays skipped when `CHECKSTYLE_SKIP=true`.
+- The second process never runs Java compile or resource tasks (other than `nullAwayCompile`, which writes to its own directory). Recompiling there would rewrite `build/classes` while the test JVMs are loading from it and cause `NoClassDefFoundError`, so Checkstyle in that process uses the classes the main build has already compiled.
 - The second process uses `parallelStaticChecksWorkers` workers (default `2`). Its output is in `build/reports/parallel-static-checks.log`.
 - To go back to strictly sequential execution, pass `-PparallelStaticChecks=false` or set it to `false` in `gradle.properties`. The GitHub Actions `build` job sets it to `false` because its 2-CPU runners have no spare capacity.
 

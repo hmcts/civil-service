@@ -378,6 +378,7 @@ if (project.findProperty('parallelStaticChecks') == 'true') {
   def staticTaskNames = ['nullAwayBaseline'] as Set
   def isStaticTask = { Task t -> t.project == project && (t.name in staticTaskNames || t instanceof Checkstyle) }
   def staticTaskPaths = []
+  def excludedTaskPaths = []
 
   // Never run these concurrently with `test` in the main build: the second process owns them meanwhile.
   tasks.configureEach { t ->
@@ -388,6 +389,12 @@ if (project.findProperty('parallelStaticChecks') == 'true') {
 
   gradle.taskGraph.whenReady { graph ->
     staticTaskPaths = graph.allTasks.findAll { isStaticTask(it) && it.enabled }*.path
+    // The second process must never write the class and resource directories that the running tests load
+    // from: a recompile there deletes classes under the test JVMs (NoClassDefFoundError). Checkstyle then
+    // only sees the classes that the main build has already compiled; the main build re-verifies anyway.
+    excludedTaskPaths = project.tasks.matching {
+      (it instanceof JavaCompile && it.name != 'nullAwayCompile') || it instanceof ProcessResources
+    }*.path
   }
 
   tasks.named('test', Test) {
@@ -397,7 +404,8 @@ if (project.findProperty('parallelStaticChecks') == 'true') {
         def windows = System.getProperty('os.name').toLowerCase().contains('windows')
         def wrapper = new File(rootDir, windows ? 'gradlew.bat' : 'gradlew').absolutePath
         def workers = project.findProperty('parallelStaticChecksWorkers') ?: '2'
-        def command = [wrapper, '--console=plain', '-PparallelStaticChecks=false', "-Dorg.gradle.workers.max=${workers}".toString()] + staticTaskPaths
+        def command = [wrapper, '--console=plain', '-PparallelStaticChecks=false', "-Dorg.gradle.workers.max=${workers}".toString()] +
+          excludedTaskPaths.collectMany { ['-x', it] } + staticTaskPaths
         logger.lifecycle("Starting static checks alongside the tests: ${staticTaskPaths.join(' ')}")
         staticService.get().start(command, rootDir, new File(layout.buildDirectory.get().asFile, 'reports/parallel-static-checks.log'))
       }
