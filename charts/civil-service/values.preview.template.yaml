@@ -151,14 +151,17 @@ xui-webapp:
     releaseNameOverride: ${SERVICE_NAME}-xui-webapp
     image: hmctsprod.azurecr.io/xui/webapp:latest
     ingressHost: xui-${SERVICE_FQDN}
+    # XUI's own chart defaults. PRs that change the CCD definitions run civil-ccd-definition's UI journeys
+    # against this XUI. Sized only for the setup logins (50m CPU requested, 500m limit, 1Gi), it served blank
+    # pages a few minutes into those journeys.
     memoryRequests: 512Mi
-    cpuRequests: 50m
-    memoryLimits: 1Gi
-    cpuLimits: 500m
+    cpuRequests: 250m
+    memoryLimits: 2Gi
+    cpuLimits: 2000m
     devmemoryRequests: 512Mi
-    devcpuRequests: 50m
-    devmemoryLimits: 1Gi
-    devcpuLimits: 500m
+    devcpuRequests: 250m
+    devmemoryLimits: 2Gi
+    devcpuLimits: 2000m
     environment:
       FEATURE_ACCESS_MANAGEMENT_ENABLED: true
       HEALTH_CCD_COMPONENT_API: http://${SERVICE_NAME}-ccd-api-gw/health
