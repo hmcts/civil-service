@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.service.validation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
+import uk.gov.hmcts.reform.civil.ga.utils.HearingDurationNormaliser;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAHearingDetails;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAUnavailabilityDates;
@@ -63,6 +64,7 @@ public class GeneralApplicationValidator {
         validateUnavailableDates(errors, hearingDetails.getUnavailableTrialRequiredYesOrNo(),
                                  hearingDetails.getGeneralAppUnavailableDates()
         );
+        errors.addAll(HearingDurationNormaliser.validateWholeNumbers(hearingDetails));
         return errors;
     }
 

@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.ga.callback.GeneralApplicationCallbackHandler;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.ga.utils.HearingDurationNormaliser;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.ga.service.JudicialDecisionHelper;
 import uk.gov.hmcts.reform.civil.ga.service.ParentCaseUpdateHelper;
@@ -72,6 +73,8 @@ public class EndJudgeMakesDecisionBusinessProcessCallbackHandler extends Callbac
     private CallbackResponse evaluateReady(CallbackParams callbackParams,
                                            CaseState newState) {
         Map<String, Object> output = callbackParams.getRequest().getCaseDetails().getData();
+        // CCD publishes respondentsResponses on this event and cannot publish decimal durations (DTSCCI-6917)
+        HearingDurationNormaliser.normalise(output, callbackParams.getRequest().getCaseDetails().getId());
 
         return AboutToStartOrSubmitCallbackResponse.builder()
             .state(newState.toString())
