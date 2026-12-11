@@ -523,8 +523,10 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
         UUID newDraftId = UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.draftId"));
         assertThat(newDraftId).isNotEqualTo(draftId);
-        assertThat(draftStoreRepository.findById(draftId)).isEmpty();
-        assertThat(draftStoreRepository.count()).isOne();
+        DraftStoreEntity replaced = draftStoreRepository.findById(draftId)
+            .orElseThrow(() -> new AssertionError("Expired draft should be soft-deleted, not removed"));
+        assertThat(replaced.getDeletedAt()).isNotNull();
+        assertThat(draftStoreRepository.count()).isEqualTo(2);
 
         DraftStoreEntity newDraft = draftStoreRepository.findById(newDraftId)
             .orElseThrow(() -> new AssertionError("New draft claim should exist in DB"));
@@ -557,16 +559,99 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void shouldDeleteDraftWhenOwnedByUser() throws Exception {
+    void shouldSoftDeleteDraftWhenOwnedByUserAndRefuseToResumeIt() throws Exception {
         assertThat(draftStoreRepository.findById(draftId)).isPresent();
 
         doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, draftId)
             .andExpect(status().isNoContent());
 
-        assertThat(draftStoreRepository.findById(draftId)).isEmpty();
+        DraftStoreEntity deleted = draftStoreRepository.findById(draftId)
+            .orElseThrow(() -> new AssertionError("Soft-deleted draft should remain in the database"));
+        assertThat(deleted.getDeletedAt()).isNotNull();
+        assertThat(deleted.getPayload()).containsEntry("step", "active-test");
+        assertThat(deleted.getUserId()).isEqualTo(USER_ID);
 
         doGet(BEARER_TOKEN, DRAFT_CLAIM_BY_ID_URL, draftId)
             .andExpect(status().isNotFound());
+        doGet(BEARER_TOKEN, ACTIVE_DRAFT_CLAIM_URL)
+            .andExpect(status().isNoContent());
+
+        doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, draftId)
+            .andExpect(status().isNotFound());
+        assertThat(draftStoreRepository.findById(draftId)).isPresent();
+    }
+
+    @Test
+    void shouldLeaveOtherDraftsAndAllowANewDraftAfterSoftDelete() throws Exception {
+        OffsetDateTime now = OffsetDateTime.now();
+        UUID otherUserDraftId = UUID.randomUUID();
+        UUID caseDraftId = UUID.randomUUID();
+        draftStoreRepository.save(new DraftStoreEntity(
+            otherUserDraftId,
+            "user2",
+            null,
+            DRAFT_TYPE,
+            new HashMap<>(Map.of("step", "other-user")),
+            now,
+            now,
+            now.plusDays(RETENTION_DAYS),
+            null,
+            null
+        ));
+        draftStoreRepository.save(new DraftStoreEntity(
+            caseDraftId,
+            USER_ID,
+            "12345",
+            DRAFT_TYPE,
+            new HashMap<>(Map.of("step", "awaiting-payment")),
+            now,
+            now,
+            now.plusDays(RETENTION_DAYS),
+            null,
+            null
+        ));
+
+        doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, draftId)
+            .andExpect(status().isNoContent());
+
+        assertThat(draftStoreRepository.findById(draftId).orElseThrow().getDeletedAt()).isNotNull();
+        assertThat(draftStoreRepository.findById(otherUserDraftId).orElseThrow().getDeletedAt()).isNull();
+        assertThat(draftStoreRepository.findById(caseDraftId).orElseThrow().getDeletedAt()).isNull();
+
+        doGet(BEARER_TOKEN, DRAFT_CLAIM_BY_CASE_URL, "12345")
+            .andExpectAll(
+                status().isOk(),
+                jsonPath("$.draftId").value(caseDraftId.toString())
+            );
+
+        doPost(BEARER_TOKEN, new DraftClaimRequest(null, PAYLOAD), DRAFT_CLAIMS_URL)
+            .andExpect(status().isCreated());
+
+        assertThat(draftStoreRepository.findById(otherUserDraftId).orElseThrow().getDeletedAt()).isNull();
+        assertThat(draftStoreRepository.findById(caseDraftId).orElseThrow().getDeletedAt()).isNull();
+    }
+
+    @Test
+    void shouldSoftDeleteSubmittedDraftSoItIsNotInProgress() throws Exception {
+        doDraftPut(BEARER_TOKEN, new DraftClaimRequest("12345", PAYLOAD), draftId)
+            .andExpect(status().isOk());
+        doGet(BEARER_TOKEN, DRAFT_CLAIM_BY_CASE_URL, "12345")
+            .andExpect(status().isOk());
+
+        doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, draftId)
+            .andExpect(status().isNoContent());
+
+        DraftStoreEntity submitted = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(submitted.getDeletedAt()).isNotNull();
+        assertThat(submitted.getCaseId()).isEqualTo("12345");
+        assertThat(submitted.getPayload()).containsEntry("step", "claimant-details");
+
+        doGet(BEARER_TOKEN, DRAFT_CLAIM_BY_ID_URL, draftId)
+            .andExpect(status().isNotFound());
+        doGet(BEARER_TOKEN, ACTIVE_DRAFT_CLAIM_URL)
+            .andExpect(status().isNoContent());
+        doGet(BEARER_TOKEN, DRAFT_CLAIM_BY_CASE_URL, "12345")
+            .andExpect(status().isNoContent());
     }
 
     @Test
@@ -653,7 +738,10 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
             }
         }
 
-        assertThat(draftStoreRepository.count()).isZero();
+        assertThat(draftStoreRepository.findAll())
+            .singleElement()
+            .extracting(DraftStoreEntity::getDeletedAt)
+            .isNotNull();
     }
 
     @Test
@@ -907,6 +995,7 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
             createdAt,
             createdAt,
             expiresAt,
+            null,
             null
         );
     }

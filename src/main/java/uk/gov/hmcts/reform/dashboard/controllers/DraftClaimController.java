@@ -116,6 +116,10 @@ public class DraftClaimController {
         return ResponseEntity.ok(DraftClaimResponse.from(draftClaim));
     }
 
+    /**
+     * Soft-deletes the draft. Used when the user abandons or clears it, and after a successful
+     * submission once the journey must not be resumed. The row stays until the expiry purge.
+     */
     @DeleteMapping("/{draft-id}")
     public ResponseEntity<Void> deleteDraftClaim(
         @PathVariable("draft-id") UUID draftId,

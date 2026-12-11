@@ -71,4 +71,11 @@ public class DraftStoreEntity {
     @Size(max = 200)
     @Column(name = "submission_id")
     private String submissionId;
+
+    /**
+     * Set when the draft is soft-deleted. The row stays for audit until the expired-draft purge.
+     * Null means the draft can still be loaded and resumed.
+     */
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
 }

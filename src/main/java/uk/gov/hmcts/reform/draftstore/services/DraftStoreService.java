@@ -27,11 +27,17 @@ import java.util.UUID;
  * Draft store operations. There is no class-level transaction.
  *
  * <p>Writes that must commit on their own (inserts that can lose a unique race, submission claims, case
- * links, releases, deletes) run in {@code REQUIRES_NEW} transactions in {@link DraftStoreTransactionService}.
- * The methods here that call them are not transactional: an outer transaction would hold one pooled
- * connection while the new transaction waited for a second, so a burst of such requests could use up the
- * pool. Only {@link #updateDraft} and {@link #applyPaymentRetention}, which read and then write the same
- * draft, run in a transaction of their own.
+ * links, releases, soft-deletes) run in {@code REQUIRES_NEW} transactions in
+ * {@link DraftStoreTransactionService}. The methods here that call them are not transactional: an outer
+ * transaction would hold one pooled connection while the new transaction waited for a second, so a burst
+ * of such requests could use up the pool. Only {@link #updateDraft} and {@link #applyPaymentRetention},
+ * which read and then write the same draft, run in a transaction of their own.
+ *
+ * <p>Delete sets {@code deleted_at} and leaves the row. Load and resume queries ignore that row. The
+ * expired-draft scheduler is the purge: it hard-deletes rows, including soft-deleted ones, once
+ * {@code expires_at} has passed. A case-linked draft stays resumable through the payment window; it is
+ * soft-deleted when the journey calls delete, which is after a successful submission and when the user
+ * abandons or clears the draft.
  */
 @Service
 @Slf4j
@@ -85,6 +91,7 @@ public class DraftStoreService {
             now,
             now,
             calculateExpiresAt(now, retentionDays),
+            null,
             null
         );
         return draftStoreTransactionService.saveInNewTransaction(draft);
@@ -283,7 +290,8 @@ public class DraftStoreService {
             now,
             now,
             calculateExpiresAt(now, draftType.getRetentionDays()),
-            submissionId
+            submissionId,
+            null
         );
         try {
             return Optional.of(draftStoreTransactionService.saveInNewTransaction(claimRow));
@@ -353,11 +361,24 @@ public class DraftStoreService {
         });
     }
 
+    /**
+     * Soft-deletes the draft and clears it from the persistence context. The row remains until the
+     * expired-draft purge.
+     *
+     * <p>Callers, all of which soft-delete rather than remove the row:
+     * <ul>
+     *   <li>dashboard delete, after a successful submission and when the user abandons or clears a draft</li>
+     *   <li>the draft-delete migration task</li>
+     *   <li>cleanup of an empty legacy Redis claim receipt after a failed CCD create</li>
+     * </ul>
+     * Replacing an expired blank draft uses {@link #deleteDraftAndFlush}, which soft-deletes the same way.
+     * The expiry scheduler is the only hard delete, and it is the purge for these rows.
+     */
     public boolean deleteDraft(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        log.info("Deleting draft type={} draftId={}", draftType, draftId);
+        log.info("Soft-deleting draft type={} draftId={}", draftType, draftId);
         return draftStoreTransactionService.deleteByIdInNewTransaction(
             draftId,
             userId,
@@ -365,6 +386,10 @@ public class DraftStoreService {
         ) > 0;
     }
 
+    /**
+     * Soft-deletes an expired blank draft so a new one can be inserted. The unique active-draft index
+     * ignores soft-deleted rows.
+     */
     public void deleteDraftAndFlush(DraftStoreEntity draft) {
         draftStoreTransactionService.deleteInNewTransaction(draft);
     }

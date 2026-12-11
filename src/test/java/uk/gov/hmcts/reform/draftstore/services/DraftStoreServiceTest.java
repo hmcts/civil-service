@@ -340,6 +340,7 @@ class DraftStoreServiceTest {
                 createdAt,
                 createdAt,
                 soonExpiry,
+                null,
                 null
             );
             when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
@@ -589,7 +590,7 @@ class DraftStoreServiceTest {
     class DeleteDraftTests {
 
         @Test
-        void shouldReturnTrueWhenDraftIsDeleted() {
+        void shouldReturnTrueWhenDraftIsSoftDeleted() {
             when(draftStoreTransactionService.deleteByIdInNewTransaction(
                 DRAFT_ID,
                 USER_ID,
@@ -623,7 +624,7 @@ class DraftStoreServiceTest {
         }
 
         @Test
-        void shouldDeleteAndFlushWhenReplacingExpiredDraft() {
+        void shouldSoftDeleteWhenReplacingExpiredDraft() {
             DraftStoreEntity draft = draft();
 
             draftStoreService.deleteDraftAndFlush(draft);
@@ -1064,6 +1065,7 @@ class DraftStoreServiceTest {
             createdAt,
             createdAt,
             createdAt.plusDays(30),
+            null,
             null
         );
     }
