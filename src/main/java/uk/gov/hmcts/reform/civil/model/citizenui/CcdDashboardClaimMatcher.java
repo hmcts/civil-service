@@ -171,7 +171,7 @@ public abstract class CcdDashboardClaimMatcher implements Claim {
         boolean isSDOTimeAfterLastNonSdoOrder = lastNonSdoOrderTime.isEmpty()
             || (sdoTime.isPresent() && sdoTime.get().isAfter(lastNonSdoOrderTime.get()));
 
-        return isCaseProgression && isBaseLocationValid && (!isFeatureToggleEnabled
+        return isCaseProgression && isBaseLocationValid && !isDecisionForReconsiderationMade() && (!isFeatureToggleEnabled
             || (isSDOTimeBeforeCPRelease && isSDOTimeAfterLastNonSdoOrder));
     }
 
@@ -230,9 +230,18 @@ public abstract class CcdDashboardClaimMatcher implements Claim {
             || sdoTime.get().isAfter(lastNonSdoOrderTime.get()));
     }
 
+    @Override
+    public boolean isDecisionForReconsiderationMade() {
+        return caseData.getHearingDate() == null
+            && (caseData.getDecisionOnReconsiderationDocumentFromList().isPresent()
+            || caseData.getDecisionOnRequestReconsiderationOptions() != null)
+            && !isSDODoneAfterDecisionForReconsiderationMade()
+            && !isGeneralOrderAfterDecisionForReconsiderationMade();
+    }
+
     protected boolean isSDODoneAfterDecisionForReconsiderationMade() {
         return caseData.getDecisionOnRequestReconsiderationOptions() == DecisionOnRequestReconsiderationOptions.CREATE_SDO
-            && caseData.getDocumentListByType(caseData.getSystemGeneratedCaseDocuments(), DocumentType.SDO_ORDER).map(List::size).orElse(0) == 2;
+            && caseData.getDocumentListByType(caseData.getSystemGeneratedCaseDocuments(), DocumentType.SDO_ORDER).map(List::size).orElse(0) >= 2;
     }
 
     protected boolean isGeneralOrderAfterDecisionForReconsiderationMade() {
