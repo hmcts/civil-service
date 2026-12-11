@@ -187,6 +187,35 @@ class AcknowledgementOfServiceStrategyTest {
     }
 
     @Test
+    void contributeDoesNothingWhenResponseIntentionMissingForSingleDefendant() {
+        CaseData caseData = CaseDataBuilder.builder()
+            .respondent1AcknowledgeNotificationDate(LocalDateTime.of(2024, 3, 1, 10, 0))
+            .build();
+
+        EventHistory builder = new EventHistory();
+        strategy.contribute(builder, caseData, null);
+
+        assertThat(builder.getAcknowledgementOfServiceReceived()).isNullOrEmpty();
+    }
+
+    @Test
+    void contributeUsesApplicant2IntentionWhenRespondent1IntentionMissing() {
+        CaseData caseData = CaseDataBuilder.builder()
+            .respondent1AcknowledgeNotificationDate(LocalDateTime.of(2024, 3, 1, 10, 0))
+            .build();
+        caseData.setRespondent1ClaimResponseIntentionTypeApplicant2(ResponseIntention.FULL_DEFENCE);
+
+        EventHistory builder = new EventHistory();
+        strategy.contribute(builder, caseData, null);
+
+        assertThat(builder.getAcknowledgementOfServiceReceived()).hasSize(1);
+        assertThat(builder.getAcknowledgementOfServiceReceived().getFirst().getEventDetailsText())
+            .isEqualTo("responseIntention: Defend all of the claim");
+        assertThat(builder.getAcknowledgementOfServiceReceived().getFirst().getEventDetails().getResponseIntention())
+            .isEqualTo("Defend all of the claim");
+    }
+
+    @Test
     void contributeAddsOnlyExistingAckForTwoSolicitors() {
         Party respondent1 = new Party();
         respondent1.setType(Party.Type.COMPANY);
