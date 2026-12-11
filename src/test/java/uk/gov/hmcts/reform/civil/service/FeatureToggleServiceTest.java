@@ -290,6 +290,27 @@ class FeatureToggleServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
+    void shouldCallBoolVariation_whenDraftClaimDatabaseEnabled(Boolean toggleStat) {
+        givenToggle("cui-draft-claim-database", toggleStat);
+        assertThat(featureToggleService.isDraftClaimDatabaseEnabled()).isEqualTo(toggleStat);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCallBoolVariation_whenPart36Enabled(Boolean toggleStat) {
+        givenToggle("part36-enabled", toggleStat);
+        assertThat(featureToggleService.isPart36Enabled()).isEqualTo(toggleStat);
+    }
+  
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldCallBoolVariation_whenEarlyClaimTerminationEnabled(Boolean toggleStat) {
+        givenToggle("early-claim-termination", toggleStat);
+        assertThat(featureToggleService.isEarlyClaimTerminationEnabled()).isEqualTo(toggleStat);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
     void shouldCallBoolVariation_whenBreathingSpaceEnabled(Boolean toggleStat) {
         givenToggle("cui-breathing-space", toggleStat);
         assertThat(featureToggleService.isBreathingSpaceEnabled()).isEqualTo(toggleStat);
