@@ -1666,6 +1666,22 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
         return party == null ? null : party.getPartyEmail();
     }
 
+    /**
+     * Checks eligibility at submission using joDJCreatedDate, recorded when default judgment is requested
+     * and cleared by JudgmentsOnlineHelper.clearJOCaseData when the request is withdrawn.
+     */
+    public boolean hasWelshDefaultJudgmentRequestAfterExtension() {
+        return getJoDJCreatedDate() != null && isRespondentResponseBilingual()
+            && hasExpiredUnansweredResponseExtension(getJoDJCreatedDate());
+    }
+
+    /** Checks whether an extension had expired at the supplied time and the claim still has no response. */
+    public boolean hasExpiredUnansweredResponseExtension(LocalDateTime now) {
+        return respondent1TimeExtensionDate != null
+            && respondent1ResponseDeadline != null && respondent1ResponseDeadline.isBefore(now)
+            && respondent1ResponseDate == null && getRespondent1ClaimResponseTypeForSpec() == null;
+    }
+
     @JsonIgnore
     public boolean isClaimUnderTranslationAfterDefResponse() {
         return this.getRespondent1ClaimResponseTypeForSpec() != null

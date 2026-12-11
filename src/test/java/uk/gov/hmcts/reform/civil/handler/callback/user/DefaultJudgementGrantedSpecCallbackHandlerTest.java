@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentRTLStatus;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
@@ -63,6 +65,22 @@ class DefaultJudgementGrantedSpecCallbackHandlerTest extends BaseCallbackHandler
 
     @Nested
     class AboutToSubmitCallback {
+
+        @Test
+        void grantsBufferedJudgmentAfterUnansweredWelshExtension() {
+            LocalDateTime requested = LocalDateTime.of(2025, 2, 7, 16, 0);
+            CaseData claim = CaseDataBuilder.builder().atStateJudgmentRequested().build();
+            claim.setJoDJCreatedDate(requested);
+            claim.setRespondent1TimeExtensionDate(requested.minusWeeks(2));
+            claim.setRespondent1ResponseDeadline(requested.minusDays(1));
+            claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+                new RespondentLiPResponse().setRespondent1ResponseLanguage("WELSH")));
+            claim.setActiveJudgment(new JudgmentDetails());
+            claim.setRepaymentSummaryObject(REPAYMENT_SUMMARY_OBJECT);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_SUBMIT));
+            assertThat(response.getState()).isEqualTo(CaseState.All_FINAL_ORDERS_ISSUED.name());
+        }
 
         @Test
         void shouldSetJudgmentStateAndBusinessProcess_whenInvoked() {
