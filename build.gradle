@@ -18,7 +18,7 @@ plugins {
   id "org.flywaydb.flyway" version "13.14.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '8.17.0'
+  id 'hmcts.ccd.sdk' version '8.18.0'
   id 'com.github.hmcts.rse-cft-lib' version '0.19.2615'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
@@ -165,6 +165,16 @@ allprojects {
       dependency 'org.apache.commons:commons-lang3:' + versions.commonsLang3
       dependency 'org.bouncycastle:bcprov-jdk18on:1.87'
       dependency 'ch.qos.logback:logback-core:1.6.8'
+
+      // The decentralised runtime's Spring Boot BOM would hold elasticsearch-java's OpenTelemetry at 1.62.0, and
+      // its REST client at 9.4.5 (CVE-2026-133981 and others), below the versions elasticsearch-java asks for.
+      // GHSA-ccrj-gw8r-854m, GHSA-rcgg-9c38-7xpx
+      dependencySet(group: 'io.opentelemetry', version: '1.67.0') {
+        entry 'opentelemetry-api'
+        entry 'opentelemetry-common'
+        entry 'opentelemetry-context'
+      }
+      dependency "co.elastic.clients:elasticsearch-rest5-client:${versions.elasticsearch}"
     }
     imports {
       mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.0'
@@ -224,6 +234,24 @@ sourceSets {
     }
     resources.srcDir file('src/contractTest/resources')
   }
+}
+
+// The decentralised runtime reads the CIVIL and GENERALAPPLICATION JSON definitions, and exclusions.json for which
+// files each environment leaves out, from the classpath. They come from ccd-definition, or from another checkout of
+// the definitions named by CIVIL_CCD_DEFINITIONS_DIR, as cftlib's import does.
+def civilCcdDefinitionsDir = layout.buildDirectory.dir('generated/civil-ccd-definitions')
+def packageCivilCcdDefinitions = tasks.register('packageCivilCcdDefinitions', Sync) {
+  description = 'Packages the CCD definitions the decentralised runtime reads.'
+  from(System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?: file('ccd-definition')) {
+    include 'civil/**', 'generalapplication/**'
+  }
+  from(file('ccd-definition/exclusions.json'))
+  into civilCcdDefinitionsDir.map { it.dir('ccd-definitions') }
+}
+sourceSets.main.resources.srcDir(files(civilCcdDefinitionsDir).builtBy(packageCivilCcdDefinitions))
+// The SDK's guard scans every source set's directories, including these packaged definitions.
+tasks.named('jackson2CompatibilityGuard') {
+  dependsOn packageCivilCcdDefinitions
 }
 
 tasks.register('preparePatchedMigrations', Copy) {
@@ -701,6 +729,7 @@ dependencies {
   implementation "org.springframework.boot:spring-boot-starter-validation"
   implementation "org.springframework.boot:spring-boot-starter-jdbc"
   implementation 'com.github.hmcts:ccd-data-migration-support'
+  implementation 'com.github.hmcts:decentralised-runtime'
   implementation "org.springframework.statemachine:spring-statemachine-core:$versions.springStatemachine"
   implementation "commons-beanutils:commons-beanutils:1.11.0"
   implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"
@@ -1183,7 +1212,14 @@ dependencies {
 
 tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
-  dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
+  // cftlib runs every service in one Java 21 JVM by default, which can't load this service's Java 25 classes.
+  javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+  // dumpCCDDefinitions only imports the definitions and writes their snapshots, so it needs CCD alone.
+  def dumpOnly = name == 'dumpCCDDefinitions'
+  dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate
+  if (!dumpOnly) {
+    dependsOn fetchCftlibWaDmns, startCftlibWiremock
+  }
   authMode = AuthMode.Local
 
   // This repo's own ccd-definition/ once it is the source of truth, otherwise civil-ccd-definition's.
@@ -1191,7 +1227,9 @@ tasks.withType(CftlibExec).configureEach {
     (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
   def wiremock = 'http://localhost:8765'
   // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
-  features 'wa', 'hmc'
+  if (!dumpOnly) {
+    features 'wa', 'hmc'
+  }
   // As in AAT, WA's system user reads civil's cases through civil's own roles.
   environment 'RSE_LIB_WA_SYSTEM_USER_ROLES', 'caseworker-civil,caseworker-civil-systemupdate'
   environment 'RSE_LIB_SERVICEBUS_CONFIG', file('src/cftlib/servicebus.json').path
@@ -1234,7 +1272,8 @@ tasks.withType(CftlibExec).configureEach {
   // cftlib's hmc-cft-hearing-service, whose updates this service receives on the hmc-to-cft topic. The listener
   // builds its connection string from these parts, which together make the Service Bus emulator's.
   environment 'HMC_API_URL', 'http://localhost:4561'
-  environment 'HMC_HEARINGS_SUBSCRIPTION_ENABLED', 'true'
+  // dumpCCDDefinitions runs without the Service Bus emulator the subscription listens on.
+  environment 'HMC_HEARINGS_SUBSCRIPTION_ENABLED', String.valueOf(!dumpOnly)
   environment 'HMC_HEARINGS_TOPIC_NAMESPACE', 'localhost'
   environment 'HMC_HEARINGS_TOPIC_CONNECTION_POSTFIX', ''
   environment 'HMC_HEARINGS_TOPIC_POLICY_NAME', 'RootManageSharedAccessKey'
