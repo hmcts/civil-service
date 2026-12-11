@@ -4150,5 +4150,47 @@
         "CRUD": "R"
       }
     ]
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SS",
+    "UserRoles": ["caseworker-civil-solicitor", "caseworker-civil-systemupdate", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabelDefault",
+    "UserRoles": ["caseworker-civil-solicitor", "caseworker-civil-systemupdate", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SS",
+    "UserRoles": ["caseworker-civil-solicitor", "caseworker-civil-systemupdate", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SSVaryJudgement",
+    "UserRoles": ["caseworker-civil-solicitor", "caseworker-civil-systemupdate", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabelDefault",
+    "UserRoles": ["caseworker-civil-solicitor", "caseworker-civil-systemupdate", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "respondent2SameLegalRepresentative",
+    "UserRoles": ["caseworker-civil-systemupdate"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "respondent2SameLegalRepresentative",
+    "UserRoles": ["caseworker-civil-solicitor", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "CRUD": "R"
   }
 ]
