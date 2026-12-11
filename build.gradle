@@ -1,8 +1,6 @@
 import au.com.dius.pact.provider.gradle.Broker
 import au.com.dius.pact.provider.gradle.PactPublish
 import groovy.json.JsonSlurper
-import org.gradle.api.services.BuildService
-import org.gradle.api.services.BuildServiceParameters
 import uk.gov.hmcts.rse.AuthMode
 import uk.gov.hmcts.rse.CftlibExec
 
@@ -322,102 +320,16 @@ def nullAwayBaseline = tasks.register('nullAwayBaseline') {
   }
 }
 
+// The baseline only reports and never gates, so pull request builds skip it (NULLAWAY_SKIP=true is set by
+// Jenkinsfile_CNP for PRs). It still runs on master and for local `./gradlew check`.
 tasks.named('check') {
-  dependsOn nullAwayBaseline
+  if (System.getenv('NULLAWAY_SKIP') != 'true') {
+    dependsOn nullAwayBaseline
+  }
 }
 
 tasks.named('test', Test) {
   failFast = true
-}
-
-// Pipeline sequencing: Gradle runs the tasks of one project one after another, so Checkstyle and
-// the NullAway baseline (about 60-90s) only start once `test` (about 230s on 5 forks, leaving CPUs idle) has
-// finished. With -PparallelStaticChecks=true the `test` task starts those tasks in a second Gradle process and
-// waits for it when the tests end. The second process is only a pre-warmer: the main build still schedules
-// the same tasks after `test`, finds them UP-TO-DATE when they passed, and re-runs and reports them itself
-// when they failed, so a static check can never be skipped or hidden. Nothing happens when `test` is not
-// part of the build (for example `check -x test`) or when the static tasks are disabled (CHECKSTYLE_SKIP).
-// Output of the second process: build/reports/parallel-static-checks.log
-abstract class ParallelStaticChecksService implements BuildService<BuildServiceParameters.None>, AutoCloseable {
-  private Process process
-  private long startedAt
-
-  synchronized void start(List<String> command, File workDir, File log) {
-    log.parentFile.mkdirs()
-    startedAt = System.nanoTime()
-    process = new ProcessBuilder(command)
-      .directory(workDir)
-      .redirectErrorStream(true)
-      .redirectOutput(log)
-      .start()
-  }
-
-  // Returns [exitCode, secondsElapsed], or null when nothing was started.
-  synchronized List await() {
-    if (process == null) {
-      return null
-    }
-    int exit = process.waitFor()
-    process = null
-    return [exit, Math.round((System.nanoTime() - startedAt) / 1_000_000_000L)]
-  }
-
-  @Override
-  synchronized void close() {
-    if (process != null && process.isAlive()) {
-      process.descendants().forEach { it.destroyForcibly() }
-      process.destroyForcibly()
-    }
-  }
-}
-
-if (project.findProperty('parallelStaticChecks') == 'true') {
-  def staticService = gradle.sharedServices.registerIfAbsent('parallelStaticChecks', ParallelStaticChecksService) {}
-  // The Jackson guards are not listed: the CCD SDK plugin makes compileJava depend on them, so ordering them
-  // after `test` (which needs compileJava) would create a circular task dependency. They run before `test` anyway.
-  def staticTaskNames = ['nullAwayBaseline'] as Set
-  def isStaticTask = { Task t -> t.project == project && (t.name in staticTaskNames || t instanceof Checkstyle) }
-  def staticTaskPaths = []
-  def excludedTaskPaths = []
-
-  // Never run these concurrently with `test` in the main build: the second process owns them meanwhile.
-  tasks.configureEach { t ->
-    if (isStaticTask(t)) {
-      t.mustRunAfter('test')
-    }
-  }
-
-  gradle.taskGraph.whenReady { graph ->
-    staticTaskPaths = graph.allTasks.findAll { isStaticTask(it) && it.enabled }*.path
-    // The second process must never write the class and resource directories that the running tests load
-    // from: a recompile there deletes classes under the test JVMs (NoClassDefFoundError). Checkstyle then
-    // only sees the classes that the main build has already compiled; the main build re-verifies anyway.
-    excludedTaskPaths = project.tasks.matching {
-      (it instanceof JavaCompile && it.name != 'nullAwayCompile') || it instanceof ProcessResources
-    }*.path
-  }
-
-  tasks.named('test', Test) {
-    usesService(staticService)
-    doFirst {
-      if (!staticTaskPaths.isEmpty()) {
-        def windows = System.getProperty('os.name').toLowerCase().contains('windows')
-        def wrapper = new File(rootDir, windows ? 'gradlew.bat' : 'gradlew').absolutePath
-        def workers = project.findProperty('parallelStaticChecksWorkers') ?: '2'
-        def command = [wrapper, '--console=plain', '-PparallelStaticChecks=false', "-Dorg.gradle.workers.max=${workers}".toString()] +
-          excludedTaskPaths.collectMany { ['-x', it] } + staticTaskPaths
-        logger.lifecycle("Starting static checks alongside the tests: ${staticTaskPaths.join(' ')}")
-        staticService.get().start(command, rootDir, new File(layout.buildDirectory.get().asFile, 'reports/parallel-static-checks.log'))
-      }
-    }
-    doLast {
-      def result = staticService.get().await()
-      if (result != null) {
-        logger.lifecycle("Static checks alongside the tests finished with exit code ${result[0]} after ${result[1]}s; " +
-          'the main build now re-verifies them (build/reports/parallel-static-checks.log)')
-      }
-    }
-  }
 }
 
 tasks.withType(Copy).configureEach {

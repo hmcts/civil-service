@@ -357,15 +357,6 @@ Compact Object Headers (`-XX:+UnlockExperimentalVMOptions -XX:+UseCompactObjectH
 ./gradlew test -PcompactHeaders=false
 ```
 
-#### Running static checks alongside the unit tests
-
-Gradle runs the tasks of one project one after another, so Checkstyle and the NullAway baseline used to start only after `test` (about 4 minutes) finished, while the CPUs were mostly idle. With `parallelStaticChecks=true` (the default in `gradle.properties`) the `test` task starts those tasks in a second Gradle process and waits for it when the tests end.
-
-- The second process only pre-warms the work. The main build still schedules the same tasks after `test`: it skips them as `UP-TO-DATE` if they passed, and re-runs and reports them itself if they failed. A static check cannot be skipped or hidden.
-- It only applies when `test` and at least one static task are in the same build (for example `./gradlew check`). `check -x test` is unchanged, and Checkstyle stays skipped when `CHECKSTYLE_SKIP=true`.
-- The second process never runs Java compile or resource tasks (other than `nullAwayCompile`, which writes to its own directory). Recompiling there would rewrite `build/classes` while the test JVMs are loading from it and cause `NoClassDefFoundError`, so Checkstyle in that process uses the classes the main build has already compiled.
-- The second process uses `parallelStaticChecksWorkers` workers (default `2`). Its output is in `build/reports/parallel-static-checks.log`.
-- To go back to strictly sequential execution, pass `-PparallelStaticChecks=false` or set it to `false` in `gradle.properties`. The GitHub Actions `build` job sets it to `false` because its 2-CPU runners have no spare capacity.
 
 ### Running the application
 
@@ -640,6 +631,8 @@ including when analysis is up to date. Full compiler diagnostics are saved to
 `build/reports/nullaway/diagnostics.txt` instead
 of printing each warning in the console. If analysis compilation fails, its
 diagnostics are also printed in the console and the build fails.
+`check` runs this baseline, except on Jenkins pull request builds, where `NULLAWAY_SKIP=true` removes it from `check` (it still runs on master). It can always be run directly with `./gradlew nullAwayBaseline`.
+
 Use `./gradlew nullAwayBaseline --rerun-tasks` to force a fresh analysis.
 
 Analysis compiles into `build/classes/nullaway`, outside application outputs.
