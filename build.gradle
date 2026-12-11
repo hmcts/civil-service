@@ -330,8 +330,8 @@ tasks.named('test', Test) {
   failFast = true
 }
 
-// Pipeline sequencing: Gradle runs the tasks of one project one after another, so Checkstyle, NullAway and
-// the Jackson guards (about 90-120s) only start once `test` (about 230s on 5 forks, leaving CPUs idle) has
+// Pipeline sequencing: Gradle runs the tasks of one project one after another, so Checkstyle and
+// the NullAway baseline (about 60-90s) only start once `test` (about 230s on 5 forks, leaving CPUs idle) has
 // finished. With -PparallelStaticChecks=true the `test` task starts those tasks in a second Gradle process and
 // waits for it when the tests end. The second process is only a pre-warmer: the main build still schedules
 // the same tasks after `test`, finds them UP-TO-DATE when they passed, and re-runs and reports them itself
@@ -373,7 +373,9 @@ abstract class ParallelStaticChecksService implements BuildService<BuildServiceP
 
 if (project.findProperty('parallelStaticChecks') == 'true') {
   def staticService = gradle.sharedServices.registerIfAbsent('parallelStaticChecks', ParallelStaticChecksService) {}
-  def staticTaskNames = ['nullAwayBaseline', 'jackson2ClasspathGuard', 'jackson2CompatibilityGuard'] as Set
+  // The Jackson guards are not listed: the CCD SDK plugin makes compileJava depend on them, so ordering them
+  // after `test` (which needs compileJava) would create a circular task dependency. They run before `test` anyway.
+  def staticTaskNames = ['nullAwayBaseline'] as Set
   def isStaticTask = { Task t -> t.project == project && (t.name in staticTaskNames || t instanceof Checkstyle) }
   def staticTaskPaths = []
 
