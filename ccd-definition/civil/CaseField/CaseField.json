@@ -3414,6 +3414,15 @@
   },
   {
     "CaseTypeID": "CIVIL",
+    "ID": "removedDocumentUrls",
+    "Label": "Documents removed with Remove document (system use only)",
+    "FieldType": "Collection",
+    "FieldTypeParameter": "Text",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "CIVIL",
     "ID": "headingDefendantResponse",
     "Label": "## Defendant response",
     "FieldType": "Label",

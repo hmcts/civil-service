@@ -379,6 +379,7 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
     private YesOrNo respondentBilingualLanguagePreference;
     private LocalDateTime generalAppSubmittedDateGAspec;
     private  String nextState;
+    private List<Element<String>> gaDocumentsToRemove;
 
     public GeneralApplicationCaseData copy() {
         return new GeneralApplicationCaseData(this);
@@ -642,6 +643,7 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
         this.respondentBilingualLanguagePreference = other.respondentBilingualLanguagePreference;
         this.generalAppSubmittedDateGAspec = other.generalAppSubmittedDateGAspec;
         this.nextState = other.nextState;
+        this.gaDocumentsToRemove = other.gaDocumentsToRemove;
     }
 
     public GeneralApplicationCaseData ccdCaseType(String ccdCaseType) {

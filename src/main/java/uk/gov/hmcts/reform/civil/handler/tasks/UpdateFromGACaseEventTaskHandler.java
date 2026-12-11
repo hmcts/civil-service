@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType;
@@ -18,6 +21,8 @@ import uk.gov.hmcts.reform.civil.model.ExternalTaskData;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GADetailsRespondentSol;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 import uk.gov.hmcts.reform.civil.service.data.ExternalTaskInput;
 import uk.gov.hmcts.reform.civil.utils.CaseDataContentConverter;
 
@@ -31,6 +36,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -64,18 +70,30 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
     private final CoreCaseDataService coreCaseDataService;
     private final CaseDetailsConverter caseDetailsConverter;
     private final ObjectMapper mapper;
+    private final DocumentManagementService documentManagementService;
+    private final UserService userService;
+    private final SystemUpdateUserConfiguration userConfig;
+    private final DocumentRemovalService documentRemovalService;
 
     public UpdateFromGACaseEventTaskHandler(
         ExternalTaskCompletionService externalTaskCompletionService,
         EventProperties eventProperties,
         CoreCaseDataService coreCaseDataService,
         CaseDetailsConverter caseDetailsConverter,
-        ObjectMapper mapper
+        ObjectMapper mapper,
+        DocumentManagementService documentManagementService,
+        UserService userService,
+        SystemUpdateUserConfiguration userConfig,
+        DocumentRemovalService documentRemovalService
     ) {
         super(externalTaskCompletionService, eventProperties);
         this.coreCaseDataService = coreCaseDataService;
         this.caseDetailsConverter = caseDetailsConverter;
         this.mapper = mapper;
+        this.documentManagementService = documentManagementService;
+        this.userService = userService;
+        this.userConfig = userConfig;
+        this.documentRemovalService = documentRemovalService;
     }
 
     @Override
@@ -121,6 +139,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
 
     private Map<String, Object> getUpdatedCaseData(CaseData civilCaseData, CaseData generalAppCaseData) {
         Map<String, Object> output = civilCaseData.toMap(mapper);
+        generalAppCaseData = withoutRemovedDocuments(generalAppCaseData, civilCaseData);
         try {
             updateDocCollectionField(output, civilCaseData, generalAppCaseData, "generalOrder");
             updateDocCollectionField(output, civilCaseData, generalAppCaseData, "dismissalOrder");
@@ -149,6 +168,24 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             log.error(e.getMessage());
         }
         return output;
+    }
+
+    /**
+     * Never copies back a document that Remove document took off the claim. The application may still list it,
+     * for example when this sync runs before the submitted callback has cleaned the application, or if cleaning
+     * it failed; the claim's {@code removedDocumentUrls} is the record of what was removed. Only the application's
+     * documents are filtered, before they are merged: the claim's own data is left as it is.
+     */
+    protected CaseData withoutRemovedDocuments(CaseData generalAppCaseData, CaseData civilCaseData) {
+        List<String> removedUrls = Optional.ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of())
+            .stream().map(Element::getValue).filter(Objects::nonNull).toList();
+        if (removedUrls.isEmpty()) {
+            return generalAppCaseData;
+        }
+        log.info("Not copying document(s) removed with Remove document from general application {} back to case {}",
+            generalAppCaseData.getCcdCaseReference(), civilCaseData.getCcdCaseReference());
+        return mapper.convertValue(
+            documentRemovalService.removeDocumentUrls(generalAppCaseData.toMap(mapper), removedUrls), CaseData.class);
     }
 
     protected CaseData mergeBundle(CaseData generalAppCaseData) {
@@ -265,12 +302,18 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
      * from it can no longer be opened from either case. Current GA drafts not yet on the main case are added.</p>
      */
     protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs) {
+        return checkDraftDocumentsInMainCase(civilDocs, gaDocs, null);
+    }
+
+    protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs,
+                                                                 Long gaCaseReference) {
         Set<UUID> supersededIds = findSupersededDraftIds(gaDocs);
         civilDocs.removeIf(civilDoc -> supersededIds.contains(civilDoc.getId()));
 
         Set<UUID> civilIds = civilDocs.stream().map(Element::getId).collect(Collectors.toSet());
         for (Element<T> gaDoc : gaDocs) {
-            if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())) {
+            if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())
+                && !isMissingFromDocumentStore(gaDoc.getValue(), gaCaseReference)) {
                 civilDocs.add(gaDoc);
             }
         }
@@ -329,8 +372,9 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
             addMissingCaseDocuments(generalAppCaseData, toCivilList, civilDocs, gaDocs);
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs);
-        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
+        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
 
@@ -350,10 +394,11 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         List<Element<Document>> civilDocs = getDocumentCollectionOrEmpty(civilGetter, civilCaseData);
 
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
-            addMissingDocumentsById(civilDocs, gaDocs);
+            addMissingDocumentsById(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs);
-        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
+        } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
 
@@ -378,19 +423,59 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
             if (!ids.contains(gaDoc.getId())
                 && (!toCivilList.contains(gaRespondentMainClaimUser)
                 || caseDocument == null
-                || caseDocument.getDocumentType() != DocumentType.SEND_APP_TO_OTHER_PARTY)) {
+                || caseDocument.getDocumentType() != DocumentType.SEND_APP_TO_OTHER_PARTY)
+                && !isMissingFromDocumentStore(caseDocument, generalAppCaseData.getCcdCaseReference())) {
                 civilDocs.add(gaDoc);
             }
         }
     }
 
-    private <T> void addMissingDocumentsById(List<Element<T>> civilDocs, List<Element<T>> gaDocs) {
+    private <T> void addMissingDocumentsById(List<Element<T>> civilDocs, List<Element<T>> gaDocs, Long gaCaseReference) {
         List<UUID> ids = civilDocs.stream().map(Element::getId).toList();
         for (Element<T> gaDoc : gaDocs) {
-            if (!ids.contains(gaDoc.getId())) {
+            if (!ids.contains(gaDoc.getId()) && !isMissingFromDocumentStore(gaDoc.getValue(), gaCaseReference)) {
                 civilDocs.add(gaDoc);
             }
         }
+    }
+
+    /**
+     * A general application can still list a document that has since been deleted from the document store (for
+     * example removed from the parent claim with Remove document). Adding it to the parent claim makes CCD ask CDAM
+     * to attach a document that does not exist, which fails the whole event. Only a definite not-found skips the
+     * document; if the check itself fails, the document is added as before so a real outage still fails the step.
+     */
+    private boolean isMissingFromDocumentStore(Object document, Long gaCaseReference) {
+        String documentUrl = documentUrlOf(document);
+        if (documentUrl == null) {
+            return false;
+        }
+        try {
+            documentManagementService.getDocumentMetaData(systemUpdateUserToken(), documentUrl);
+            return false;
+        } catch (DocumentNotFoundException _) {
+            log.warn("Not adding document {} from general application {} to the parent case: it no longer exists "
+                + "in the document store", documentUrl, gaCaseReference);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Could not check document {} from general application {} in the document store; adding it to the "
+                + "parent case as before", documentUrl, gaCaseReference, e);
+            return false;
+        }
+    }
+
+    private String documentUrlOf(Object document) {
+        if (document instanceof CaseDocument caseDocument) {
+            return caseDocument.getDocumentLink() == null ? null : caseDocument.getDocumentLink().getDocumentUrl();
+        }
+        if (document instanceof Document doc) {
+            return doc.getDocumentUrl();
+        }
+        return null;
+    }
+
+    private String systemUpdateUserToken() {
+        return userService.getAccessToken(userConfig.getUserName(), userConfig.getPassword());
     }
 
     @SuppressWarnings("unchecked")

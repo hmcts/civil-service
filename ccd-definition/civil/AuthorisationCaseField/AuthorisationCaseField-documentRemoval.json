@@ -1,12 +1,32 @@
-{
-  "CaseTypeID": "CIVIL",
-  "CaseFieldID": "documentToKeepCollection",
-  "AccessControl": [
-    {
-      "UserRoles": [
-        "caseworker-civil-doc-removal"
-      ],
-      "CRUD": "CRUD"
-    }
-  ]
-}
+[
+  {
+    "CaseTypeID": "CIVIL",
+    "CaseFieldID": "documentToKeepCollection",
+    "AccessControl": [
+      {
+        "UserRoles": [
+          "caseworker-civil-doc-removal"
+        ],
+        "CRUD": "CRUD"
+      }
+    ]
+  },
+  {
+    "CaseTypeID": "CIVIL",
+    "CaseFieldID": "removedDocumentUrls",
+    "AccessControl": [
+      {
+        "UserRoles": [
+          "caseworker-civil-doc-removal"
+        ],
+        "CRUD": "CRU"
+      },
+      {
+        "UserRoles": [
+          "caseworker-civil-systemupdate"
+        ],
+        "CRUD": "CRU"
+      }
+    ]
+  }
+]
