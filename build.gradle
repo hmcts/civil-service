@@ -15,11 +15,11 @@ plugins {
   id 'org.sonarqube' version '7.6.0.18749'
   id 'au.com.dius.pact' version '4.6.17'
   id "io.freefair.lombok" version "9.8.3"
-  id "org.flywaydb.flyway" version "13.13.0"
+  id "org.flywaydb.flyway" version "13.14.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '8.16.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2609'
+  id 'hmcts.ccd.sdk' version '8.17.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2615'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -741,7 +741,7 @@ dependencies {
   implementation "org.springframework.security:spring-security-oauth2-core"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-client"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server"
-  implementation "com.nimbusds:nimbus-jose-jwt:10.11"
+  implementation "com.nimbusds:nimbus-jose-jwt:10.11.1"
   implementation "io.jsonwebtoken:jjwt:0.13.0"
   implementation "com.github.hmcts:idam-java-client:4.0.0"
   implementation "org.apache.logging.log4j:log4j-api:${versions.log4j}"
@@ -1082,11 +1082,12 @@ tasks.named('check') {
 def cftlibDir = layout.buildDirectory.dir('cftlib')
 
 def fetchCftlibCcdDefinitions = tasks.register('fetchCftlibCcdDefinitions') {
-  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set.'
+  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set ' +
+    'or ccd-definition/SOURCE_OF_TRUTH makes this repo the source of truth.'
   def output = cftlibDir.map { it.dir('ccd-definition') }
   outputs.dir output
   outputs.upToDateWhen { false }
-  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') }
+  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') && !civilServiceIsSourceOfTruth }
   doLast {
     def dir = output.get().asFile
     project.delete(dir)
@@ -1185,7 +1186,9 @@ tasks.withType(CftlibExec).configureEach {
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 
-  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?: cftlibDir.get().dir('ccd-definition').asFile.path
+  // This repo's own ccd-definition/ once it is the source of truth, otherwise civil-ccd-definition's.
+  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?:
+    (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
   def wiremock = 'http://localhost:8765'
   // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
   features 'wa', 'hmc'
