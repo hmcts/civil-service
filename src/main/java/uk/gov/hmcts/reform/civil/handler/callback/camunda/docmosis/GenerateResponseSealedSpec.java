@@ -153,7 +153,8 @@ public class GenerateResponseSealedSpec extends CallbackHandler {
             "Sealed Claim form",
             LocalDate.now().toString()
         ));
-        boolean respondent2Responding = isRespondent2InOneVTwoTwoLegalRep(caseData);
+        // Respondent 2 has its own uploaded timeline; never stitch respondent 1's file into R2's response.
+        boolean respondent2Responding = isRespondent2Document(caseData) || isRespondent2InOneVTwoTwoLegalRep(caseData);
         Document timelineDocument = respondent2Responding
             ? caseData.getSpecResponsTimelineDocumentFiles2()
             : caseData.getSpecResponseTimelineDocumentFiles();
@@ -188,6 +189,7 @@ public class GenerateResponseSealedSpec extends CallbackHandler {
         } else {
             ElementUtils.unwrapElements(caseData.getSystemGeneratedCaseDocuments()).stream()
                 .filter(cd -> DocumentType.DIRECTIONS_QUESTIONNAIRE.equals(cd.getDocumentType()))
+                .filter(cd -> isCurrentDefendantDq(caseData, cd))
                 .map(cd ->
                          new DocumentMetaData(
                              cd.getDocumentLink(),
@@ -204,5 +206,24 @@ public class GenerateResponseSealedSpec extends CallbackHandler {
             && caseData.getRespondent2ResponseDate() != null
             && (caseData.getRespondent1ResponseDate() == null
             || caseData.getRespondent2ResponseDate().isAfter(caseData.getRespondent1ResponseDate()));
+    }
+
+    private boolean isCurrentDefendantDq(CaseData caseData, CaseDocument directionsQuestionnaire) {
+        String documentUrl = directionsQuestionnaire.getDocumentLink() != null
+            ? directionsQuestionnaire.getDocumentLink().getDocumentUrl()
+            : null;
+        if (isRespondent2Document(caseData)) {
+            return caseData.getRespondent2DocumentURL() != null
+                && caseData.getRespondent2DocumentURL().equals(documentUrl);
+        }
+        if (caseData.getRespondent1DocumentURL() != null) {
+            return caseData.getRespondent1DocumentURL().equals(documentUrl);
+        }
+        // 1v1 / single DQ: include when not generating for respondent 2
+        return true;
+    }
+
+    private boolean isRespondent2Document(CaseData caseData) {
+        return "userRespondent2".equals(caseData.getRespondent2DocumentGeneration());
     }
 }
