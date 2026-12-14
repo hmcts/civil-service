@@ -15,11 +15,11 @@ plugins {
   id 'org.sonarqube' version '7.6.0.18749'
   id 'au.com.dius.pact' version '4.6.17'
   id "io.freefair.lombok" version "9.8.3"
-  id "org.flywaydb.flyway" version "13.13.0"
+  id "org.flywaydb.flyway" version "13.14.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2594'
+  id 'hmcts.ccd.sdk' version '8.17.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2615'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -49,13 +49,13 @@ def versions = [
   swaggerAnnotations: '3.0.0',
   testcontainers    : '2.0.5',
   assertj           : '3.27.7',
-  azureCore         : '1.61.0',
-  azureCoreAmqp     : '2.13.0',
-  azureCoreHttpNetty: '1.17.0',
+  azureCore         : '1.62.0',
+  azureCoreAmqp     : '2.13.1',
+  azureCoreHttpNetty: '1.18.0',
   azureJson         : '1.5.1',
   azureServiceBus   : '7.19.1',
   cucumber          : '8.1.0',
-  elasticsearch     : '9.5.7',
+  elasticsearch     : '9.6.0',
   httpclient5       : '5.6.5',
   httpcore5         : '5.5',
   jackson           : '2.23.0',
@@ -64,11 +64,11 @@ def versions = [
   log4j             : '2.26.1',
   netty             : '4.2.21.Final',
   pdfbox            : '3.0.8',
-  plexusUtils       : '4.2.0',
+  plexusUtils       : '4.3.0',
   postgresql        : '42.7.15',
   protonJ           : '0.35.0',
-  tika              : '4.2.0',
-  tomcat            : '11.0.29',
+  tika              : '4.3.0',
+  tomcat            : '11.0.30',
   applicationInsights: '3.7.10',
   commonsLang3      : '3.22.0'
 ]
@@ -741,7 +741,7 @@ dependencies {
   implementation "org.springframework.security:spring-security-oauth2-core"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-client"
   implementation "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server"
-  implementation "com.nimbusds:nimbus-jose-jwt:10.11"
+  implementation "com.nimbusds:nimbus-jose-jwt:10.11.1"
   implementation "io.jsonwebtoken:jjwt:0.13.0"
   implementation "com.github.hmcts:idam-java-client:4.0.0"
   implementation "org.apache.logging.log4j:log4j-api:${versions.log4j}"
@@ -757,7 +757,7 @@ dependencies {
   implementation "org.camunda.bpm:camunda-external-task-client:${versions.camunda}"
   implementation "org.camunda.bpm:camunda-engine:${versions.camunda}"
   implementation "org.apiguardian:apiguardian-api:1.1.2"
-  implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
+  implementation "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
   implementation "org.glassfish.jaxb:jaxb-runtime:4.0.9"
   implementation "javax.xml.bind:jaxb-api:2.3.1"
   implementation "com.launchdarkly:launchdarkly-java-server-sdk:7.20.0"
@@ -954,6 +954,23 @@ tasks.register('providerContractTests', Test) {
   }
 }
 
+tasks.register('verifyChangedCuiPact', Test) {
+  useJUnitPlatform()
+  testClassesDirs = sourceSets.contractTest.output.classesDirs
+  classpath = sourceSets.contractTest.runtimeClasspath
+  filter.includeTestsMatching('uk.gov.hmcts.reform.civil.provider.CivilCitizenUiProviderContractTest')
+  // Each delivery needs a fresh broker result, including retries for the same pact.
+  doNotTrackState('Verifies a broker publication and can publish a verification result')
+  doFirst {
+    def url = providers.gradleProperty('cuiPactUrl').getOrElse('')
+    if (!(url ==~ /https:\/\/pact-broker(?:\.sandbox)?\.platform\.hmcts\.net\/pacts\/provider\/civil_service\/consumer\/civil_citizen_ui\/(?:pact-version|version)\/[a-fA-F0-9]{7,64}(?:\/metadata\/[A-Za-z0-9_=-]+)?/)) {
+      throw new GradleException('Expected -PcuiPactUrl with a versioned HMCTS broker URL for civil_citizen_ui and civil_service')
+    }
+    systemProperty 'pact.filter.pacturl', url
+    systemProperty 'pact.provider.version', pactVersion.get()
+  }
+}
+
 tasks.register('runProviderPactVerification') {
   description = 'Entry point for Jenkins to run provider contract tests.'
   group = 'Verification'
@@ -1065,11 +1082,12 @@ tasks.named('check') {
 def cftlibDir = layout.buildDirectory.dir('cftlib')
 
 def fetchCftlibCcdDefinitions = tasks.register('fetchCftlibCcdDefinitions') {
-  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set.'
+  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set ' +
+    'or ccd-definition/SOURCE_OF_TRUTH makes this repo the source of truth.'
   def output = cftlibDir.map { it.dir('ccd-definition') }
   outputs.dir output
   outputs.upToDateWhen { false }
-  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') }
+  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') && !civilServiceIsSourceOfTruth }
   doLast {
     def dir = output.get().asFile
     project.delete(dir)
@@ -1168,7 +1186,9 @@ tasks.withType(CftlibExec).configureEach {
   dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate, fetchCftlibWaDmns, startCftlibWiremock
   authMode = AuthMode.Local
 
-  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?: cftlibDir.get().dir('ccd-definition').asFile.path
+  // This repo's own ccd-definition/ once it is the source of truth, otherwise civil-ccd-definition's.
+  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?:
+    (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
   def wiremock = 'http://localhost:8765'
   // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
   features 'wa', 'hmc'
