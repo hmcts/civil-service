@@ -13,4 +13,8 @@ public enum ResponseIntention {
     ResponseIntention(String value) {
         this.label = value;
     }
+
+    public static String labelOrEmpty(ResponseIntention responseIntention) {
+        return responseIntention == null ? "" : responseIntention.getLabel();
+    }
 }
