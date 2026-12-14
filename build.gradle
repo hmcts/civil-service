@@ -273,8 +273,6 @@ def nullAwayCompile = tasks.register('nullAwayCompile', JavaCompile) {
   options.forkOptions.jvmArgumentProviders.add({
     def extraArgs = []
     if (project.findProperty('compactHeaders') != 'false') {
-      extraArgs << '-J-XX:+IgnoreUnrecognizedVMOptions'
-      extraArgs << '-J-XX:+UnlockExperimentalVMOptions'
       extraArgs << '-J-XX:+UseCompactObjectHeaders'
     }
     return extraArgs
@@ -1011,8 +1009,8 @@ tasks.withType(Test).configureEach { t ->
       jvmArgs '-Xshare:off'
     }
 
-    // Java 25 GC configuration for test forks (defaults to Tuned G1 GC, configurable via -PtestGc)
-    def gcChoice = project.findProperty('testGc') ?: 'g1'
+    // Garbage collector switch for test forks: g1 (default), zgc or parallel, via -PjvmGarbageCollector
+    def gcChoice = project.findProperty('jvmGarbageCollector') ?: 'g1'
     switch (gcChoice.toLowerCase()) {
       case 'parallel':
         jvmArgs '-XX:+UseParallelGC'
@@ -1039,9 +1037,9 @@ tasks.withType(Test).configureEach { t ->
   jvmArgs "-XX:MaxMetaspaceSize=512m"
   jvmArgs '-XX:ReservedCodeCacheSize=512m'
 
-  // Java 25 Compact Object Headers on test workers
+  // Test and NullAway compiler JVMs use the Java 25 toolchain; keep unsupported JVM flags visible.
   if (project.findProperty('compactHeaders') != 'false') {
-    jvmArgs '-XX:+IgnoreUnrecognizedVMOptions', '-XX:+UnlockExperimentalVMOptions', '-XX:+UseCompactObjectHeaders'
+    jvmArgs '-XX:+UseCompactObjectHeaders'
   }
 
   // Optional GC logging when profiling is active or enabled via -PtestGcLog=true
@@ -1049,11 +1047,6 @@ tasks.withType(Test).configureEach { t ->
     jvmArgs "-Xlog:gc*:file=${layout.buildDirectory.get().asFile.absolutePath}/reports/gc-tests-%p.log:time,uptime:filecount=1,filesize=10M"
   }
 
-  // Legacy Jackson C2 exclusion workaround (retired in Java 25; configurable if needed)
-  if (project.findProperty('legacyJacksonC2Workaround') == 'true') {
-    jvmArgs '-XX:CompileCommand=quiet'
-    jvmArgs '-XX:CompileCommand=exclude,com.fasterxml.jackson.databind.introspect.POJOPropertiesCollector::_addFields'
-  }
   // Docker Desktop 29 (Engine API 1.54) rejects docker-java's older default API version.
   systemProperty 'api.version', System.getProperty('api.version', '1.40')
 
