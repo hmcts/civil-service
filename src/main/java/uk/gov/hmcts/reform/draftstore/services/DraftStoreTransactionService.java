@@ -87,6 +87,21 @@ public class DraftStoreTransactionService {
         return updated;
     }
 
+    /**
+     * Removes the row. Returns 1 when a matching draft was deleted, or 0 when none matched.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public long hardDeleteByIdInNewTransaction(UUID draftId, String userId, DraftType draftType) {
+        Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
+        Objects.requireNonNull(userId, USER_ID_NOT_NULL);
+        Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
+        entityManager.joinTransaction();
+        log.info("Hard-deleting draft type={} draftId={}", draftType, draftId);
+        int deleted = draftStoreRepository.hardDeleteByIdAndUserIdAndDraftType(draftId, userId, draftType);
+        entityManager.clear();
+        return deleted;
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int deleteByIdsInNewTransaction(List<UUID> draftIds) {
         Objects.requireNonNull(draftIds, "draftIds must not be null");

@@ -30,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.civil.BaseIntegrationTest;
 import uk.gov.hmcts.reform.dashboard.data.DraftClaimRequest;
 import uk.gov.hmcts.reform.dashboard.exceptions.DraftClaimAlreadyExistsException;
+import uk.gov.hmcts.reform.dashboard.exceptions.DraftClaimNotFoundException;
 import uk.gov.hmcts.reform.dashboard.services.DraftClaimService;
 import uk.gov.hmcts.reform.draftstore.DraftType;
 import uk.gov.hmcts.reform.draftstore.entities.DraftStoreEntity;
@@ -802,6 +803,54 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
         DraftStoreEntity after = draftStoreRepository.findById(draftId).orElseThrow();
         assertThat(after.getSubmissionId()).isEqualTo("submission-1");
         assertThat(after.getPayload()).containsEntry("step", "edited");
+    }
+
+    @Test
+    void shouldNotWritePayloadWhenDeleteCommitsBeforeTheUpdateLocksTheRow() throws Exception {
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             Connection otherRequest = dataSource.getConnection()) {
+            otherRequest.setAutoCommit(false);
+            try (PreparedStatement markDeleted = otherRequest.prepareStatement(
+                "UPDATE dbs.draft_store SET deleted_at = now() WHERE id = ? AND deleted_at IS NULL")) {
+                markDeleted.setObject(1, draftId);
+                assertThat(markDeleted.executeUpdate()).isEqualTo(1);
+            }
+
+            Future<?> update = executor.submit(() -> {
+                try {
+                    draftClaimService.updateDraftClaim(
+                        draftId,
+                        USER_ID,
+                        null,
+                        new HashMap<>(Map.of("step", "stale-tab"))
+                    );
+                    throw new AssertionError("Update of a deleted draft should not succeed");
+                } catch (DraftClaimNotFoundException ex) {
+                    return null;
+                }
+            });
+            awaitWriteBlockedBy(otherRequest);
+            otherRequest.commit();
+            update.get(10, TimeUnit.SECONDS);
+        }
+
+        DraftStoreEntity deleted = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(deleted.getDeletedAt()).isNotNull();
+        assertThat(deleted.getPayload()).containsEntry("step", "active-test");
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenPaymentRetentionIsAppliedToASoftDeletedDraft() throws Exception {
+        doDelete(BEARER_TOKEN, null, DRAFT_CLAIM_BY_ID_URL, draftId)
+            .andExpect(status().isNoContent());
+        OffsetDateTime expiresAt = draftStoreRepository.findById(draftId).orElseThrow().getExpiresAt();
+
+        doPut(BEARER_TOKEN, null, DRAFT_CLAIM_PAYMENT_RETENTION_URL, draftId)
+            .andExpect(status().isNotFound());
+
+        DraftStoreEntity deleted = draftStoreRepository.findById(draftId).orElseThrow();
+        assertThat(deleted.getDeletedAt()).isNotNull();
+        assertThat(deleted.getExpiresAt()).isEqualTo(expiresAt);
     }
 
     @Test

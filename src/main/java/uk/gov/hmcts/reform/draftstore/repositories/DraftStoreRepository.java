@@ -1,7 +1,9 @@
 package uk.gov.hmcts.reform.draftstore.repositories;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -84,6 +86,26 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         @Param("now") OffsetDateTime now
     );
 
+    /**
+     * Locks the active draft for the caller's transaction. A soft delete that commits first matches no row,
+     * so the caller does not write over {@code deleted_at}. A delete that arrives later waits for this lock.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT d FROM DraftStoreEntity d
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+          AND d.expiresAt > :now
+          AND d.deletedAt IS NULL
+        """)
+    Optional<DraftStoreEntity> findActiveByIdForUpdate(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType,
+        @Param("now") OffsetDateTime now
+    );
+
     @Query("""
         SELECT d FROM DraftStoreEntity d
         WHERE d.submissionId = :submissionId
@@ -118,6 +140,23 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         @Param("draftType") DraftType draftType,
         @Param("deletedAt") OffsetDateTime deletedAt,
         @Param("updatedAt") OffsetDateTime updatedAt
+    );
+
+    /**
+     * Removes the row. Used by the migration task, which has to be able to drop a draft and its payload
+     * immediately rather than wait for {@code expires_at}.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        DELETE FROM DraftStoreEntity d
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+        """)
+    int hardDeleteByIdAndUserIdAndDraftType(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType
     );
 
     /**

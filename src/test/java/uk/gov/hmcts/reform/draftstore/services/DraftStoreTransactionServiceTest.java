@@ -137,6 +137,26 @@ class DraftStoreTransactionServiceTest {
     }
 
     @Test
+    void shouldHardDeleteRowAndClearPersistenceContext() {
+        UUID draftId = UUID.randomUUID();
+        when(draftStoreRepository.hardDeleteByIdAndUserIdAndDraftType(
+            draftId, "user", DraftType.DRAFT_CLAIM))
+            .thenReturn(1);
+
+        long deleted = draftStoreTransactionService.hardDeleteByIdInNewTransaction(
+            draftId, "user", DraftType.DRAFT_CLAIM);
+
+        assertThat(deleted).isEqualTo(1L);
+        InOrder order = inOrder(entityManager, draftStoreRepository);
+        order.verify(entityManager).joinTransaction();
+        order.verify(draftStoreRepository).hardDeleteByIdAndUserIdAndDraftType(
+            draftId, "user", DraftType.DRAFT_CLAIM);
+        order.verify(entityManager).clear();
+        verify(draftStoreRepository, never()).softDeleteByIdAndUserIdAndDraftType(
+            any(), any(), any(), any(), any());
+    }
+
+    @Test
     void shouldJoinTransactionBeforeBulkDeleteByIds() {
         List<UUID> draftIds = List.of(UUID.randomUUID(), UUID.randomUUID());
         when(draftStoreRepository.deleteByIds(draftIds)).thenReturn(2);

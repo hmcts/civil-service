@@ -37,7 +37,8 @@ import java.util.UUID;
  * expired-draft scheduler is the purge: it hard-deletes rows, including soft-deleted ones, once
  * {@code expires_at} has passed. A case-linked draft stays resumable through the payment window; it is
  * soft-deleted when the journey calls delete, which is after a successful submission and when the user
- * abandons or clears the draft.
+ * abandons or clears the draft. The migration task removes the row immediately. Soft delete does not
+ * change {@code expires_at}.
  */
 @Service
 @Slf4j
@@ -167,8 +168,15 @@ public class DraftStoreService {
                                                   String caseId,
                                                   Map<String, Object> payload,
                                                   DraftType draftType) {
+        Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
+        Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return self.getDraft(draftId, userId, draftType)
+        return draftStoreRepository.findActiveByIdForUpdate(
+                draftId,
+                userId,
+                draftType,
+                OffsetDateTime.now(ZoneOffset.UTC)
+            )
             .map(existingDraft -> {
                 validatePayloadRetention(payload, draftType);
                 return applyDraftUpdate(existingDraft, caseId, payload);
@@ -339,7 +347,8 @@ public class DraftStoreService {
      * {@code expires_at} and {@code updated_at}, in the caller's transaction. That UPDATE clears the
      * persistence context, so the loaded draft is detached and the values set on it for the response are
      * not written again. Changing the managed draft instead would flush every column on commit, including
-     * a payload that a concurrent PUT may have replaced since it was read.
+     * a payload that a concurrent PUT may have replaced since it was read. The read locks the active row.
+     * When the expiry update matches nothing, because the draft was soft-deleted, the result is empty.
      */
     @Transactional
     public Optional<DraftStoreEntity> applyPaymentRetention(UUID draftId, String userId, DraftType draftType) {
@@ -347,17 +356,31 @@ public class DraftStoreService {
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
 
-        return self.getDraft(draftId, userId, draftType).map(draft -> {
+        return draftStoreRepository.findActiveByIdForUpdate(
+            draftId,
+            userId,
+            draftType,
+            OffsetDateTime.now(ZoneOffset.UTC)
+        ).flatMap(draft -> {
             OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
             OffsetDateTime paymentExpiresAt = calculateExpiresAt(now, draftType.getPaymentRetentionDays());
             if (!paymentExpiresAt.isBefore(draft.getExpiresAt())) {
-                return draft;
+                return Optional.of(draft);
             }
             log.info("Updating expiresAt for draft type={} draftId={}", draftType, draftId);
-            draftStoreRepository.updateExpiresAt(draftId, userId, draftType, paymentExpiresAt, now);
+            int updated = draftStoreRepository.updateExpiresAt(
+                draftId,
+                userId,
+                draftType,
+                paymentExpiresAt,
+                now
+            );
+            if (updated == 0) {
+                return Optional.empty();
+            }
             draft.setExpiresAt(paymentExpiresAt);
             draft.setUpdatedAt(now);
-            return draft;
+            return Optional.of(draft);
         });
     }
 
@@ -368,11 +391,11 @@ public class DraftStoreService {
      * <p>Callers, all of which soft-delete rather than remove the row:
      * <ul>
      *   <li>dashboard delete, after a successful submission and when the user abandons or clears a draft</li>
-     *   <li>the draft-delete migration task</li>
      *   <li>cleanup of an empty legacy Redis claim receipt after a failed CCD create</li>
      * </ul>
      * Replacing an expired blank draft uses {@link #deleteDraftAndFlush}, which soft-deletes the same way.
-     * The expiry scheduler is the only hard delete, and it is the purge for these rows.
+     * {@code expires_at} is left as it is. The expiry scheduler hard-deletes the row once that time has
+     * passed. The migration task uses {@link #hardDeleteDraft} and removes the row immediately.
      */
     public boolean deleteDraft(UUID draftId, String userId, DraftType draftType) {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
@@ -380,6 +403,21 @@ public class DraftStoreService {
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
         log.info("Soft-deleting draft type={} draftId={}", draftType, draftId);
         return draftStoreTransactionService.deleteByIdInNewTransaction(
+            draftId,
+            userId,
+            draftType
+        ) > 0;
+    }
+
+    /**
+     * Removes the row and its payload. For the migration task, which has to purge a listed draft now.
+     */
+    public boolean hardDeleteDraft(UUID draftId, String userId, DraftType draftType) {
+        Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
+        Objects.requireNonNull(userId, USER_ID_NOT_NULL);
+        Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
+        log.info("Hard-deleting draft type={} draftId={}", draftType, draftId);
+        return draftStoreTransactionService.hardDeleteByIdInNewTransaction(
             draftId,
             userId,
             draftType
@@ -429,9 +467,10 @@ public class DraftStoreService {
      *
      * <p>A draft this request read as unlinked is linked by a conditional UPDATE, not by the entity's UPDATE.
      * Another request may have linked it since the read. The conditional UPDATE waits for that request's row
-     * lock and then checks the case id it committed. It also matches no row if the draft was deleted since the
-     * read, which returns 409 as well. Once it succeeds, this transaction holds the row lock until it commits,
-     * so the entity's UPDATE writing the same case id again cannot overwrite another request's link.
+     * lock and then checks the case id it committed. A soft delete that committed before this transaction
+     * locked the row never reaches here: the locking read matches nothing and the update returns empty.
+     * Once the link succeeds, this transaction holds the row lock until it commits, so the entity's UPDATE
+     * writing the same case id again cannot overwrite another request's link.
      */
     private void linkToCase(DraftStoreEntity draft, String caseId) {
         if (caseId.equals(draft.getCaseId())) {

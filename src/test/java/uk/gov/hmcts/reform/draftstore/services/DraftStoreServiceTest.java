@@ -287,7 +287,7 @@ class DraftStoreServiceTest {
         void shouldShortenExpiryToPaymentRetentionWhenDraftExists() {
             DraftStoreEntity existingDraft = draft();
             OffsetDateTime originalExpiry = existingDraft.getExpiresAt();
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -343,7 +343,7 @@ class DraftStoreServiceTest {
                 null,
                 null
             );
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -364,7 +364,7 @@ class DraftStoreServiceTest {
 
         @Test
         void shouldReturnEmptyWhenDraftMissing() {
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -378,7 +378,37 @@ class DraftStoreServiceTest {
             );
 
             assertThat(result).isEmpty();
+            verify(draftStoreRepository, never()).updateExpiresAt(any(), any(), any(), any(), any());
             verifyNoInteractions(draftStoreTransactionService);
+        }
+
+        @Test
+        void shouldReturnEmptyWhenExpiryUpdateMatchesDeletedDraft() {
+            DraftStoreEntity existingDraft = draft();
+            OffsetDateTime originalExpiry = existingDraft.getExpiresAt();
+            when(draftStoreRepository.findActiveByIdForUpdate(
+                eq(DRAFT_ID),
+                eq(USER_ID),
+                eq(DRAFT_TYPE),
+                any(OffsetDateTime.class)
+            )).thenReturn(Optional.of(existingDraft));
+            when(draftStoreRepository.updateExpiresAt(
+                eq(DRAFT_ID),
+                eq(USER_ID),
+                eq(DRAFT_TYPE),
+                any(OffsetDateTime.class),
+                any(OffsetDateTime.class)
+            )).thenReturn(0);
+
+            Optional<DraftStoreEntity> result = draftStoreService.applyPaymentRetention(
+                DRAFT_ID,
+                USER_ID,
+                DRAFT_TYPE
+            );
+
+            assertThat(result).isEmpty();
+            assertThat(existingDraft.getExpiresAt()).isEqualTo(originalExpiry);
+            verify(draftStoreRepository, never()).saveAndFlush(any(DraftStoreEntity.class));
         }
     }
 
@@ -390,7 +420,7 @@ class DraftStoreServiceTest {
             DraftStoreEntity existingDraft = draft();
             existingDraft.setCaseId(null);
             Map<String, Object> payload = new HashMap<>(Map.of("step", "updated"));
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -423,7 +453,7 @@ class DraftStoreServiceTest {
         @Test
         void shouldKeepCaseIdWhenUpdateCaseIdIsNull() {
             DraftStoreEntity existingDraft = draft();
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -548,7 +578,7 @@ class DraftStoreServiceTest {
         }
 
         private void givenOwnedDraft(DraftStoreEntity draft) {
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -564,8 +594,8 @@ class DraftStoreServiceTest {
         }
 
         @Test
-        void shouldReturnEmptyWhenUpdatingMissingDraft() {
-            when(draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+        void shouldReturnEmptyWhenUpdatingMissingOrSoftDeletedDraft() {
+            when(draftStoreRepository.findActiveByIdForUpdate(
                 eq(DRAFT_ID),
                 eq(USER_ID),
                 eq(DRAFT_TYPE),
@@ -621,6 +651,25 @@ class DraftStoreServiceTest {
                 DRAFT_ID,
                 USER_ID,
                 DRAFT_TYPE);
+        }
+
+        @Test
+        void shouldHardDeleteWhenRequested() {
+            when(draftStoreTransactionService.hardDeleteByIdInNewTransaction(
+                DRAFT_ID,
+                USER_ID,
+                DRAFT_TYPE
+            )).thenReturn(1L);
+
+            boolean result = draftStoreService.hardDeleteDraft(DRAFT_ID, USER_ID, DRAFT_TYPE);
+
+            assertThat(result).isTrue();
+            verify(draftStoreTransactionService).hardDeleteByIdInNewTransaction(
+                DRAFT_ID,
+                USER_ID,
+                DRAFT_TYPE
+            );
+            verify(draftStoreTransactionService, never()).deleteByIdInNewTransaction(any(), any(), any());
         }
 
         @Test
