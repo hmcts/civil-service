@@ -1140,6 +1140,13 @@
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement",
+    "Label": "Do both defendants agree the court should make the order that the applicant has requested?",
+    "FieldType": "Label",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
     "ID": "gaRespDocument",
     "FieldType": "Collection",
     "FieldTypeParameter": "Document",
