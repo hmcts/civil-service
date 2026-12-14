@@ -13,6 +13,8 @@ public enum ClaimState {
     IN_MEDIATION,
     /** The court manages the dispute between everyone still in it: allocation, directions, hearing. */
     CASE_MANAGEMENT,
-    /** Nothing left to decide. The reason is data ({@code outcome}). */
+    /**
+     * Nothing left to decide. The reason is data ({@code outcome}).
+     */
     ENDED
 }

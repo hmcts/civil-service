@@ -62,7 +62,7 @@ public final class SeedCases {
             passengers.add(b.individual("Passenger", String.format("%02d", i)));
         }
         PartyEntity holidayCo = b.company("Sunward Holidays Ltd");
-        PartyEntity coachCo = b.company("Dales Coaches Ltd");
+        final PartyEntity coachCo = b.company("Dales Coaches Ltd");
 
         ClaimEntity claim = b.claim(UNSPECIFIED, null, "Personal injury: coach accident on the A66, 3 June 2026");
         passengers.forEach(passenger -> b.claimant(claim, passenger));
@@ -104,6 +104,7 @@ public final class SeedCases {
         responded(defendants.get(3), ResponseType.FULL_ADMISSION);
         responded(defendants.get(4), ResponseType.FULL_DEFENCE)
             .setState(PositionState.PROCEEDING)
+            .setDeadline(null)
             .setClaimantDecision(ClaimantDecision.PROCEED);
 
         // driver 03 says drivers 04 and 05 caused it (CPR 20.6 contribution between co-defendants)

@@ -35,7 +35,7 @@ class CaseAccessPolicyTest {
     private final CaseUser bramley = CaseUser.solicitor("bramley-user", SeedCases.ORG_INSURER_B_FIRM);
 
     @Test
-    void aRepresentativeActsForTheirGroupOnEachClaimTheirAppointmentCovers() {
+    void representativeActsForTheirGroupOnEachClaimTheirAppointmentCovers() {
         CaseAccess access = policy.evaluate(aldgate, pileUp, NOW);
 
         assertThat(names(access.actingFor(mainClaim.getId()))).hasSize(14).contains("Driver 01", "Driver 14");
@@ -61,7 +61,7 @@ class CaseAccessPolicyTest {
     }
 
     @Test
-    void anActionForAPartyTheUserDoesNotRepresentIsRefused() {
+    void actionForAPartyTheUserDoesNotRepresentIsRefused() {
         CaseAccess access = policy.evaluate(bramley, pileUp, NOW);
 
         CaseAccess.Decision decision = access.mayAct(Action.RESPOND, mainClaim.getId(), Set.of(id("Driver 01")));
@@ -71,7 +71,7 @@ class CaseAccessPolicyTest {
     }
 
     @Test
-    void anActionNamingAPartyOnAClaimTheUserHasNoPartInIsRefused() {
+    void actionNamingAPartyOnAClaimTheUserHasNoPartInIsRefused() {
         CaseAccess access = policy.evaluate(bramley, pileUp, NOW);
 
         assertThat(access.mayAct(Action.RESPOND, contribution.getId(), Set.of(id("Driver 04"))).reason())
@@ -81,7 +81,7 @@ class CaseAccessPolicyTest {
     }
 
     @Test
-    void aRepresentativeCanActForASelectedSubsetInOneSubmission() {
+    void representativeCanActForASelectedSubsetInOneSubmission() {
         CaseAccess access = policy.evaluate(aldgate, pileUp, NOW);
 
         assertThat(access.mayAct(Action.RESPOND, mainClaim.getId(),
@@ -114,7 +114,7 @@ class CaseAccessPolicyTest {
     }
 
     @Test
-    void anUnrepresentedCitizenActsOnlyForThemselves() {
+    void unrepresentedCitizenActsOnlyForThemselves() {
         CaseAccess access = policy.evaluate(CaseUser.citizen(SeedCases.CITIZEN_DEFENDANT_IDAM_ID), pileUp, NOW);
 
         assertThat(names(access.partiesIAm())).containsExactly("Driver 22");
@@ -125,7 +125,7 @@ class CaseAccessPolicyTest {
     }
 
     @Test
-    void aRepresentedCitizenSeesTheirOwnDetailButActsThroughTheirRepresentative() {
+    void representedCitizenSeesTheirOwnDetailButActsThroughTheirRepresentative() {
         pileUp.party(id("Driver 01")).setIdamUserId("citizen-driver-01");
 
         CaseAccess access = policy.evaluate(CaseUser.citizen("citizen-driver-01"), pileUp, NOW);

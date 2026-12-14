@@ -59,7 +59,7 @@ class MultipartyScreensTest {
     }
 
     @Test
-    void aRepresentativeSeesALargeCaseItsClaimsAndDivergenceAndOnlyTheirOwnClientsDetail() throws Exception {
+    void representativeSeesALargeCaseItsClaimsAndDivergenceAndOnlyTheirOwnClientsDetail() throws Exception {
         signIn(CaseUser.solicitor("aldgate", SeedCases.ORG_INSURER_A_FIRM));
 
         String page = page("/multiparty/cases/" + SeedCases.MOTORWAY_PILE_UP, "01-solicitor-overview-pile-up");
@@ -82,7 +82,7 @@ class MultipartyScreensTest {
     }
 
     @Test
-    void aRepresentativeRespondsForASubsetOfTheirClientsWithDifferentResponses() throws Exception {
+    void representativeRespondsForASubsetOfTheirClientsWithDifferentResponses() throws Exception {
         signIn(CaseUser.solicitor("aldgate", SeedCases.ORG_INSURER_A_FIRM));
         CaseParticipation c = store.load(SeedCases.MOTORWAY_PILE_UP).orElseThrow();
         page("/multiparty/cases/" + SeedCases.MOTORWAY_PILE_UP + "/claims/1/respond", "04-solicitor-respond-form");
@@ -106,7 +106,7 @@ class MultipartyScreensTest {
     }
 
     @Test
-    void aRepresentativeCannotRespondForSomeoneElsesClient() throws Exception {
+    void representativeCannotRespondForSomeoneElsesClient() throws Exception {
         signIn(CaseUser.solicitor("bramley", SeedCases.ORG_INSURER_B_FIRM));
         CaseParticipation c = store.load(SeedCases.MOTORWAY_PILE_UP).orElseThrow();
 
@@ -157,7 +157,7 @@ class MultipartyScreensTest {
     }
 
     @Test
-    void aCitizenSeesOnlyWhereTheyStandAndTheSamePageServesEveryStep() throws Exception {
+    void citizenSeesOnlyWhereTheyStandAndTheSamePageServesEveryStep() throws Exception {
         signIn(CaseUser.citizen(SeedCases.CITIZEN_DEFENDANT_IDAM_ID));
         String home = "/multiparty/citizen/cases/" + SeedCases.MOTORWAY_PILE_UP;
 
@@ -181,7 +181,7 @@ class MultipartyScreensTest {
     }
 
     @Test
-    void aCitizenWhoseCoDefendantRespondedDifferentlySeesTheSamePage() throws Exception {
+    void citizenWhoseCoDefendantRespondedDifferentlySeesTheSamePage() throws Exception {
         CaseParticipation c = store.load(SeedCases.MOTORWAY_PILE_UP).orElseThrow();
         // driver 21 has already admitted; driver 22 has not responded
         new MultipartyActions(store, time).respond(CaseUser.staff("staff"), c, null,

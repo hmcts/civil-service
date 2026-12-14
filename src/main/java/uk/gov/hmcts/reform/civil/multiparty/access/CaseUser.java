@@ -8,7 +8,9 @@ import java.util.Set;
  */
 public record CaseUser(String userId, Set<String> roles, String organisationId) {
 
-    /** Staff and judicial roles. They see the whole case; see {@link CaseAccessPolicy} for what they may do. */
+    /**
+     * Staff and judicial roles. They see the whole case; see {@link CaseAccessPolicy} for what they may do.
+     */
     static final Set<String> INTERNAL_ROLES = Set.of(
         "caseworker-civil-admin", "caseworker-civil-staff", "caseworker-civil-judge", "judge", "legal-adviser",
         "hearing-centre-admin", "hearing-centre-team-leader", "ctsc", "ctsc-team-leader",

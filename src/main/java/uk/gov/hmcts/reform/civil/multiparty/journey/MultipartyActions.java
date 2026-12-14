@@ -65,14 +65,6 @@ public class MultipartyActions {
         return outcome;
     }
 
-    @Transactional
-    public Outcome decide(CaseUser user, long caseReference, CaseState current, DecideRequest request) {
-        CaseParticipation c = load(caseReference);
-        Outcome outcome = decide(user, c, current, request, time.now());
-        store.save(c);
-        return outcome;
-    }
-
     public Outcome respond(CaseUser user, CaseParticipation c, CaseState current, RespondRequest request,
                            LocalDateTime now) {
         Set<UUID> defendants = request.responses().stream()
@@ -88,6 +80,14 @@ public class MultipartyActions {
                 + response.response().name().toLowerCase().replace('_', ' '))
             .collect(Collectors.joining("; ", "Responses filed for claim " + c.claim(request.claimId())
                 .getClaimNumber() + " (", ")")));
+    }
+
+    @Transactional
+    public Outcome decide(CaseUser user, long caseReference, CaseState current, DecideRequest request) {
+        CaseParticipation c = load(caseReference);
+        Outcome outcome = decide(user, c, current, request, time.now());
+        store.save(c);
+        return outcome;
     }
 
     public Outcome decide(CaseUser user, CaseParticipation c, CaseState current, DecideRequest request,

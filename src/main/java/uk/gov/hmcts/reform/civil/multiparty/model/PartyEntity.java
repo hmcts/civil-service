@@ -90,7 +90,9 @@ public class PartyEntity {
     @Column(name = "version", nullable = false)
     private Integer version;
 
-    /** The name shown for this party, built the way {@code PartyUtils.getPartyNameBasedOnType} builds it. */
+    /**
+     * The name shown for this party, built the way {@code PartyUtils.getPartyNameBasedOnType} builds it.
+     */
     public String displayName() {
         return switch (partyType) {
             case INDIVIDUAL, SOLE_TRADER -> {

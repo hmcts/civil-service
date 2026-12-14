@@ -62,7 +62,7 @@ public final class NumberedFieldProjection {
             return out;
         }
         Map<LegacySlot, ClaimPartyEntity> slots = fitted.get();
-        ClaimEntity claim = c.claims().getFirst();
+        final ClaimEntity claim = c.claims().getFirst();
         slots.forEach((slot, position) -> out.put(slot.field(),
             partyFields(c.party(position.getPartyId()), asMap(blob.get(slot.field())))));
 
@@ -111,7 +111,9 @@ public final class NumberedFieldProjection {
         }
     }
 
-    /** {@code RespondentResponseType} and {@code RespondentResponseTypeSpec} share these names. */
+    /**
+     * {@code RespondentResponseType} and {@code RespondentResponseTypeSpec} share these names.
+     */
     static String legacyResponseType(ResponseType type) {
         return switch (type) {
             case FULL_DEFENCE, STATES_PAID -> "FULL_DEFENCE";
@@ -120,7 +122,9 @@ public final class NumberedFieldProjection {
         };
     }
 
-    /** The party in Civil's {@code Party} JSON shape, on top of whatever the blob already holds for that slot. */
+    /**
+     * The party in Civil's {@code Party} JSON shape, on top of whatever the blob already holds for that slot.
+     */
     static Map<String, Object> partyFields(PartyEntity party, Map<String, Object> existing) {
         Map<String, Object> out = new LinkedHashMap<>(existing);
         out.put("partyID", Objects.requireNonNullElse(party.getLegacyPartyId(), party.getId().toString()));

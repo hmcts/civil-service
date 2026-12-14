@@ -56,10 +56,10 @@ defendant; claims are first class, so a firm can act for a party on one claim an
 | Acceptance criterion | Test |
 |---|---|
 | Two representatives opening the same case see different content | `twoRepresentativesOpeningTheSameCaseSeeDifferentContent` (Aldgate sees claim 2 in full; Bramley sees its outline, and Driver 01 only in summary) |
-| A representative acting across two claims | `aRepresentativeActsForTheirGroupOnEachClaimTheirAppointmentCovers` |
-| An event for a party the user does not represent is rejected | `anActionForAPartyTheUserDoesNotRepresentIsRefused` |
-| An event naming a party on a claim the user has no part in is rejected | `anActionNamingAPartyOnAClaimTheUserHasNoPartInIsRefused` |
-| Acting for a selected subset in one submission | `aRepresentativeCanActForASelectedSubsetInOneSubmission`; end to end in `MultipartyScreensTest` and `DivergentDefendantResponseTest` |
+| A representative acting across two claims | `representativeActsForTheirGroupOnEachClaimTheirAppointmentCovers` |
+| An event for a party the user does not represent is rejected | `actionForAPartyTheUserDoesNotRepresentIsRefused` |
+| An event naming a party on a claim the user has no part in is rejected | `actionNamingAPartyOnAClaimTheUserHasNoPartInIsRefused` |
+| Acting for a selected subset in one submission | `representativeCanActForASelectedSubsetInOneSubmission`; end to end in `MultipartyScreensTest` and `DivergentDefendantResponseTest` |
 | Granting and ending representation without definition changes | `grantingAndEndingAnAppointmentChangesAccessWithNoDefinitionChange` |
 | Caseworker and judicial access | `staffAndJudgesSeeEverythingButOnlyStaffActForParties` |
 

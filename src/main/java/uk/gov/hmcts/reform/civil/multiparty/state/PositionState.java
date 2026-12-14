@@ -21,7 +21,9 @@ public enum PositionState {
     PROCEEDING,
     /** Claimant: pursuing the claim. */
     ACTIVE,
-    /** Either: nothing left to do on this claim. The reason is data ({@code outcome}). */
+    /**
+     * Either: nothing left to do on this claim. The reason is data ({@code outcome}).
+     */
     ENDED;
 
     /** Defendant states in which the statements of case are still being exchanged. */

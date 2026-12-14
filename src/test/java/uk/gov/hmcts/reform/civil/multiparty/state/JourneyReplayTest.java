@@ -43,7 +43,7 @@ class JourneyReplayTest {
 
     /** One claimant against one defendant, unserved. */
     private static final class OneVOne {
-        final CaseParticipation c;
+        final CaseParticipation cp;
         final ClaimEntity claim;
         final PartyEntity claimant;
         final PartyEntity defendant;
@@ -56,19 +56,19 @@ class JourneyReplayTest {
             b.claimant(claim, claimant);
             b.addPosition(claim, defendant, uk.gov.hmcts.reform.civil.multiparty.model.Capacity.DEFENDANT, NOT_SERVED)
                 .setDeadline(ISSUED.plusMonths(4));
-            c = b.build();
+            cp = b.build();
         }
 
         ClaimPartyEntity defendantPosition() {
-            return c.position(claim.getId(), defendant.getId()).orElseThrow();
+            return cp.position(claim.getId(), defendant.getId()).orElseThrow();
         }
 
         ClaimPartyEntity claimantPosition() {
-            return c.position(claim.getId(), claimant.getId()).orElseThrow();
+            return cp.position(claim.getId(), claimant.getId()).orElseThrow();
         }
 
         CaseState ccdState() {
-            return CaseStateDeriver.derive(c, null);
+            return CaseStateDeriver.derive(cp, null);
         }
     }
 
@@ -78,7 +78,7 @@ class JourneyReplayTest {
         private OneVOne served() {
             OneVOne x = new OneVOne(SPECIFIED, "4500.00");
             assertThat(x.ccdState()).isEqualTo(CaseState.CASE_ISSUED);
-            engine.serveClaimForm(x.c, x.claim.getId(), x.defendant.getId(), false, ISSUED.plusDays(1));
+            engine.serveClaimForm(x.cp, x.claim.getId(), x.defendant.getId(), false, ISSUED.plusDays(1));
             // a specified claim's particulars go with the claim form, so there is no particulars step
             assertThat(x.defendantPosition().getState()).isEqualTo(AWAITING_RESPONSE);
             assertThat(x.ccdState()).isEqualTo(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT);
@@ -88,12 +88,12 @@ class JourneyReplayTest {
         @Test
         void defenceThenClaimantProceedsGoesToMediationForASmallClaim() {
             OneVOne x = served();
-            engine.respond(x.c, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE, null,
+            engine.respond(x.cp, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE, null,
                 ISSUED.plusDays(10));
             assertThat(x.defendantPosition().getState()).isEqualTo(AWAITING_CLAIMANT_DECISION);
             assertThat(x.ccdState()).isEqualTo(CaseState.AWAITING_APPLICANT_INTENTION);
 
-            engine.decide(x.c, x.claim.getId(), x.defendant.getId(), ClaimantDecision.PROCEED, ISSUED.plusDays(20));
+            engine.decide(x.cp, x.claim.getId(), x.defendant.getId(), ClaimantDecision.PROCEED, ISSUED.plusDays(20));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(PROCEEDING);
             assertThat(x.claim.getState()).isEqualTo(ClaimState.IN_MEDIATION);
@@ -103,14 +103,14 @@ class JourneyReplayTest {
         @Test
         void fullAdmissionAcceptedEndsWithJudgmentByAdmission() {
             OneVOne x = served();
-            engine.respond(x.c, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_ADMISSION, null,
+            engine.respond(x.cp, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_ADMISSION, null,
                 ISSUED.plusDays(10));
-            engine.decide(x.c, x.claim.getId(), x.defendant.getId(), ClaimantDecision.ACCEPT_ADMISSION,
+            engine.decide(x.cp, x.claim.getId(), x.defendant.getId(), ClaimantDecision.ACCEPT_ADMISSION,
                 ISSUED.plusDays(12));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(ENDED);
             assertThat(x.defendantPosition().getOutcome()).isEqualTo(Outcome.JUDGMENT_BY_ADMISSION);
-            assertThat(x.c.judgments()).singleElement().satisfies(judgment -> {
+            assertThat(x.cp.judgments()).singleElement().satisfies(judgment -> {
                 assertThat(judgment.getKind()).isEqualTo(JudgmentKind.ADMISSION);
                 assertThat(judgment.getAmount()).isEqualByComparingTo("4500.00");
                 assertThat(judgment.getInFavourOfPartyIds()).containsExactly(x.claimant.getId());
@@ -123,16 +123,16 @@ class JourneyReplayTest {
         @Test
         void noResponseLetsTheClaimantHaveDefaultJudgmentOnlyAfterTheDeadline() {
             OneVOne x = served();
-            assertThatThrownBy(() -> engine.requestDefaultJudgment(x.c, x.claim.getId(), x.defendant.getId(),
+            assertThatThrownBy(() -> engine.requestDefaultJudgment(x.cp, x.claim.getId(), x.defendant.getId(),
                 ISSUED.plusDays(10)))
                 .isInstanceOf(TransitionRefused.class)
                 .hasMessageContaining("time expired");
 
-            engine.requestDefaultJudgment(x.c, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(20));
+            engine.requestDefaultJudgment(x.cp, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(20));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(ENDED);
             assertThat(x.defendantPosition().getOutcome()).isEqualTo(Outcome.DEFAULT_JUDGMENT);
-            assertThat(x.c.judgments()).singleElement()
+            assertThat(x.cp.judgments()).singleElement()
                 .satisfies(judgment -> assertThat(judgment.getKind()).isEqualTo(JudgmentKind.DEFAULT));
             assertThat(x.claim.getState()).isEqualTo(ClaimState.ENDED);
         }
@@ -140,12 +140,12 @@ class JourneyReplayTest {
         @Test
         void breathingSpaceBlocksDefaultJudgment() {
             OneVOne x = served();
-            engine.enterBreathingSpace(x.c, x.defendant.getId());
-            assertThatThrownBy(() -> engine.requestDefaultJudgment(x.c, x.claim.getId(), x.defendant.getId(),
+            engine.enterBreathingSpace(x.cp, x.defendant.getId());
+            assertThatThrownBy(() -> engine.requestDefaultJudgment(x.cp, x.claim.getId(), x.defendant.getId(),
                 ISSUED.plusDays(20)))
                 .isInstanceOf(TransitionRefused.class);
-            engine.liftBreathingSpace(x.c, x.defendant.getId());
-            engine.requestDefaultJudgment(x.c, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(20));
+            engine.liftBreathingSpace(x.cp, x.defendant.getId());
+            engine.requestDefaultJudgment(x.cp, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(20));
             assertThat(x.defendantPosition().getState()).isEqualTo(ENDED);
         }
     }
@@ -155,10 +155,10 @@ class JourneyReplayTest {
 
         private OneVOne served() {
             OneVOne x = new OneVOne(UNSPECIFIED, null);
-            engine.serveClaimForm(x.c, x.claim.getId(), x.defendant.getId(), false, ISSUED.plusDays(1));
+            engine.serveClaimForm(x.cp, x.claim.getId(), x.defendant.getId(), false, ISSUED.plusDays(1));
             assertThat(x.defendantPosition().getState()).isEqualTo(AWAITING_PARTICULARS);
             assertThat(x.ccdState()).isEqualTo(CaseState.AWAITING_CASE_DETAILS_NOTIFICATION);
-            engine.serveParticulars(x.c, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(5));
+            engine.serveParticulars(x.cp, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(5));
             assertThat(x.defendantPosition().getState()).isEqualTo(AWAITING_RESPONSE);
             return x;
         }
@@ -166,22 +166,22 @@ class JourneyReplayTest {
         @Test
         void acknowledgingAndAgreeingAnExtensionMoveTheDeadlineNotTheState() {
             OneVOne x = served();
-            LocalDateTime first = x.defendantPosition().getDeadline();
-            engine.acknowledge(x.c, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(6));
-            engine.agreeExtension(x.c, x.claim.getId(), x.defendant.getId(), 28, ISSUED.plusDays(7));
+            final LocalDateTime first = x.defendantPosition().getDeadline();
+            engine.acknowledge(x.cp, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(6));
+            engine.agreeExtension(x.cp, x.claim.getId(), x.defendant.getId(), 28, ISSUED.plusDays(7));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(AWAITING_RESPONSE);
             assertThat(x.defendantPosition().getDeadline()).isEqualTo(first.plusDays(14 + 28));
-            assertThatThrownBy(() -> engine.acknowledge(x.c, x.claim.getId(), x.defendant.getId(),
+            assertThatThrownBy(() -> engine.acknowledge(x.cp, x.claim.getId(), x.defendant.getId(),
                 ISSUED.plusDays(8))).isInstanceOf(TransitionRefused.class);
         }
 
         @Test
         void defenceThenClaimantProceedsStartsCaseManagement() {
             OneVOne x = served();
-            engine.respond(x.c, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE, null,
+            engine.respond(x.cp, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE, null,
                 ISSUED.plusDays(15));
-            engine.decide(x.c, x.claim.getId(), x.defendant.getId(), ClaimantDecision.PROCEED, ISSUED.plusDays(30));
+            engine.decide(x.cp, x.claim.getId(), x.defendant.getId(), ClaimantDecision.PROCEED, ISSUED.plusDays(30));
 
             assertThat(x.claim.getState()).isEqualTo(ClaimState.CASE_MANAGEMENT);
             assertThat(x.ccdState()).isEqualTo(CaseState.JUDICIAL_REFERRAL);
@@ -190,9 +190,9 @@ class JourneyReplayTest {
         @Test
         void admissionOfLiabilityAcceptedGoesOnForTheCourtToDecideTheAmount() {
             OneVOne x = served();
-            engine.respond(x.c, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_ADMISSION, null,
+            engine.respond(x.cp, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_ADMISSION, null,
                 ISSUED.plusDays(15));
-            engine.decide(x.c, x.claim.getId(), x.defendant.getId(), ClaimantDecision.ACCEPT_ADMISSION,
+            engine.decide(x.cp, x.claim.getId(), x.defendant.getId(), ClaimantDecision.ACCEPT_ADMISSION,
                 ISSUED.plusDays(16));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(PROCEEDING);
@@ -202,10 +202,10 @@ class JourneyReplayTest {
         @Test
         void noResponseGivesJudgmentForAnAmountToBeDecided() {
             OneVOne x = served();
-            engine.requestDefaultJudgment(x.c, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(30));
+            engine.requestDefaultJudgment(x.cp, x.claim.getId(), x.defendant.getId(), ISSUED.plusDays(30));
 
             assertThat(x.defendantPosition().getState()).isEqualTo(PROCEEDING);
-            assertThat(x.c.judgments()).singleElement()
+            assertThat(x.cp.judgments()).singleElement()
                 .satisfies(judgment -> assertThat(judgment.getAmount()).isNull());
             assertThat(x.claim.getState()).isEqualTo(ClaimState.CASE_MANAGEMENT);
         }
@@ -213,9 +213,9 @@ class JourneyReplayTest {
         @Test
         void claimFormNotServedInFourMonthsEnds() {
             OneVOne x = new OneVOne(UNSPECIFIED, null);
-            assertThatThrownBy(() -> engine.serveClaimForm(x.c, x.claim.getId(), x.defendant.getId(), true,
+            assertThatThrownBy(() -> engine.serveClaimForm(x.cp, x.claim.getId(), x.defendant.getId(), true,
                 ISSUED.plusMonths(4).plusDays(1))).isInstanceOf(TransitionRefused.class);
-            engine.end(x.c, x.claim.getId(), x.defendant.getId(), Outcome.CLAIM_FORM_EXPIRED, false,
+            engine.end(x.cp, x.claim.getId(), x.defendant.getId(), Outcome.CLAIM_FORM_EXPIRED, false,
                 ISSUED.plusMonths(4).plusDays(1));
             assertThat(x.claim.getState()).isEqualTo(ClaimState.ENDED);
             assertThat(x.ccdState()).isEqualTo(CaseState.CASE_DISMISSED);
@@ -226,8 +226,8 @@ class JourneyReplayTest {
     void oneVTwoDefendantsRespondDifferentlyAndTheCaseStaysOnline() {
         ParticipationBuilder b = ParticipationBuilder.forCase(2L, ISSUED);
         PartyEntity claimant = b.individual("Ann", "Claimant");
-        PartyEntity first = b.individual("Dan", "First");
-        PartyEntity second = b.individual("Eve", "Second");
+        final PartyEntity first = b.individual("Dan", "First");
+        final PartyEntity second = b.individual("Eve", "Second");
         ClaimEntity claim = b.claim(SPECIFIED, "30000.00", "1v2");
         b.claimant(claim, claimant);
         b.defendant(claim, first);
@@ -310,8 +310,8 @@ class JourneyReplayTest {
         ParticipationBuilder b = ParticipationBuilder.forCase(5L, ISSUED);
         PartyEntity homeowner = b.individual("Priya", "Shah");
         PartyEntity architect = b.company("Ashby Design");
-        PartyEntity builder = b.company("Kerr Build");
-        PartyEntity supplier = b.company("Northern Brick");
+        final PartyEntity builder = b.company("Kerr Build");
+        final PartyEntity supplier = b.company("Northern Brick");
         ClaimEntity main = b.claim(UNSPECIFIED, null, "Failed extension");
         b.claimant(main, homeowner);
         b.addPosition(main, architect, uk.gov.hmcts.reform.civil.multiparty.model.Capacity.DEFENDANT, NOT_SERVED)
@@ -366,26 +366,26 @@ class JourneyReplayTest {
     }
 
     @Test
-    void aStayedClaimOnlySettlesOrDiscontinuesUntilTheStayIsLifted() {
+    void stayedClaimOnlySettlesOrDiscontinuesUntilTheStayIsLifted() {
         OneVOne x = new OneVOne(SPECIFIED, "500.00");
-        engine.serveClaimForm(x.c, x.claim.getId(), x.defendant.getId(), true, ISSUED.plusDays(1));
-        engine.stay(x.c, x.claim.getId());
-        assertThat(CaseStateDeriver.derive(x.c, null)).isEqualTo(CaseState.CASE_STAYED);
-        assertThatThrownBy(() -> engine.respond(x.c, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE,
+        engine.serveClaimForm(x.cp, x.claim.getId(), x.defendant.getId(), true, ISSUED.plusDays(1));
+        engine.stay(x.cp, x.claim.getId());
+        assertThat(CaseStateDeriver.derive(x.cp, null)).isEqualTo(CaseState.CASE_STAYED);
+        assertThatThrownBy(() -> engine.respond(x.cp, x.claim.getId(), x.defendant.getId(), ResponseType.FULL_DEFENCE,
             null, ISSUED.plusDays(3))).isInstanceOf(TransitionRefused.class);
-        engine.liftStay(x.c, x.claim.getId(), ISSUED.plusDays(4));
-        engine.end(x.c, x.claim.getId(), x.defendant.getId(), Outcome.SETTLED, false, ISSUED.plusDays(5));
-        assertThat(CaseStateDeriver.derive(x.c, null)).isEqualTo(CaseState.CASE_SETTLED);
+        engine.liftStay(x.cp, x.claim.getId(), ISSUED.plusDays(4));
+        engine.end(x.cp, x.claim.getId(), x.defendant.getId(), Outcome.SETTLED, false, ISSUED.plusDays(5));
+        assertThat(CaseStateDeriver.derive(x.cp, null)).isEqualTo(CaseState.CASE_SETTLED);
     }
 
     @Test
-    void anOfflineCaseRefusesEverything() {
+    void offlineCaseRefusesEverything() {
         OneVOne x = new OneVOne(SPECIFIED, "500.00");
-        engine.takeOffline(x.c, "Transferred to county court hearing centre");
-        assertThat(CaseStateDeriver.derive(x.c, null)).isEqualTo(CaseState.PROCEEDS_IN_HERITAGE_SYSTEM);
+        engine.takeOffline(x.cp, "Transferred to county court hearing centre");
+        assertThat(CaseStateDeriver.derive(x.cp, null)).isEqualTo(CaseState.PROCEEDS_IN_HERITAGE_SYSTEM);
         UUID claimId = x.claim.getId();
         UUID defendantId = x.defendant.getId();
-        assertThatThrownBy(() -> engine.serveClaimForm(x.c, claimId, defendantId, true, ISSUED.plusDays(1)))
+        assertThatThrownBy(() -> engine.serveClaimForm(x.cp, claimId, defendantId, true, ISSUED.plusDays(1)))
             .isInstanceOf(TransitionRefused.class)
             .hasMessageContaining("offline");
     }

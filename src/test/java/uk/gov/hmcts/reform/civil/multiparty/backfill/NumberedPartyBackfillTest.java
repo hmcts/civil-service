@@ -119,7 +119,7 @@ class NumberedPartyBackfillTest {
     }
 
     @Test
-    void aCaseInCaseManagementBackfillsAsProceeding() {
+    void caseInCaseManagementBackfillsAsProceeding() {
         CaseData original = CaseDataBuilder.builder().atStateApplicantRespondToDefenceAndProceed().build()
             .toBuilder().ccdState(CaseState.JUDICIAL_REFERRAL).build();
 

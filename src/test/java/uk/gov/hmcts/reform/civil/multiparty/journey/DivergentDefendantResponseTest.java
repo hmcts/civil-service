@@ -84,7 +84,7 @@ class DivergentDefendantResponseTest {
     }
 
     @Test
-    void aFirmForOneDefendantRespondsOnlyForItsClientAndSeesOnlyItsOwnClientsDetail() {
+    void firmForOneDefendantRespondsOnlyForItsClientAndSeesOnlyItsOwnClientsDetail() {
         CaseData legacy = CaseDataBuilder.builder().atStateClaimDetailsNotified()
             .multiPartyClaimTwoDefendantSolicitors().build();
         CaseParticipation c = backfill.backfill(1L, legacy, legacy.getCcdState(), NOW.minusDays(1));
@@ -92,7 +92,7 @@ class DivergentDefendantResponseTest {
         PartyEntity first = slot(c, LegacySlot.RESPONDENT_1);
         PartyEntity second = slot(c, LegacySlot.RESPONDENT_2);
         CaseUser firstFirm = CaseUser.solicitor("d1", orgOf(legacy.getRespondent1OrganisationPolicy()));
-        CaseUser secondFirm = CaseUser.solicitor("d2", orgOf(legacy.getRespondent2OrganisationPolicy()));
+        final CaseUser secondFirm = CaseUser.solicitor("d2", orgOf(legacy.getRespondent2OrganisationPolicy()));
 
         RespondRequest both = new RespondRequest(claim.getId(), List.of(
             new DefendantResponse(first.getId(), FULL_DEFENCE, null),

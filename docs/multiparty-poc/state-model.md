@@ -252,7 +252,7 @@ transition (see `migration.md`).
 | 1v2, defendants respond differently | `oneVTwoDefendantsRespondDifferentlyAndTheCaseStaysOnline`, `oneVTwoCaseManagementStartsWhenTheSilentDefendantsTimeHasExpired` |
 | 2v1, claimants decide differently | `twoVOneClaimantsDecideDifferentlyOnWhetherToProceed` (including the CPR 38.2(2)(c) refusal) |
 | Homeowner, architect, builder, brick supplier, with the counterclaim | `homeownerArchitectBuilderBrickSupplierChain` |
-| Cross-cutting | `aStayedClaimOnlySettlesOrDiscontinuesUntilTheStayIsLifted`, `anOfflineCaseRefusesEverything` |
+| Cross-cutting | `stayedClaimOnlySettlesOrDiscontinuesUntilTheStayIsLifted`, `offlineCaseRefusesEverything` |
 
 ## Reductions considered
 
