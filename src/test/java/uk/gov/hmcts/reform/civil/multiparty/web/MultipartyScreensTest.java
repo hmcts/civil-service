@@ -55,7 +55,8 @@ class MultipartyScreensTest {
     void setUp() {
         SeedCases.all().forEach(store::save);
         MultipartyActions actions = new MultipartyActions(store, time);
-        mvc = MockMvcBuilders.standaloneSetup(new MultipartyScreensController(store, users, actions, time)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new MultipartyScreensController(store, users,
+            new uk.gov.hmcts.reform.civil.multiparty.journey.ScreenSubmissions(actions, null, null, null, false), time)).build();
     }
 
     @Test
@@ -213,6 +214,7 @@ class MultipartyScreensTest {
 
     private void signIn(CaseUser user) {
         when(users.current()).thenReturn(Optional.of(user));
+        when(users.currentToken()).thenReturn(Optional.of("Bearer " + user.userId()));
     }
 
     private String page(String url, String name) throws Exception {

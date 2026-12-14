@@ -78,15 +78,7 @@ final class Html {
     }
 
     static String label(PositionState state) {
-        return switch (state) {
-            case NOT_SERVED -> "Not served";
-            case AWAITING_PARTICULARS -> "Awaiting particulars";
-            case AWAITING_RESPONSE -> "Response due";
-            case AWAITING_CLAIMANT_DECISION -> "Claimant to decide";
-            case PROCEEDING -> "Proceeding";
-            case ACTIVE -> "Pursuing";
-            case ENDED -> "Ended";
-        };
+        return state.label();
     }
 
     static String label(ClaimState state) {

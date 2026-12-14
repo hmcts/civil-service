@@ -44,6 +44,9 @@ public class MultipartyCaseView {
         user.ifPresent(caseUser -> {
             CaseAccess access = new CaseAccessPolicy().evaluate(caseUser, c, now);
             out.putAll(ParticipationView.forUser(c, access, now));
+            // CCD validates every field it is given against the definition, and mpClaims (a structured list the
+            // service's own screens have no need of) has none, so only the defined fields go to CCD
+            out.remove(ParticipationView.CLAIMS);
         });
         return out;
     }

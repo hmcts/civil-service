@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.cftlib;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.setup.CamundaDefinitionImporter;
 import uk.gov.hmcts.reform.civil.setup.CamundaImportConfiguration;
@@ -20,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,6 +32,12 @@ import java.util.UUID;
 @Slf4j
 @Component
 public class CivilCftlibConfig implements CFTLibConfigurer {
+
+    private final ObjectProvider<MultipartyPocSeeder> multipartyPocSeeder;
+
+    public CivilCftlibConfig(ObjectProvider<MultipartyPocSeeder> multipartyPocSeeder) {
+        this.multipartyPocSeeder = multipartyPocSeeder;
+    }
 
     static final String SERVICE_URL = "http://localhost:4000";
     static final String CAMUNDA_URL = "http://localhost:8999";
@@ -99,7 +107,7 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         "payments"
     };
 
-    private static final String[] SOLICITOR = {
+    static final String[] SOLICITOR = {
         "caseworker", "caseworker-civil", "caseworker-civil-solicitor", "pui-case-manager", "pui-organisation-manager",
         "pui-user-manager", "pui-finance-manager", "pui-caa", "payments"
     };
@@ -148,9 +156,18 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         // allocation. Without them it publishes none.
         lib.dumpDefinitionSnapshots();
 
-        deployBusinessProcesses();
-        deployWorkAllocation(lib);
-        grantHearingRoles(lib);
+        // CIVIL_CFTLIB_FEATURES says which of cftlib's features are running; Camunda comes with work allocation.
+        Set<String> features = Set.of(System.getenv().getOrDefault("CIVIL_CFTLIB_FEATURES", "wa,hmc").split(","));
+        if (features.contains("wa")) {
+            deployBusinessProcesses();
+            deployWorkAllocation(lib);
+        }
+        if (features.contains("hmc")) {
+            grantHearingRoles(lib);
+        }
+        if (multipartyPocSeeder.getIfAvailable() != null) {
+            multipartyPocSeeder.getObject().seed(lib);
+        }
     }
 
     /**

@@ -10,7 +10,6 @@ import uk.gov.hmcts.reform.civil.multiparty.model.SeedCases;
 import uk.gov.hmcts.reform.civil.testutils.ObjectMapperFactory;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -109,9 +108,10 @@ class NumberedFieldProjectionTest {
         Map<String, Object> solicitor = MultipartyCaseView.project(pileUp, blob(),
             Optional.of(CaseUser.solicitor("u1", SeedCases.ORG_INSURER_B_FIRM)), NOW);
 
-        assertThat(system).doesNotContainKey(ParticipationView.CLAIMS);
-        assertThat(solicitor).containsKey(ParticipationView.CLAIMS);
-        assertThat((List<?>) solicitor.get(ParticipationView.CLAIMS)).hasSize(2);
+        assertThat(system).doesNotContainKey(ParticipationView.SUMMARY);
+        assertThat(solicitor.get(ParticipationView.SUMMARY).toString()).contains("### Claim 1", "### Claim 2");
+        // every field the view gives CCD has a definition; the structured list stays inside the service
+        assertThat(solicitor).doesNotContainKey(ParticipationView.CLAIMS);
     }
 
     private static Map<String, Object> blob() {

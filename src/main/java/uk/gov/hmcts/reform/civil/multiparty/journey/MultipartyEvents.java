@@ -28,11 +28,9 @@ import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.CASE_TYPE;
  * {@code /ccd-persistence} here; the handler checks the policy and the state machines, writes the tables and moves
  * the CCD state to the derived one. The blob is not touched: the case view projects the tables.
  *
- * <p>The events still need {@code CaseEvent} and {@code AuthorisationCaseEvent} rows in the JSON definition, granted to
- * the generic solicitor and citizen roles only (no per-slot case role).
- *
- * <p>Off unless {@code civil.multiparty-poc.external-events=true}: the events have no JSON definition rows yet, and
- * registering them changes the resolved CIVIL definition (see the PoC README).
+ * <p>Their definition rows (event, payload field, authorisations) are in {@code ccd-definition/civil}'s
+ * {@code *-MultipartyPoC-nonprod.json} files, which AAT, staging and production never load. So the handlers are off
+ * unless {@code civil.multiparty-poc.external-events=true}, which the local stack sets with {@code CIVIL_MULTIPARTY_POC}.
  */
 @Component
 @ConditionalOnProperty(name = {"civil.decentralised.enabled", "civil.multiparty-poc.external-events"},

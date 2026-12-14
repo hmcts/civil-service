@@ -66,7 +66,7 @@ the Caseman boundary.
 
 | Component | Effect | Status |
 |---|---|---|
-| ExUI | `ext:` events redirect to the service's screens through `DECENTRALISED_CASE_TYPE_CONFIG` (as PCS does). Civil needs a `CIVIL` entry and the events' JSON definition rows. Existing tabs keep reading the numbered fields. | Assumed (works for PCS; not run for Civil) |
+| ExUI | `ext:` events redirect to the service's screens through `DECENTRALISED_CASE_TYPE_CONFIG` (as PCS does), and a tab can show the per-user markdown the case view builds. Civil needs a `CIVIL` entry and the events' definition rows (the PoC's are `*-MultipartyPoC-nonprod.json`), and an ExUI release from late 2026 or later. Existing tabs keep reading the numbered fields. | Verified on the local stack |
 | Work allocation | Reads the CCD state, which is now derived with a stated rule (`state-model.md`). Per-position tasks are new work. | Assumed for existing rules; unknown for per-position tasks |
 | Hearings (HMC) | Hearing parties are already a list, but Civil builds it from the numbered fields. | Assumed (needs a mapping from the tables) |
 | Notice of change | Challenge questions are per slot; NoC for N parties needs the SDK's native NoC with service-side answers, and an appointment change instead of an organisation policy change. | Unknown |

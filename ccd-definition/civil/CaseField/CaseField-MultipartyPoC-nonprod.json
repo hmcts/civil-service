@@ -1,0 +1,7 @@
+[
+  {"CaseTypeID":"CIVIL","ID":"sdkEventPayload","Label":" ","FieldType":"TextArea","SecurityClassification":"Public","Searchable":"N","Comment":"CFTD-109 multiparty PoC: the payload a service-owned screen submits for an ext: event"},
+  {"CaseTypeID":"CIVIL","ID":"mpPartiesSummary","Label":" ","FieldType":"TextArea","SecurityClassification":"Public","Searchable":"N","Comment":"CFTD-109 multiparty PoC: the claims and parties the requesting user may see, as markdown, built per user by the case view"},
+  {"CaseTypeID":"CIVIL","ID":"mpPartiesSummaryLabel","Label":"${mpPartiesSummary}","FieldType":"Label","SecurityClassification":"Public","Searchable":"N"},
+  {"CaseTypeID":"CIVIL","ID":"mpActingFor","Label":"You act for","FieldType":"TextArea","SecurityClassification":"Public","Searchable":"N"},
+  {"CaseTypeID":"CIVIL","ID":"mpBeyondNumberedModel","Label":"Beyond the numbered party fields","FieldType":"YesOrNo","SecurityClassification":"Public","Searchable":"N"}
+]

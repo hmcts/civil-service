@@ -117,8 +117,8 @@ public final class ParticipationView {
                     continue;
                 }
                 out.append("| ").append(party.get("name"))
-                    .append(" | ").append(party.get("capacity"))
-                    .append(" | ").append(party.getOrDefault("state", ""))
+                    .append(" | ").append(position.isClaimant() ? "Claimant" : "Defendant")
+                    .append(" | ").append(party.containsKey("state") ? position.getState().label() : "")
                     .append(" | ").append(party.getOrDefault("representedBy", ""))
                     .append(" |\n");
             }

@@ -5,21 +5,49 @@ The screens are served by civil-service under `/multiparty` and rendered with GO
 `ext:` event redirects to `{webUrl}/cases/{id}/event/{eventId}?expected_sub=...` (from `DECENTRALISED_CASE_TYPE_CONFIG`),
 and the landing route checks the signed-in user and forwards to the right screen.
 
-The screenshots below are rendered from the seeded cases by `MultipartyScreensTest`, which writes each page to
-`build/multiparty-screens/`; they were captured with a headless browser.
+The first set of screenshots below is from the local stack (cftlib, ExUI, the decentralised runtime); the rest are
+rendered from the seeded cases by `MultipartyScreensTest`, which writes each page to `build/multiparty-screens/`.
 
-## How far this goes, honestly
+## On the local stack
 
-- **Not run on cftlib.** The acceptance criterion asks for a local cftlib run with the decentralised runtime enabled.
-  The development machine used for this PoC has 7 GB of memory, which is not enough for cftlib with ExUI. The screens
-  are tested through MockMvc instead, and the full application context was booted with the decentralised runtime by
-  `CcdPersistenceCaseViewTest` (see the README for that test's result).
-- **Where the screens would live.** In a deployment they belong in a frontend with an IDAM session (as pcs-frontend
-  does for PCS), submitting through data-store as `ext:mpRespond` and `ext:mpDecide`. Here a submission calls the same
-  `MultipartyActions` directly, so CCD does not record an event or move the case state for a screen submission. The
-  event handlers exist (`MultipartyEvents`) but are switched off until the events have definition rows.
-- **Signing in.** civil-service authenticates every request with a bearer token, so a browser cannot open these pages
-  directly; that is the point above about a frontend.
+The screens run on cftlib with ExUI and the decentralised runtime (see the README, "Running it locally"):
+
+1. ExUI shows the case, with a "Parties and claims" tab the case view builds for the signed-in user, and the events
+   "Respond for parties" (`ext:mpRespond`) and "Decide on responses" (`ext:mpDecide`).
+2. Choosing one, ExUI sends the browser to `{webUrl}/cases/{id}/event/{eventId}?expected_sub=...`. The landing route
+   checks the signed-in user is the one ExUI sent and forwards to the right screen.
+3. The screen submits through data-store as that `ext:` event, with the payload in `sdkEventPayload`
+   (`ScreenSubmissions`). data-store calls this service's `/ccd-persistence`, where `MultipartyEvents` checks the
+   policy and the state machines, writes the tables and moves the CCD state to the derived one. A refusal comes back as
+   data-store's 422 and the screen shows the handler's reason.
+4. CCD records the event in the case history with the handler's summary.
+
+Two things are local-only:
+
+- **Signing in to the screens.** civil-service authenticates every request by its bearer token, which a browser following
+  ExUI's redirect does not send. Locally, `ExuiSessionTokenFilter` copies ExUI's `__auth__` cookie into the header
+  (cookies are not scoped by port, so `localhost:3000`'s cookie reaches `localhost:4000`). In a deployment the screens
+  belong in a frontend with its own IDAM session, as pcs-frontend is for PCS, submitting the same payload the same way.
+- **Organisations.** cftlib's PRD stub gives every user the same organisation, so the seeder answers for the PoC's firms
+  (`UserOrganisations`). In an environment PRD answers.
+
+The citizen screens are reached directly (with the citizen's IDAM token), as a citizen does not use ExUI.
+
+![ExUI: Aldgate's "Parties and claims" tab](screenshots/local-stack/01-exui-aldgate-parties-tab.png)
+
+![The respond screen, reached from ExUI's "Respond for parties"](screenshots/local-stack/02-respond-form.png)
+
+![After filing two clients' responses through CCD](screenshots/local-stack/03-after-responding.png)
+
+![ExUI's case history: the events CCD recorded](screenshots/local-stack/04-exui-history.png)
+
+![ExUI: the same case for Bramley, who acts for five other drivers](screenshots/local-stack/05-exui-bramley-parties-tab.png)
+
+![The claimant's firm deciding on each defendant](screenshots/local-stack/06-decide-form.png)
+
+![The citizen's page, driven by their own position](screenshots/local-stack/08-citizen-home.png)
+
+The rest of this page's screenshots are rendered by `MultipartyScreensTest` (MockMvc, `build/multiparty-screens/`).
 
 ## Legal representative
 

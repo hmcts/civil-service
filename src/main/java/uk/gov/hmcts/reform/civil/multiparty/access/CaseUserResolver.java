@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.multiparty.access;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -19,19 +19,30 @@ import java.util.Set;
  * case loads, so the case view can ask IDAM for the user's id and roles and PRD for their organisation.
  */
 @Component
-@RequiredArgsConstructor
 public class CaseUserResolver {
 
     private final UserService userService;
     private final OrganisationService organisationService;
+    private final ObjectProvider<UserOrganisations> localOrganisations;
+
+    public CaseUserResolver(UserService userService, OrganisationService organisationService,
+                            ObjectProvider<UserOrganisations> localOrganisations) {
+        this.userService = userService;
+        this.organisationService = organisationService;
+        this.localOrganisations = localOrganisations;
+    }
 
     public Optional<CaseUser> current() {
+        return currentToken().map(this::fromToken);
+    }
+
+    /** The bearer token on the current request, if there is one. */
+    public Optional<String> currentToken() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             return Optional.empty();
         }
         HttpServletRequest request = attributes.getRequest();
-        String token = request.getHeader(HttpHeaders.AUTHORIZATION);
-        return token == null ? Optional.empty() : Optional.of(fromToken(token));
+        return Optional.ofNullable(request.getHeader(HttpHeaders.AUTHORIZATION));
     }
 
     /**
@@ -54,9 +65,11 @@ public class CaseUserResolver {
         if (withoutOrganisation.isCitizen() || withoutOrganisation.isInternal()) {
             return withoutOrganisation;
         }
-        String organisationId = organisationService.findOrganisation(bearerToken)
-            .map(Organisation::getOrganisationIdentifier)
-            .orElse(null);
+        String organisationId = Optional.ofNullable(localOrganisations.getIfAvailable())
+            .flatMap(local -> local.organisationOf(info.getUid(), info.getSub()))
+            .orElseGet(() -> organisationService.findOrganisation(bearerToken)
+                .map(Organisation::getOrganisationIdentifier)
+                .orElse(null));
         return new CaseUser(info.getUid(), roles, organisationId);
     }
 }

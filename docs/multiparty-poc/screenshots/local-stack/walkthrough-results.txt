@@ -1,0 +1,13 @@
+ok - Aldgate sees both claims in ExUI
+ok - ExUI redirects the ext:mpRespond event to the service screen
+ok - the submission is accepted
+ok - only the two clients move
+ok - the case history shows the ext:mpRespond event
+ok - Bramley sees different content from Aldgate
+ok - a submission for another firm's client is refused with the policy's reason
+ok - ExUI redirects ext:mpDecide to the decide screen
+ok - each decision moves only its defendant
+ok - the citizen sees only their own position
+ok - the citizen's response is recorded
+ok - the builder's firm sees all four claims
+ok - the overview shows the counterclaim in the chain

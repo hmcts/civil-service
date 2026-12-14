@@ -1,0 +1,4 @@
+[
+  {"CaseTypeID": "CIVIL", "CaseEventID": "ext:mpRespond", "CaseFieldID": "sdkEventPayload", "PageLabel": " ", "PageDisplayOrder": 1, "PageFieldDisplayOrder": 1, "DisplayContext": "OPTIONAL", "PageID": "mpPayload", "ShowSummaryChangeOption": "N"},
+  {"CaseTypeID": "CIVIL", "CaseEventID": "ext:mpDecide", "CaseFieldID": "sdkEventPayload", "PageLabel": " ", "PageDisplayOrder": 1, "PageFieldDisplayOrder": 1, "DisplayContext": "OPTIONAL", "PageID": "mpPayload", "ShowSummaryChangeOption": "N"}
+]

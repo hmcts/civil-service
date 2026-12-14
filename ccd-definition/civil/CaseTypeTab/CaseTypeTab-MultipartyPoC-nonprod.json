@@ -1,0 +1,5 @@
+[
+  {"CaseTypeID": "CIVIL", "TabID": "MultipartyPoC", "TabLabel": "Parties and claims", "TabDisplayOrder": 2, "CaseFieldID": "mpPartiesSummaryLabel", "TabFieldDisplayOrder": 1, "TabShowCondition": "mpPartiesSummary = \"*\""},
+  {"CaseTypeID": "CIVIL", "TabID": "MultipartyPoC", "TabLabel": "Parties and claims", "TabDisplayOrder": 2, "CaseFieldID": "mpPartiesSummary", "TabFieldDisplayOrder": 2, "FieldShowCondition": "mpPartiesSummary = \"DO_NOT_SHOW_IN_UI\""},
+  {"CaseTypeID": "CIVIL", "TabID": "MultipartyPoC", "TabLabel": "Parties and claims", "TabDisplayOrder": 2, "CaseFieldID": "mpActingFor", "TabFieldDisplayOrder": 3}
+]

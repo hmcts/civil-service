@@ -1155,7 +1155,10 @@ def fetchCftlibWaDmns = tasks.register('fetchCftlibWaDmns') {
   def output = cftlibDir.map { it.dir('wa-dmn') }
   outputs.dir output
   outputs.upToDateWhen { false }
-  onlyIf { !System.getenv('CIVIL_WA_DMNS_DIR') }
+  // Not needed when CIVIL_CFTLIB_FEATURES leaves work allocation out.
+  onlyIf {
+    !System.getenv('CIVIL_WA_DMNS_DIR') && (System.getenv('CIVIL_CFTLIB_FEATURES') ?: 'wa,hmc').split(',')*.trim().contains('wa')
+  }
   doLast {
     def dir = output.get().asFile
     project.delete(dir)
@@ -1181,18 +1184,30 @@ def startCftlibWiremock = tasks.register('startCftlibWiremock') {
   doLast {
     def dir = root.get().asFile
     project.delete(dir)
-    def branch = dataSetupBranch('WIREMOCK_MAPPINGS_BRANCH')
-    def archive = new File(temporaryDir, 'civil-wiremock-mappings.tar.gz')
-    new URL("https://codeload.github.com/hmcts/civil-wiremock-mappings/tar.gz/refs/heads/${branch}")
-      .withInputStream { input -> archive.withOutputStream { it << input } }
-    project.copy {
-      from(project.tarTree(project.resources.gzip(archive))) {
-        include '*/mappings/**', '*/__files/**'
-        eachFile { it.relativePath = new RelativePath(true, it.relativePath.segments.drop(1) as String[]) }
-        includeEmptyDirs = false
+    // CIVIL_WIREMOCK_MAPPINGS_DIR: a civil-wiremock-mappings checkout to use instead of downloading one.
+    def localMappings = System.getenv('CIVIL_WIREMOCK_MAPPINGS_DIR')
+    if (localMappings) {
+      project.copy {
+        from(localMappings) {
+          include 'mappings/**', '__files/**'
+        }
+        from('src/cftlib/wiremock')
+        into dir
       }
-      from('src/cftlib/wiremock')
-      into dir
+    } else {
+      def branch = dataSetupBranch('WIREMOCK_MAPPINGS_BRANCH')
+      def archive = new File(temporaryDir, 'civil-wiremock-mappings.tar.gz')
+      new URL("https://codeload.github.com/hmcts/civil-wiremock-mappings/tar.gz/refs/heads/${branch}")
+        .withInputStream { input -> archive.withOutputStream { it << input } }
+      project.copy {
+        from(project.tarTree(project.resources.gzip(archive))) {
+          include '*/mappings/**', '*/__files/**'
+          eachFile { it.relativePath = new RelativePath(true, it.relativePath.segments.drop(1) as String[]) }
+          includeEmptyDirs = false
+        }
+        from('src/cftlib/wiremock')
+        into dir
+      }
     }
     new ProcessBuilder('docker', 'rm', '-f', 'civil-cftlib-wiremock').inheritIO().start().waitFor()
     def started = new ProcessBuilder('docker', 'run', '-d', '--name', 'civil-cftlib-wiremock', '-p', '8765:8080',
@@ -1228,10 +1243,14 @@ tasks.withType(CftlibExec).configureEach {
   def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?:
     (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
   def wiremock = 'http://localhost:8765'
-  // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
-  if (!dumpOnly) {
-    features 'wa', 'hmc'
+  // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator. CIVIL_CFTLIB_FEATURES
+  // narrows them (for example to 'none' on a machine without the memory for both); CivilCftlibConfig skips their setup.
+  def cftlibFeatures = (System.getenv('CIVIL_CFTLIB_FEATURES') ?: 'wa,hmc').split(',')
+    .collect { it.trim() }.findAll { it && it != 'none' }
+  if (!dumpOnly && cftlibFeatures) {
+    features(*cftlibFeatures)
   }
+  environment 'CIVIL_CFTLIB_FEATURES', cftlibFeatures.join(',')
   // As in AAT, WA's system user reads civil's cases through civil's own roles.
   environment 'RSE_LIB_WA_SYSTEM_USER_ROLES', 'caseworker-civil,caseworker-civil-systemupdate'
   environment 'RSE_LIB_SERVICEBUS_CONFIG', file('src/cftlib/servicebus.json').path
@@ -1275,7 +1294,7 @@ tasks.withType(CftlibExec).configureEach {
   // builds its connection string from these parts, which together make the Service Bus emulator's.
   environment 'HMC_API_URL', 'http://localhost:4561'
   // dumpCCDDefinitions runs without the Service Bus emulator the subscription listens on.
-  environment 'HMC_HEARINGS_SUBSCRIPTION_ENABLED', String.valueOf(!dumpOnly)
+  environment 'HMC_HEARINGS_SUBSCRIPTION_ENABLED', String.valueOf(!dumpOnly && cftlibFeatures.contains('hmc'))
   environment 'HMC_HEARINGS_TOPIC_NAMESPACE', 'localhost'
   environment 'HMC_HEARINGS_TOPIC_CONNECTION_POSTFIX', ''
   environment 'HMC_HEARINGS_TOPIC_POLICY_NAME', 'RootManageSharedAccessKey'
@@ -1302,6 +1321,17 @@ tasks.withType(CftlibExec).configureEach {
     environment 'CCD_DECENTRALISED_CASE-TYPE-SERVICE-URLS_GENERALAPPLICATION', 'http://localhost:4000'
     // Decentralised case events are queued in this service's database, for work allocation.
     environment 'RSE_LIB_WA_CASE_EVENT_SOURCES', 'cmc:ccd'
+
+    // CFTD-109 multiparty PoC (docs/multiparty-poc): its ext: events, with ExUI sending them to the service's own
+    // screens, the screens signing in with ExUI's session, and seeded multiparty cases and users.
+    if (System.getenv('CIVIL_MULTIPARTY_POC') == 'true') {
+      environment 'CIVIL_MULTIPARTYPOC_EXTERNALEVENTS', 'true'
+      environment 'CIVIL_MULTIPARTYPOC_SCREENS_COOKIEAUTH', 'true'
+      environment 'CIVIL_MULTIPARTYPOC_SEED', 'true'
+      environment 'CIVIL_MULTIPARTYPOC_EXUIURL', 'http://localhost:3000'
+      environment 'RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG',
+        '{"CIVIL":{"webUrl":"http://localhost:4000/multiparty"}}'
+    }
   }
 }
 

@@ -39,8 +39,13 @@ final class SolicitorPages {
     record Filter(boolean mineOnly, PositionState state, int page) {
     }
 
-    static String overview(CaseParticipation c, CaseAccess access, LocalDateTime now, Filter filter, String banner) {
+    static String overview(CaseParticipation c, CaseAccess access, LocalDateTime now, Filter filter, String banner,
+                           String backToCase) {
         StringBuilder body = new StringBuilder();
+        if (backToCase != null) {
+            body.append("<a class=\"govuk-back-link\" href=\"").append(esc(backToCase))
+                .append("\">Back to the case in Manage Case</a>");
+        }
         if (banner != null) {
             body.append("""
                 <div class="govuk-notification-banner govuk-notification-banner--success" role="alert">

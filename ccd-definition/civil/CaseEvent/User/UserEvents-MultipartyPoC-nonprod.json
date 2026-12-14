@@ -1,0 +1,4 @@
+[
+  {"CaseTypeID":"CIVIL","ID":"ext:mpRespond","Name":"Respond for parties","Description":"Multiparty PoC (CFTD-109): defendants respond, on the service screens","DisplayOrder":900,"PreConditionState(s)":"*","PostConditionState":"*","SecurityClassification":"Public","ShowSummary":"N","ShowEventNotes":"N","EndButtonLabel":"Submit"},
+  {"CaseTypeID":"CIVIL","ID":"ext:mpDecide","Name":"Decide on responses","Description":"Multiparty PoC (CFTD-109): claimants decide on responses, on the service screens","DisplayOrder":901,"PreConditionState(s)":"*","PostConditionState":"*","SecurityClassification":"Public","ShowSummary":"N","ShowEventNotes":"N","EndButtonLabel":"Submit"}
+]

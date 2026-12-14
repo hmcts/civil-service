@@ -143,18 +143,35 @@ public final class CaseParticipation {
             .findFirst();
     }
 
+    /** The positions on a claim: claimants first, then each side in the parties' display order. */
     public List<ClaimPartyEntity> positionsOn(UUID claimId) {
-        return positions.stream().filter(position -> position.getClaimId().equals(claimId)).toList();
-    }
-
-    public List<ClaimPartyEntity> positionsOn(UUID claimId, Capacity capacity) {
         return positions.stream()
-            .filter(position -> position.getClaimId().equals(claimId) && position.getCapacity() == capacity)
+            .filter(position -> position.getClaimId().equals(claimId))
+            .sorted(Comparator.comparing(ClaimPartyEntity::getCapacity)
+                .thenComparingInt(position -> displayOrder(position.getPartyId())))
             .toList();
     }
 
+    public List<ClaimPartyEntity> positionsOn(UUID claimId, Capacity capacity) {
+        return positionsOn(claimId).stream().filter(position -> position.getCapacity() == capacity).toList();
+    }
+
+    /** A party's positions, in claim-number order. */
     public List<ClaimPartyEntity> positionsOf(UUID partyId) {
-        return positions.stream().filter(position -> position.getPartyId().equals(partyId)).toList();
+        return positions.stream()
+            .filter(position -> position.getPartyId().equals(partyId))
+            .sorted(Comparator.comparingInt(position -> claimNumber(position.getClaimId())))
+            .toList();
+    }
+
+    private int displayOrder(UUID partyId) {
+        return parties.stream().filter(party -> party.getId().equals(partyId)).findFirst()
+            .map(PartyEntity::getDisplayOrder).orElse(Integer.MAX_VALUE);
+    }
+
+    private int claimNumber(UUID claimId) {
+        return claims.stream().filter(claim -> claim.getId().equals(claimId)).findFirst()
+            .map(ClaimEntity::getClaimNumber).orElse(Integer.MAX_VALUE);
     }
 
     /** The original claims, without counterclaims and additional claims. */
