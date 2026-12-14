@@ -7,6 +7,8 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.civil.enums.CaseState;
+import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.notify.NotificationsProperties;
@@ -51,8 +53,35 @@ class DjNonDivergentApplicantLREmailDTOGeneratorTest {
         assertThat(referenceTemplate).isEqualTo("dj-non-divergent-applicant-notification-%s");
     }
 
-    // getShouldNotify() is inherited from AppSolOneEmailDTOGenerator
-    // Returns TRUE when applicant is NOT LiP (i.e., legally represented)
+    @Test
+    void shouldNotNotifyWhileTheJudgmentIsHeldInTheBuffer() {
+        CaseData caseData = CaseData.builder()
+            .ccdState(CaseState.JUDGMENT_REQUESTED)
+            .applicant1Represented(YesOrNo.YES)
+            .build();
+
+        assertThat(emailDTOGenerator.getShouldNotify(caseData)).isFalse();
+    }
+
+    @Test
+    void shouldNotifyARepresentedClaimantWhenTheJudgmentIsReleased() {
+        CaseData caseData = CaseData.builder()
+            .ccdState(CaseState.All_FINAL_ORDERS_ISSUED)
+            .applicant1Represented(YesOrNo.YES)
+            .build();
+
+        assertThat(emailDTOGenerator.getShouldNotify(caseData)).isTrue();
+    }
+
+    @Test
+    void shouldNotNotifyAnUnrepresentedClaimant() {
+        CaseData caseData = CaseData.builder()
+            .ccdState(CaseState.All_FINAL_ORDERS_ISSUED)
+            .applicant1Represented(YesOrNo.NO)
+            .build();
+
+        assertThat(emailDTOGenerator.getShouldNotify(caseData)).isFalse();
+    }
 
     @Test
     void shouldAddCustomProperties() {

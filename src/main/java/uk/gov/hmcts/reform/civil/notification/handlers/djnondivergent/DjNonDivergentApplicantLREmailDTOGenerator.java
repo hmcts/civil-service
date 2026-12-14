@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.notification.handlers.djnondivergent;
 
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.notification.handlers.AppSolOneEmailDTOGenerator;
 import uk.gov.hmcts.reform.civil.notify.NotificationsProperties;
@@ -21,6 +22,19 @@ public class DjNonDivergentApplicantLREmailDTOGenerator extends AppSolOneEmailDT
                                                       OrganisationService organisationService) {
         super(organisationService);
         this.notificationsProperties = notificationsProperties;
+    }
+
+    /**
+     * The template says a default judgment has been made. While the judgment buffer holds the request
+     * ({@code JUDGMENT_REQUESTED}) that is not yet true and may never be: a defence, discontinuance or the case going
+     * offline cancels it. So the solicitor is emailed only when the judgment is released, not when it is requested.
+     */
+    @Override
+    public Boolean getShouldNotify(CaseData caseData) {
+        if (CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState())) {
+            return Boolean.FALSE;
+        }
+        return super.getShouldNotify(caseData);
     }
 
     @Override
