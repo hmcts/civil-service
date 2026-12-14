@@ -229,7 +229,7 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
                 jsonPath("$.draftId").value(draftId.toString())
             );
 
-        assertThat(draftStoreRepository.findByUserIdAndDraftType(USER_ID, DRAFT_TYPE)).hasSize(2);
+        assertThat(draftStoreRepository.findByUserIdAndDraftTypeAndDeletedAtIsNull(USER_ID, DRAFT_TYPE)).hasSize(2);
     }
 
     @Test
@@ -320,7 +320,7 @@ public class DraftClaimControllerIntegrationTest extends BaseIntegrationTest {
 
         assertThat(created).hasSize(1);
         assertThat(conflicts).hasSize(1);
-        assertThat(draftStoreRepository.findByUserIdAndDraftType(USER_ID, DRAFT_TYPE))
+        assertThat(draftStoreRepository.findByUserIdAndDraftTypeAndDeletedAtIsNull(USER_ID, DRAFT_TYPE))
             .singleElement()
             .extracting(DraftStoreEntity::getId)
             .isEqualTo(created.getFirst().getId());

@@ -19,71 +19,31 @@ import java.util.UUID;
 @Repository
 public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UUID> {
 
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.deletedAt IS NULL
-        """)
-    List<DraftStoreEntity> findByUserIdAndDraftType(
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType
+    List<DraftStoreEntity> findByUserIdAndDraftTypeAndDeletedAtIsNull(String userId, DraftType draftType);
+
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndDeletedAtIsNull(
+        String userId,
+        DraftType draftType
     );
 
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.caseId IS NULL
-          AND d.deletedAt IS NULL
-        """)
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNull(
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfterAndDeletedAtIsNull(
+        String userId,
+        DraftType draftType,
+        OffsetDateTime now
     );
 
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.caseId IS NULL
-          AND d.expiresAt > :now
-          AND d.deletedAt IS NULL
-        """)
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfter(
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType,
-        @Param("now") OffsetDateTime now
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfterAndDeletedAtIsNull(
+        String userId,
+        DraftType draftType,
+        String caseId,
+        OffsetDateTime now
     );
 
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.caseId = :caseId
-          AND d.expiresAt > :now
-          AND d.deletedAt IS NULL
-        """)
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfter(
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType,
-        @Param("caseId") String caseId,
-        @Param("now") OffsetDateTime now
-    );
-
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.id = :id
-          AND d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.expiresAt > :now
-          AND d.deletedAt IS NULL
-        """)
-    Optional<DraftStoreEntity> findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
-        @Param("id") UUID id,
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType,
-        @Param("now") OffsetDateTime now
+    Optional<DraftStoreEntity> findByIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
+        UUID id,
+        String userId,
+        DraftType draftType,
+        OffsetDateTime now
     );
 
     /**
@@ -106,19 +66,11 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         @Param("now") OffsetDateTime now
     );
 
-    @Query("""
-        SELECT d FROM DraftStoreEntity d
-        WHERE d.submissionId = :submissionId
-          AND d.userId = :userId
-          AND d.draftType = :draftType
-          AND d.expiresAt > :now
-          AND d.deletedAt IS NULL
-        """)
-    Optional<DraftStoreEntity> findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfter(
-        @Param("submissionId") String submissionId,
-        @Param("userId") String userId,
-        @Param("draftType") DraftType draftType,
-        @Param("now") OffsetDateTime now
+    Optional<DraftStoreEntity> findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
+        String submissionId,
+        String userId,
+        DraftType draftType,
+        OffsetDateTime now
     );
 
     /**

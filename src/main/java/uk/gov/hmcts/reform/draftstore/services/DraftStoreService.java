@@ -102,14 +102,14 @@ public class DraftStoreService {
     public Optional<DraftStoreEntity> getBlankDraft(String userId, DraftType draftType) {
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdIsNull(userId, draftType);
+        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdIsNullAndDeletedAtIsNull(userId, draftType);
     }
 
     @Transactional(readOnly = true)
     public Optional<DraftStoreEntity> getActiveBlankDraft(String userId, DraftType draftType) {
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfter(
+        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfterAndDeletedAtIsNull(
             userId,
             draftType,
             OffsetDateTime.now(ZoneOffset.UTC)
@@ -121,7 +121,7 @@ public class DraftStoreService {
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(caseId, CASE_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfter(
+        return draftStoreRepository.findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfterAndDeletedAtIsNull(
             userId,
             draftType,
             caseId,
@@ -134,7 +134,7 @@ public class DraftStoreService {
         Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+        return draftStoreRepository.findByIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
             draftId,
             userId,
             draftType,
@@ -149,7 +149,7 @@ public class DraftStoreService {
         Objects.requireNonNull(submissionId, SUBMISSION_ID_NOT_NULL);
         Objects.requireNonNull(userId, USER_ID_NOT_NULL);
         Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        return draftStoreRepository.findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+        return draftStoreRepository.findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
             submissionId,
             userId,
             draftType,
