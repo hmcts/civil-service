@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.civil.callback.CallbackHandler;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.constants.SpecJourneyConstantLRSpec;
-import uk.gov.hmcts.reform.civil.enums.MultiPartyScenario;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.handler.callback.user.respondtoclaimspeccallbackhandlertasks.handleadmitpartofclaim.HandleAdmitPartOfClaim;
 import uk.gov.hmcts.reform.civil.handler.callback.user.respondtoclaimspeccallbackhandlertasks.setapplicantresponsedeadlinespec.SetApplicantResponseDeadlineSpec;
@@ -171,18 +170,6 @@ public class RespondToClaimSpecCallbackHandler extends CallbackHandler
     private SubmittedCallbackResponse buildConfirmation(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
         String claimNumber = caseData.getLegacyCaseReference();
-        Long caseId = caseData.getCcdCaseReference();
-
-        log.info(
-            "Building DEFENDANT_RESPONSE_SPEC confirmation for caseId {}, claimNumber {}, "
-                + "responseType={}, paymentTimeRoute={}, isRespondent2={}, multipartyScenario={}",
-            caseId,
-            claimNumber,
-            caseData.getCurrentDefendantClaimResponseTypeForSpec(),
-            caseData.getCurrentDefendantPaymentTimeRoute(),
-            caseData.isCurrentDefendantRespondent2(),
-            MultiPartyScenario.getMultiPartyScenario(caseData)
-        );
 
         String body = CaseDataToTextGenerator.getTextFor(
                 confirmationTextSpecGenerators.stream(),
@@ -197,14 +184,6 @@ public class RespondToClaimSpecCallbackHandler extends CallbackHandler
                 caseData,
                 featureToggleService
         );
-
-        log.info(
-            "Built DEFENDANT_RESPONSE_SPEC confirmation for caseId {}: header={}, body={}",
-            caseId,
-            header,
-            body
-        );
-
         return SubmittedCallbackResponse.builder()
                 .confirmationHeader(header)
                 .confirmationBody(body)
