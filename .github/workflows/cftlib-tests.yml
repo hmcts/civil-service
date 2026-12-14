@@ -109,10 +109,11 @@ jobs:
       # While the stack boots.
       - name: Install the tests
         working-directory: civil-ccd-definition
+        # No install scripts: the tests need none of them, and they would run code from the dependencies.
         run: |
           corepack enable
-          yarn install --immutable
-          yarn playwright install --with-deps chromium
+          yarn install --immutable --mode=skip-build
+          ./node_modules/.bin/playwright install --with-deps chromium
       # ExUI's /health reports down against this stack, so its front page stands in for it.
       - name: Wait for the stack
         run: |
@@ -162,7 +163,7 @@ jobs:
           PLAYWRIGHT_RUN_CUI_USER_SETUP: 'true'
           PLAYWRIGHT_RUN_CUI_USER_DATA_SETUP: 'false'
           PLAYWRIGHT_WA_ENABLED: 'false'
-        run: yarn playwright test --project civil-ccd-pr --reporter=list,html
+        run: ./node_modules/.bin/playwright test --project civil-ccd-pr --reporter=list,html
       - name: Upload the stack's logs and the test report
         if: always()
         uses: actions/upload-artifact@v7
