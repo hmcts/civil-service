@@ -60,19 +60,19 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('gaRespondentConsent').Label).to.equal(' ');
 
     const expected = [
-      ['gaRespondentConsentLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
-      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
-      ['gaRespondentConsentLabelDefault', 'respondent2SameLegalRepresentative != "Yes"']
+      ['gaRespondentConsentLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['gaRespondentConsentLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'N']
     ];
 
-    expected.forEach(([id, condition]) => {
+    expected.forEach(([id, condition, summaryOption]) => {
       expect(getEventField(id)).to.include({
         DisplayContext: 'READONLY',
         PageID: 'GARespondentConsent',
         PageDisplayOrder: 3,
         PageFieldDisplayOrder: 1,
         FieldShowCondition: condition,
-        ShowSummaryChangeOption: 'Y'
+        ShowSummaryChangeOption: summaryOption
       });
     });
     expect(getEventField('gaRespondentConsent').PageFieldDisplayOrder).to.equal(2);
@@ -82,19 +82,19 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('generalAppRespondent1Representative').Label).to.equal(' ');
 
     const expected = [
-      ['generalAppRespondent1RepresentativeLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
-      ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
-      ['generalAppRespondent1RepresentativeLabelDefault', 'respondent2SameLegalRepresentative != "Yes"']
+      ['generalAppRespondent1RepresentativeLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['generalAppRespondent1RepresentativeLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'N']
     ];
 
-    expected.forEach(([id, condition]) => {
+    expected.forEach(([id, condition, summaryOption]) => {
       expect(getEventField(id)).to.include({
         DisplayContext: 'READONLY',
         PageID: 'GARespondent1RespScreen',
         PageDisplayOrder: 4,
         PageFieldDisplayOrder: 1,
         FieldShowCondition: condition,
-        ShowSummaryChangeOption: 'Y'
+        ShowSummaryChangeOption: summaryOption
       });
     });
     expect(getEventField('generalAppRespondent1Representative').PageFieldDisplayOrder).to.equal(2);
