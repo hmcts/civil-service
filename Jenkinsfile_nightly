@@ -93,7 +93,7 @@ properties([
   ])
 ])
 
-@Library("Infrastructure@2.15.0")
+@Library("Infrastructure@2.18.0")
 
 def type = "java"
 def product = "civil"
@@ -267,7 +267,9 @@ withNightlyPipeline(type, product, component) {
   env.CCD_DATA_STORE_URL = ccdDataStoreUrl
   env.CIVIL_SERVICE_URL = civilServiceUrl
   env.WAIT_FOR_TIMEOUT_MS = params.WAIT_FOR_TIMEOUT_MS
-  env.URL_FOR_SECURITY_SCAN = params.CIVIL_SERVICE_URL
+  env.TEST_URL = civilServiceUrl
+  // The ZAP security scan (the 'ZAP security scan' stage below, run by .ci/security.sh) scans TEST_URL with the rules in SecurityRules
+  env.SecurityRules = params.SECURITY_RULES
   env.TESTS_FOR_ACCESSIBILITY = true
   env.NIGHTLY_RUN = true
   env.AAC_API_URL = aacApiUrl
@@ -281,6 +283,17 @@ withNightlyPipeline(type, product, component) {
   boolean runFailedTests = env.RUN_FAILED_TESTS.toBoolean();
   boolean playwrightSetupFailed = false;
   boolean playwrightSmokeTestsFailed = false;
+
+  // The ZAP scan's container runs as root. A root-owned folder it left in the workspace (a __pycache__ for
+  // zap_hooks.py) can't be deleted by the jenkins user, so checkout's deleteDir() fails. Remove it as root first, using
+  // the zap-glue image the pipeline library's scan already pulls. Does nothing when there is no such folder.
+  before('checkout') {
+    sh '''
+      if [ -d __pycache__ ]; then
+        docker run --rm -u 0:0 -v "$PWD":/ws --entrypoint rm hmctspublic.azurecr.io/zap-glue:2026.01.13.123839 -rf /ws/__pycache__
+      fi
+    '''
+  }
 
   if(!forceGreenBuild) {
     afterAlways('DependencyCheckNightly') {
@@ -388,6 +401,34 @@ withNightlyPipeline(type, product, component) {
               )
             }
             archiveArtifacts allowEmptyArchive: true, artifacts: "${env.PLAYWRIGHT_TEST_RESULTS_DIR}/**/*"
+          }
+        }
+      }
+    }
+    // Run ZAP security scan except when rerunning failed tests.
+    // Not enableSecurityScan(): for a java pipeline that calls GradleBuilder.securityScan(), which fails with
+    // "MissingFieldException: No such field: securitytest" (GradleBuilder has no securitytest field of its own,
+    // see https://issues.jenkins.io/browse/JENKINS-47355). YarnBuilder.securityScan() does the same thing
+    // (.ci/security.sh, ZAP, then the audit.json check) and has the field, so the scan runs through yarnBuilder.
+    if(!runFailedTests) {
+      afterAlways('build') {
+        stage('ZAP security scan') {
+          warnError('Failure in securityScan') {
+            try {
+              timeout(time: 120, unit: 'MINUTES') {
+                yarnBuilder.securityScan()
+              }
+            } finally {
+              // Link ZAP's HTML report in the build's sidebar, whether the scan passed or failed
+              publishHTML([
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'functional-output',
+                reportFiles: 'api-report.html',
+                reportName: 'ZAP Security Report'
+              ])
+            }
           }
         }
       }

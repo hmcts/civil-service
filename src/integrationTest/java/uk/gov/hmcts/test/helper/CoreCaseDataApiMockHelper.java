@@ -1,5 +1,6 @@
 package uk.gov.hmcts.test.helper;
 
+import org.mockito.ArgumentCaptor;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CoreCaseDataApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
@@ -9,12 +10,14 @@ import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import java.util.List;
 import java.util.UUID;
 
 import static java.util.Collections.emptyMap;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -60,6 +63,16 @@ public class CoreCaseDataApiMockHelper {
     public void mockElasticSearchResultPaginated(SearchResult searchResult, SearchResult... nextSearchResults) {
         when(coreCaseDataApi.searchCases(eq(ACCESS_TOKEN), eq(GENERATED_TOKEN), eq(CASE_TYPE), any()))
             .thenReturn(searchResult, nextSearchResults);
+    }
+
+    /**
+     * Returns the Elasticsearch query strings sent to CCD's searchCases, in call order.
+     */
+    public List<String> getElasticSearchQueries() {
+        ArgumentCaptor<String> queryCaptor = ArgumentCaptor.forClass(String.class);
+        verify(coreCaseDataApi, atLeastOnce())
+            .searchCases(eq(ACCESS_TOKEN), eq(GENERATED_TOKEN), eq(CASE_TYPE), queryCaptor.capture());
+        return queryCaptor.getAllValues();
     }
 
     public void mockGetCase(String caseIdString, CaseDetails caseDetails) {

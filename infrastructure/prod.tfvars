@@ -49,14 +49,16 @@ monitor_cmc_db_metric_alerts = {
     action = [{ action_group_name = "prod-civil-service-slack-alert" }]
   },
   "prod-cmc-db-storage-warning" = {
-    description = "Production CMC DB disk usage >= 80%"
+    # Above the storage autogrow point: on the 512 GiB disk autogrow fires at 64 GiB free (87.5%),
+    # so this only fires if autogrow has not kept up. Revisit after the next grow (1 TiB grows at 93.75%).
+    description = "Production CMC DB disk usage >= 88%"
     severity    = 2
     enabled     = true
     frequency   = "PT5M"
     window_size = "PT15M"
     criteria = [{
       operator         = "GreaterThanOrEqual"
-      threshold        = 80
+      threshold        = 88
       metric_namespace = "Microsoft.DBforPostgreSQL/flexibleServers"
       metric_name      = "storage_percent"
       aggregation      = "Maximum"

@@ -27,7 +27,7 @@ public class DateUtils {
         return date.format(formatter);
     }
 
-    public static String formatDateInWelsh(LocalDate date, Boolean padDays) {
+    public static String formatDateInWelsh(LocalDate date, boolean padDays) {
         String month = MonthNamesWelsh.getWelshNameByValue(date.getMonth().getValue());
         String dayOfMonth = padDays && date.getDayOfMonth() < 10
             ? 0 + String.valueOf(date.getDayOfMonth())
@@ -47,7 +47,8 @@ public class DateUtils {
         int addedDays = 0;
         while (addedDays < days) {
             result = result.plusDays(1);
-            if (!(result.getDayOfWeek() == DayOfWeek.SATURDAY || result.getDayOfWeek() == DayOfWeek.SUNDAY)) {
+            DayOfWeek dayOfWeek = result.getDayOfWeek();
+            if (!DayOfWeek.SATURDAY.equals(dayOfWeek) && !DayOfWeek.SUNDAY.equals(dayOfWeek)) {
                 ++addedDays;
             }
         }
