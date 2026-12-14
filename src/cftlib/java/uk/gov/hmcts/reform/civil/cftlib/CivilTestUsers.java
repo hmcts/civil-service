@@ -170,6 +170,7 @@ final class CivilTestUsers {
         user(Kind.LEGAL_OPERATIONS, "Local Legal", "Caseworker", "tribunal-caseworker-01@example.com", LEGAL_OPS_ROLES),
 
         user(Kind.CTSC, "CTSC", "Admin", "ctsc_admin@justice.gov.uk", CTSC_ROLES),
+        user(Kind.CTSC, "CTSC", "Team Leader", "ctsc_team_leader@justice.gov.uk", CTSC_ROLES),
         user(Kind.CTSC, "CTSC Team Leader", "Region 4", "ctsc_team_leader_region4@justice.gov.uk", CTSC_ROLES),
         user(Kind.CTSC, "GA CTSC Team Leader", "National", "ga_ctsc_team_leader_national@justice.gov.uk", CTSC_ROLES),
 
