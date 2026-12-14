@@ -54,9 +54,6 @@ public class GenerateHearingNoticeDocumentCallbackHandler extends CallbackHandle
     private final CoreCaseDataService coreCaseDataService;
     private final SendFinalOrderPrintService sendFinalOrderPrintService;
 
-    CaseDocument postJudgeOrderToLipApplicant = null;
-    CaseDocument postJudgeOrderToLipRespondent = null;
-
     @Override
     protected Map<String, Callback> callbacks() {
         return Map.of(callbackKey(ABOUT_TO_SUBMIT), this::generateHearingNoticeDocument);
@@ -123,6 +120,11 @@ public class GenerateHearingNoticeDocumentCallbackHandler extends CallbackHandle
                                 .getCase(Long.parseLong(caseData.getGeneralAppParentCaseLink().getCaseReference())));
 
         }
+
+        // Local to this call: the handler is a singleton, so a field would carry one application's
+        // letter into the next application's callback and post it again under the wrong case.
+        CaseDocument postJudgeOrderToLipApplicant = null;
+        CaseDocument postJudgeOrderToLipRespondent = null;
 
         /*
          * Generate Judge Request for Information order document with LIP Applicant Post Address
