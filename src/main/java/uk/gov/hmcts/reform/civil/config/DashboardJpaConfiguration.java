@@ -9,11 +9,13 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Profile("!contract-test")
 @EnableJpaRepositories(basePackages = {
     "uk.gov.hmcts.reform.dashboard",
-    "uk.gov.hmcts.reform.draftstore"
+    "uk.gov.hmcts.reform.draftstore",
+    "uk.gov.hmcts.reform.civil.multiparty"
 })
 @EntityScan(basePackages = {
     "uk.gov.hmcts.reform.dashboard",
-    "uk.gov.hmcts.reform.draftstore"
+    "uk.gov.hmcts.reform.draftstore",
+    "uk.gov.hmcts.reform.civil.multiparty"
 })
 public class DashboardJpaConfiguration {
 }
