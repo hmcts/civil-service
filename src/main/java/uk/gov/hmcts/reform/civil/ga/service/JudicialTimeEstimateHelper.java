@@ -17,7 +17,7 @@ import static org.springframework.util.StringUtils.hasLength;
 public class JudicialTimeEstimateHelper {
 
     public static final String WHOLE_NUMBER_TIME_ESTIMATE_ERROR =
-        "Enter the length of the hearing in whole days, hours and minutes, for example 1 hour and 30 minutes";
+        "Enter the hearing length in whole days, hours and minutes, for example 1 hour 30 minutes";
 
     private static final Pattern WHOLE_NUMBER = Pattern.compile("\\d+");
 
