@@ -19,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.16.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2609'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2618'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -1166,7 +1166,9 @@ def startCftlibWiremock = tasks.register('startCftlibWiremock') {
     def started = new ProcessBuilder('docker', 'run', '-d', '--name', 'civil-cftlib-wiremock', '-p', '8765:8080',
       '-v', "${dir}/mappings:/home/wiremock/mappings".toString(),
       '-v', "${dir}/__files:/home/wiremock/__files".toString(),
-      'wiremock/wiremock:3.13.1', '--global-response-templating').inheritIO().start().waitFor()
+      // Templating only for the stubs that ask for it: applied to every stub, it reads a PDF as text and
+      // serves it damaged.
+      'wiremock/wiremock:3.13.1').inheritIO().start().waitFor()
     if (started != 0) {
       throw new GradleException('Could not start wiremock')
     }
@@ -1230,6 +1232,11 @@ tasks.withType(CftlibExec).configureEach {
   environment 'POSTGRES_VERSION', '15'
   environment 'RSE_LIB_ADDITIONAL_DATABASES', 'cmc'
   environment 'XUI_JURISDICTIONS', 'CIVIL'
+  // As civil's data store in preview and AAT: on these events a field the user can't read is left out of the
+  // form. Without it ExUI submits the other defendant's fields empty, and data store refuses the event.
+  environment 'CCD_MULTIPARTY_FIX_ENABLED', 'true'
+  environment 'CCD_MULTIPARTY_CASE_TYPES', 'CIVIL'
+  environment 'CCD_MULTIPARTY_EVENTS', 'DEFENDANT_RESPONSE,ACKNOWLEDGE_CLAIM,CLAIMANT_RESPONSE,queryManagementRaiseQuery,queryManagementRespondQuery'
   // civil-wiremock-mappings, as startCftlibWiremock writes it, whose court venues and hearing channels
   // CivilReferenceData gives cftlib's refData stand-in, so they stay as civil's other environments have them.
   environment 'CIVIL_CFTLIB_WIREMOCK_DIR', cftlibDir.get().dir('wiremock').asFile.path
@@ -1290,6 +1297,10 @@ tasks.withType(CftlibExec).configureEach {
   // Robotics emails go to SendGrid, which civil-wiremock-mappings stubs; test mode sends them over plain HTTP.
   environment 'SENDGRID_API_KEY', 'cftlib'
   environment 'SENDGRID_HOST', 'localhost:8765'
+  // The Ordnance Survey lookup that says which country a postcode is in. Preview calls the real one with a key
+  // from the vault; here a stub says England for any postcode.
+  environment 'OS_POSTCODE_LOOKUP_URL', "${wiremock}/search/names/v1/find"
+  environment 'OS_POSTCODE_LOOKUP_API_KEY', 'local'
   environment 'SENDGRID_TEST', 'true'
 
   // CCD and AAC. With local auth cftlib provides dm-store, and data store's IDAM system user.

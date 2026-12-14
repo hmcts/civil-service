@@ -17,5 +17,7 @@
   "link-defendant-testing-enabled": true,
   "multi-or-intermediate-track": true,
   "other-remedy-enabled": true,
-  "spring-scheduler-enabled": true
+  "part36-enabled": true,
+  "spring-scheduler-enabled": true,
+  "fee-keywords-enable": true
 }

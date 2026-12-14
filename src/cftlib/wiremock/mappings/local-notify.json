@@ -22,6 +22,9 @@
         "uri": "http://localhost:8765/v2/template"
       },
       "uri": "http://localhost:8765/v2/notifications"
-    }
+    },
+    "transformers": [
+      "response-template"
+    ]
   }
 }

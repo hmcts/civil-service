@@ -10,6 +10,9 @@
     },
     "jsonBody": {
       "service_request_reference": "2026-{{randomValue length=13 type='NUMERIC'}}"
-    }
+    },
+    "transformers": [
+      "response-template"
+    ]
   }
 }
