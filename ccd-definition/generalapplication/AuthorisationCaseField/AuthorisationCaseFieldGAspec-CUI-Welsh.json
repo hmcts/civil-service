@@ -1826,6 +1826,12 @@
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
     "CaseFieldID": "respondent2SameLegalRepresentative",
     "UserRoles": ["wlu-admin"],
     "CRUD": "R"

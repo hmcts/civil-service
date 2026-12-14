@@ -80,7 +80,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppVaryJudgementType != \"Yes\"",
+    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "N"
   },
   {
@@ -92,7 +92,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppVaryJudgementType = \"Yes\"",
+    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "N"
   },
   {
@@ -164,7 +164,19 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\"",
+    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "ShowSummaryChangeOption": "N"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseEventID": "RESPOND_TO_APPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement",
+    "DisplayContext": "READONLY",
+    "PageID": "GARespondent1RespScreen",
+    "PageDisplayOrder": 4,
+    "PageFieldDisplayOrder": 1,
+    "PageColumnNumber": 1,
+    "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "N"
   },
   {

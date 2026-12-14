@@ -13,6 +13,7 @@ const authorizationFiles = [
 
 const labels = {
   generalAppRespondent1RepresentativeLabel1v2SS: 'Have both defendants agreed to the order the applicant asked the court to make?',
+  generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement: 'Do both defendants agree the court should make the order that the applicant has requested?',
   generalAppRespondent1RepresentativeLabelDefault: 'Do you agree that the court should make the order that the applicant has requested?',
   gaRespondentConsentLabel1v2SS: 'Have both defendants agreed to the order the applicant asked the court to make?',
   gaRespondentConsentLabel1v2SSVaryJudgement: 'Do both defendants agree the court should make the order that the applicant has requested?',
@@ -59,8 +60,8 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('gaRespondentConsent').Label).to.equal(' ');
 
     const expected = [
-      ['gaRespondentConsentLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppVaryJudgementType != "Yes"'],
-      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppVaryJudgementType = "Yes"'],
+      ['gaRespondentConsentLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
+      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
       ['gaRespondentConsentLabelDefault', 'respondent2SameLegalRepresentative != "Yes"']
     ];
 
@@ -80,7 +81,8 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('generalAppRespondent1Representative').Label).to.equal(' ');
 
     const expected = [
-      ['generalAppRespondent1RepresentativeLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes"'],
+      ['generalAppRespondent1RepresentativeLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
+      ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"'],
       ['generalAppRespondent1RepresentativeLabelDefault', 'respondent2SameLegalRepresentative != "Yes"']
     ];
 
