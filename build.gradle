@@ -730,6 +730,8 @@ dependencies {
   implementation "org.springframework.boot:spring-boot-starter-jdbc"
   implementation 'com.github.hmcts:ccd-data-migration-support'
   implementation 'com.github.hmcts:decentralised-runtime'
+  // Sends the case events the decentralised runtime queues on to Service Bus, when CCD_SERVICEBUS_ENABLED is true.
+  implementation 'com.github.hmcts:ccd-servicebus-support'
   implementation "org.springframework.statemachine:spring-statemachine-core:$versions.springStatemachine"
   implementation "commons-beanutils:commons-beanutils:1.11.0"
   implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"

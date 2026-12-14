@@ -6,8 +6,8 @@ java:
     CIVIL_DECENTRALISED_ENABLED: true
     # The ccd-definition/exclusions.json entry this environment loads.
     CIVIL_DECENTRALISED_DEFINITIONS_ENVIRONMENT: preview
-    # Publishing case events for work allocation is a follow-up. The image now ships the CCD definition snapshots
-    # it needs, but nothing here sends the published events on to Service Bus yet.
+    # This preview has no work allocation to send case events to. civil-ccd-definition's preview, which has,
+    # sets CCD_SERVICEBUS_ENABLED to send them on to its Service Bus topic.
     CCD_MESSAGING_ENABLED: false
 
 ccd:

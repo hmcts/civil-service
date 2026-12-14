@@ -55,6 +55,16 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 
+  jms:
+    servicebus:
+      # Sends the case events the decentralised runtime queues on to the CCD case events topic, which work
+      # allocation subscribes to. Off unless CCD_SERVICEBUS_ENABLED is true; Spring Cloud Azure turns it on if unset.
+      enabled: ${CCD_SERVICEBUS_ENABLED:false}
+      connection-string: ${CCD_SERVICEBUS_CONNECTION_STRING:${CCD_EVENTS_TOPIC_CONNECTION_STRING:}}
+      pricing-tier: standard
+      pool:
+        enabled: true
+
   servlet:
     multipart:
       max-file-size: 100MB
@@ -379,6 +389,9 @@ dashboard:
     url: ${CIVIL_SERVICE_URL:http://localhost:4000}
 
 ccd:
+  servicebus:
+    destination: ${CCD_SERVICEBUS_DESTINATION:}
+    scheduler-enabled: ${CCD_SERVICEBUS_SCHEDULER_ENABLED:true}
   decentralised-runtime:
     # CCD attaches the documents an about-to-submit callback returns only for case types it keeps itself.
     cdam-attach:
