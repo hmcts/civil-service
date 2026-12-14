@@ -34,6 +34,19 @@ public class CaseUserResolver {
         return token == null ? Optional.empty() : Optional.of(fromToken(token));
     }
 
+    /**
+     * The user behind a case <em>read</em> only. The runtime also loads the case view while it writes an event's
+     * {@code case_event} snapshot (a POST), and that snapshot is shown in case history to everyone, so a per-user view
+     * must never be built for it.
+     */
+    public Optional<CaseUser> currentReader() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+            && "GET".equals(attributes.getRequest().getMethod())) {
+            return current();
+        }
+        return Optional.empty();
+    }
+
     public CaseUser fromToken(String bearerToken) {
         UserInfo info = userService.getUserInfo(bearerToken);
         Set<String> roles = info.getRoles() == null ? Set.of() : Set.copyOf(info.getRoles());

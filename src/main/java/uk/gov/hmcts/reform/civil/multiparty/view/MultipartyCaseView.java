@@ -33,7 +33,7 @@ public class MultipartyCaseView {
         if (participation.isEmpty()) {
             return storedCase;
         }
-        return project(participation.get(), storedCase, users.current(), time.now());
+        return project(participation.get(), storedCase, users.currentReader(), time.now());
     }
 
     /** Separated from the loading so tests can call it with a seeded case and a chosen user. */

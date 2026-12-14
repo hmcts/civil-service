@@ -52,6 +52,10 @@ public final class NumberedPartyBackfill {
         CaseState.CASE_PROGRESSION, CaseState.HEARING_READINESS, CaseState.PREPARE_FOR_HEARING_CONDUCT_HEARING,
         CaseState.DECISION_OUTCOME);
 
+    /** CCD states in which the claim details have been notified, so every defendant has been served. */
+    private static final Set<CaseState> SERVED = EnumSet.of(CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT,
+        CaseState.AWAITING_APPLICANT_INTENTION);
+
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -127,8 +131,9 @@ public final class NumberedPartyBackfill {
             .setExtensionAgreed(number == 1 ? data.getRespondent1TimeExtensionDate()
                 : data.getRespondent2TimeExtensionDate())
             .setClaimFormServed(data.getClaimNotificationDate());
+        // with one firm for both defendants Civil keeps a single deadline, on respondent 1
         LocalDateTime responseDeadline = number == 1 ? data.getRespondent1ResponseDeadline()
-            : data.getRespondent2ResponseDeadline();
+            : Optional.ofNullable(data.getRespondent2ResponseDeadline()).orElse(data.getRespondent1ResponseDeadline());
 
         if (CASE_MANAGEMENT.contains(ccdState) || ccdState == CaseState.IN_MEDIATION) {
             position.setState(proceededAgainst(data, number) ? PositionState.PROCEEDING : PositionState.ENDED);
@@ -143,7 +148,7 @@ public final class NumberedPartyBackfill {
             position.setState(PositionState.AWAITING_CLAIMANT_DECISION).setDeadline(data.getApplicant1ResponseDeadline());
         } else if (ccdState == CaseState.AWAITING_CASE_DETAILS_NOTIFICATION) {
             position.setState(PositionState.AWAITING_PARTICULARS).setDeadline(data.getClaimDetailsNotificationDeadline());
-        } else if (responseDeadline != null) {
+        } else if (responseDeadline != null || SERVED.contains(ccdState)) {
             position.setState(PositionState.AWAITING_RESPONSE).setDeadline(responseDeadline);
         } else {
             position.setState(PositionState.NOT_SERVED).setDeadline(data.getClaimNotificationDeadline());
