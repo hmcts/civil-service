@@ -137,6 +137,9 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
 
         deployBusinessProcesses();
         deployWorkAllocation(lib);
+        // What the browser tests' workflow waits for before it starts them. Printed, as cftlib's own progress is,
+        // because the console's log level hides this class's info messages.
+        System.out.println("**** Civil's local stack is ready ****");
     }
 
     /**
