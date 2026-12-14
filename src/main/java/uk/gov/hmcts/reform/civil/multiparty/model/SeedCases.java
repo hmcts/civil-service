@@ -10,18 +10,19 @@ import static uk.gov.hmcts.reform.civil.multiparty.model.ClaimCategory.SPECIFIED
 import static uk.gov.hmcts.reform.civil.multiparty.model.ClaimCategory.UNSPECIFIED;
 
 /**
- * Cases that exercise the model's shapes, used by the tests, the demo screens and the seeding endpoint. Organisation
+ * Cases that exercise the model's shapes, used by the tests, the demo screens and the seeding endpoint. References
+ * are valid CCD references (Luhn check digit). Organisation
  * ids are made-up PRD ids; the IDAM ids are the ones the demo screens sign in as.
  */
 public final class SeedCases {
 
-    public static final long COACH_TRIP = 1_700_000_000_000_001L;
-    public static final long MOTORWAY_PILE_UP = 1_700_000_000_000_002L;
-    public static final long ARCHITECT_CHAIN = 1_700_000_000_000_003L;
-    public static final long ONE_V_ONE = 1_700_000_000_000_011L;
-    public static final long ONE_V_TWO_SAME_REP = 1_700_000_000_000_012L;
-    public static final long ONE_V_TWO_TWO_REPS = 1_700_000_000_000_013L;
-    public static final long TWO_V_ONE = 1_700_000_000_000_014L;
+    public static final long COACH_TRIP = 1_800_000_000_000_018L;
+    public static final long MOTORWAY_PILE_UP = 1_800_000_000_000_026L;
+    public static final long ARCHITECT_CHAIN = 1_800_000_000_000_034L;
+    public static final long ONE_V_ONE = 1_800_000_000_000_117L;
+    public static final long ONE_V_TWO_SAME_REP = 1_800_000_000_000_125L;
+    public static final long ONE_V_TWO_TWO_REPS = 1_800_000_000_000_133L;
+    public static final long TWO_V_ONE = 1_800_000_000_000_141L;
 
     public static final String ORG_PASSENGERS_FIRM = "ORG-PENNINE";
     public static final String ORG_PASSENGERS_SECOND_FIRM = "ORG-HARBOUR";
