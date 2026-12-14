@@ -81,7 +81,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
@@ -93,7 +93,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
@@ -165,7 +165,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
@@ -177,7 +177,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",

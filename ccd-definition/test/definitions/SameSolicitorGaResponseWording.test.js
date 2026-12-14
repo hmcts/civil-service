@@ -71,7 +71,8 @@ describe('1V2 same solicitor GA response wording', () => {
         PageID: 'GARespondentConsent',
         PageDisplayOrder: 3,
         PageFieldDisplayOrder: 1,
-        FieldShowCondition: condition
+        FieldShowCondition: condition,
+        ShowSummaryChangeOption: 'Y'
       });
     });
     expect(getEventField('gaRespondentConsent').PageFieldDisplayOrder).to.equal(2);
@@ -92,7 +93,8 @@ describe('1V2 same solicitor GA response wording', () => {
         PageID: 'GARespondent1RespScreen',
         PageDisplayOrder: 4,
         PageFieldDisplayOrder: 1,
-        FieldShowCondition: condition
+        FieldShowCondition: condition,
+        ShowSummaryChangeOption: 'Y'
       });
     });
     expect(getEventField('generalAppRespondent1Representative').PageFieldDisplayOrder).to.equal(2);
