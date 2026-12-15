@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.payment;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TO
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.MODIFY_STATE_AFTER_ADDITIONAL_FEE_PAID;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeRequestMoreInfoOption.SEND_APP_TO_OTHER_PARTY;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_GENERAL_APPLICATION_ACTION_NEEDED_CLAIMANT;
@@ -73,6 +75,7 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
     private final GaForLipService gaForLipService;
     private final GaCoreCaseDataService coreCaseDataService;
     private final CaseDetailsConverter caseDetailsConverter;
+    private final ObjectMapper objectMapper;
 
     @Override
     protected Map<String, Callback> callbacks() {
@@ -98,10 +101,18 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
         var newCaseState = stateGeneratorService.getCaseStateForEndJudgeBusinessProcess(caseData).toString();
         log.info("Changing state to {} for caseId: {}", newCaseState, caseId);
 
+        boolean respondentNoLongerLip = false;
         if (caseData.getMakeAppVisibleToRespondents() != null || isApplicationUncloakedByJudge(caseData)) {
-            assignCaseToRespondentSolicitor(caseData, caseId.toString());
+            respondentNoLongerLip = assignCaseToRespondentSolHelper.assignCaseToRespondentSolicitor(
+                caseData, caseId.toString());
+            if (respondentNoLongerLip) {
+                log.info("GA case {}: respondents were assigned as solicitors, so the respondent is no longer a LiP",
+                         caseId);
+                caseData = caseData.copy().isGaRespondentOneLip(NO).build();
+            }
             recordDashboardScenarios(
                 callbackParams,
+                caseData,
                 getScenariosAsList(getRespondentScenario(caseData)),
                 caseData.getCcdCaseReference().toString()
             );
@@ -109,11 +120,16 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
 
         recordDashboardScenarios(
             callbackParams,
+            caseData,
             getApplicantScenarios(caseData),
             caseData.getCcdCaseReference().toString()
         );
 
-        return AboutToStartOrSubmitCallbackResponse.builder().state(newCaseState).build();
+        var response = AboutToStartOrSubmitCallbackResponse.builder().state(newCaseState);
+        if (respondentNoLongerLip) {
+            response.data(caseData.toMap(objectMapper));
+        }
+        return response.build();
     }
 
     private CallbackResponse handleSubmitted(CallbackParams callbackParams) {
@@ -134,9 +150,9 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
         return SubmittedCallbackResponse.builder().build();
     }
 
-    private void recordDashboardScenarios(CallbackParams callbackParams, List<String> scenarios, String caseReference) {
+    private void recordDashboardScenarios(CallbackParams callbackParams, GeneralApplicationCaseData caseData,
+                                          List<String> scenarios, String caseReference) {
         var authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
-        var caseData = callbackParams.getGeneralApplicationCaseData();
         if (gaForLipService.isGaForLip(caseData)) {
             var scenarioParams = new ScenarioRequestParams(mapper.mapCaseDataToParams(caseData));
             scenarios.forEach(scenario -> dashboardApiClient.recordScenario(
@@ -183,11 +199,13 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
 
         recordDashboardScenarios(
             callbackParams,
+            caseData,
             getScenariosAsList(claimantScenario),
             caseData.getParentCaseReference()
         );
         recordDashboardScenarios(
             callbackParams,
+            caseData,
             getScenariosAsList(defendantScenario),
             caseData.getParentCaseReference()
         );
@@ -243,10 +261,6 @@ public class ModifyStateAfterAdditionalFeeReceivedCallbackHandler extends Callba
             var target = (isClaimant == applicantPerspective) ? applicantStates : respondentStates;
             return target.contains(s.caseState());
         });
-    }
-
-    private void assignCaseToRespondentSolicitor(GeneralApplicationCaseData caseData, String caseId) {
-        assignCaseToRespondentSolHelper.assignCaseToRespondentSolicitor(caseData, caseId);
     }
 
     private boolean isPaymentFailed(GeneralApplicationCaseData caseData) {
