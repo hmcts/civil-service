@@ -37,7 +37,7 @@
     "UserRoles": [
       "caseworker-civil-systemupdate"
     ],
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "CIVIL",
@@ -425,24 +425,6 @@
   },
   {
     "CaseTypeID": "CIVIL",
-    "CaseFieldID": "caseAccessCategory",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
-    "CaseFieldID": "solicitorReferences",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
-    "CaseFieldID": "addApplicant2",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
     "CaseFieldID": "applicantSolicitor1CheckEmail",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"
@@ -461,19 +443,7 @@
   },
   {
     "CaseTypeID": "CIVIL",
-    "CaseFieldID": "addRespondent2",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
     "CaseFieldID": "specRespondent2Represented",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
-    "CaseFieldID": "detailsOfClaim",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"
   },
@@ -497,12 +467,6 @@
   },
   {
     "CaseTypeID": "CIVIL",
-    "CaseFieldID": "totalClaimAmount",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
     "CaseFieldID": "fixedCosts",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"
@@ -510,12 +474,6 @@
   {
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "specClaimTimelineList",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
-    "CaseFieldID": "interestClaimOptions",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"
   },

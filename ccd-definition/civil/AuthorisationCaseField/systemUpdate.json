@@ -9,7 +9,7 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "solicitorReferences",
     "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "CIVIL",
@@ -279,7 +279,7 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "detailsOfClaim",
     "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "CIVIL",
@@ -291,7 +291,7 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "addApplicant2",
     "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "CIVIL",
@@ -315,7 +315,7 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "addRespondent2",
     "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "CIVIL",
