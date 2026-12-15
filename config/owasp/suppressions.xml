@@ -64,6 +64,15 @@
         <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-stdlib@2\.4\.10$</packageUrl>
         <cve>CVE-2026-53914</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2026-54285 affects opentelemetry-js before 2.8.0 (@opentelemetry/core's
+        W3CBaggagePropagator). NVD's CPE is opentelemetry:opentelemetry for node.js, which dependency-check
+        matches to the Java API jars.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-(api|common|context)@1\.67\.0$</packageUrl>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
 
     <suppress>
         <notes><![CDATA[
@@ -74,5 +83,36 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.httpcomponents\.core5/httpcore5(-h2)?@5\.5$</packageUrl>
         <cve>CVE-2026-54428</cve>
         <cve>CVE-2026-54399</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   False positive. elasticsearch-java is the Java client, which dependency-check matches to the Elasticsearch
+   server's CPEs, so it reports the server's CVEs against it. The CCD SDK pins the client
+   to 9.4.5 strictly. Scoped to that version, so a newer client is checked again.
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/co\.elastic\.clients/elasticsearch\-java@9\.4\.5$</packageUrl>
+        <cpe>cpe:/a:elastic:elasticsearch</cpe>
+        <cpe>cpe:/a:elasticsearch:elasticsearch</cpe>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2026-33117 affects com.azure:azure-security-keyvault-keys
+        local cryptographic verification before 4.10.6, not these Azure identity and management libraries,
+        which spring-cloud-azure-starter-servicebus-jms brings in for the SDK's ccd-servicebus-support.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/com\.azure/azure-(core-management@1\.20\.0|identity@1\.19\.0|identity-extensions@1\.3\.1)$</packageUrl>
+        <cve>CVE-2026-33117</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2023-36414 and CVE-2023-36415 were fixed in azure-identity 1.10.2, and
+        CVE-2024-35255 in azure-identity 1.12.2 and msal4j 1.15.1. Dependency-check matches these later
+        versions through the shared azure_identity_sdk and authentication_library CPEs.
+        azure-identity-extensions is versioned separately, and uses azure-identity 1.19.0 and msal4j 1.26.0.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/(com\.azure/azure-identity@1\.19\.0|com\.azure/azure-identity-extensions@1\.3\.1|com\.microsoft\.azure/msal4j@1\.26\.0)$</packageUrl>
+        <cve>CVE-2023-36414</cve>
+        <cve>CVE-2023-36415</cve>
+        <cve>CVE-2024-35255</cve>
     </suppress>
 </suppressions>
