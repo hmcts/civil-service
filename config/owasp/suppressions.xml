@@ -21,7 +21,7 @@
         False positive: CVE-2026-33117 affects com.azure:azure-security-keyvault-keys
         local cryptographic verification before 4.10.6, not the shared azure-core runtime.
         ]]></notes>
-        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core@1\.61\.0$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core@1\.62\.0$</packageUrl>
         <cve>CVE-2026-33117</cve>
     </suppress>
     <suppress>
@@ -29,7 +29,7 @@
         False positive: CVE-2026-33117 affects com.azure:azure-security-keyvault-keys
         local cryptographic verification before 4.10.6, not the AMQP core runtime.
         ]]></notes>
-        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core-amqp@2\.13\.0$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core-amqp@2\.13\.1$</packageUrl>
         <cve>CVE-2026-33117</cve>
     </suppress>
     <suppress>
@@ -37,7 +37,7 @@
         False positive: CVE-2026-33117 affects com.azure:azure-security-keyvault-keys
         local cryptographic verification before 4.10.6, not the Netty transport adapter.
         ]]></notes>
-        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core-http-netty@1\.17\.0$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/com\.azure/azure-core-http-netty@1\.18\.0$</packageUrl>
         <cve>CVE-2026-33117</cve>
     </suppress>
     <suppress>
