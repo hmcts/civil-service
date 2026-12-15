@@ -156,6 +156,24 @@ class DashboardNotificationServiceTest {
         }
 
         @Test
+        void shouldKeepOutstandingHearingFeeNoticesAndTheirActions() {
+            DashboardNotificationsEntity required = new DashboardNotificationsEntity();
+            required.setName("Notice.AAA6.CP.HearingFee.Required.Claimant");
+            DashboardNotificationsEntity hwf = new DashboardNotificationsEntity();
+            hwf.setName("Notice.AAA6.CP.HearingFee.HWF.PartRemission");
+            DashboardNotificationsEntity unrelated = new DashboardNotificationsEntity();
+            unrelated.setId(id);
+            unrelated.setName("Notice.AAA6.CP.Hearing.Scheduled.Claimant");
+            when(dashboardNotificationsRepository.findByReferenceAndCitizenRole("case", "CLAIMANT"))
+                .thenReturn(List.of(required, hwf, unrelated));
+
+            dashboardNotificationService.deleteClaimantNotificationsExceptOutstandingHearingFee("case");
+
+            verify(notificationActionRepository).deleteByDashboardNotificationIdIn(List.of(id));
+            verify(dashboardNotificationsRepository).deleteByDashboardNotificationIdIn(List.of(id));
+        }
+
+        @Test
         void deleteAllNotificationsToDefendant() {
             String reference = "reference";
             String defendant = "DEFENDANT";

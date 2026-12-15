@@ -9,9 +9,8 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoCaseClassificationService;
-import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
+import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardTasksHelper;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
-import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.util.List;
 
@@ -32,8 +31,7 @@ public class ConfirmOrderReviewDefendantNotificationHandler extends ConfirmOrder
                                                           DashboardNotificationsParamsMapper mapper,
                                                           FeatureToggleService featureToggleService,
                                                           ObjectMapper objectMapper,
-                                                          DashboardNotificationService dashboardNotificationService,
-                                                          TaskListService taskListService,
+                                                          DashboardTasksHelper dashboardTasksHelper,
                                                           SdoCaseClassificationService sdoCaseClassificationService) {
         super(
             dashboardScenariosService,
@@ -43,8 +41,7 @@ public class ConfirmOrderReviewDefendantNotificationHandler extends ConfirmOrder
             USER_ROLE,
             TASK_ID,
             CASE_EVENTS,
-            dashboardNotificationService,
-            taskListService
+            dashboardTasksHelper
         );
         this.sdoCaseClassificationService = sdoCaseClassificationService;
     }

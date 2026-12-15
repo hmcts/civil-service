@@ -11,9 +11,8 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
-import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
+import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardTasksHelper;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
-import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.util.HashMap;
 import java.util.List;
@@ -26,8 +25,7 @@ public abstract class ConfirmOrderReviewNotificationHandler extends DashboardCal
     protected final String role;
     protected final String taskId;
     protected final List<CaseEvent> events;
-    private final DashboardNotificationService dashboardNotificationService;
-    private final TaskListService taskListService;
+    private final DashboardTasksHelper dashboardTasksHelper;
 
     @SuppressWarnings("squid:S00107")
     protected ConfirmOrderReviewNotificationHandler(DashboardScenariosService dashboardScenariosService,
@@ -37,15 +35,13 @@ public abstract class ConfirmOrderReviewNotificationHandler extends DashboardCal
                                                     String role,
                                                     String taskId,
                                                     List<CaseEvent> events,
-                                                    DashboardNotificationService dashboardNotificationService,
-                                                    TaskListService taskListService) {
+                                                    DashboardTasksHelper dashboardTasksHelper) {
         super(dashboardScenariosService, mapper, featureToggleService);
         this.objectMapper = objectMapper;
         this.role = role;
         this.taskId = taskId;
         this.events = events;
-        this.dashboardNotificationService = dashboardNotificationService;
-        this.taskListService = taskListService;
+        this.dashboardTasksHelper = dashboardTasksHelper;
     }
 
     @Override
@@ -66,13 +62,7 @@ public abstract class ConfirmOrderReviewNotificationHandler extends DashboardCal
         final String caseId = String.valueOf(caseData.getCcdCaseReference());
 
         if (shouldRecordScenario(caseData)) {
-            taskListService.makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory(
-                caseId,
-                role,
-                "Applications"
-            );
-
-            dashboardNotificationService.deleteByReferenceAndCitizenRole(caseId, role);
+            dashboardTasksHelper.cleanUpAfterOrderReview(caseData, role);
 
             HashMap<String, Object> paramsMap = (HashMap<String, Object>) mapper.mapCaseDataToParams(caseData, caseEvent);
 

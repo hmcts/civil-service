@@ -28,15 +28,14 @@ import uk.gov.hmcts.reform.civil.model.Mediation;
 import uk.gov.hmcts.reform.civil.model.mediation.MediationDocumentsType;
 import uk.gov.hmcts.reform.civil.sampledata.CallbackParamsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
-import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
+import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoCaseClassificationService;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoReconsiderationDeadlineService;
 import uk.gov.hmcts.reform.civil.utils.ElementUtils;
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
-import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
+import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardTasksHelper;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
-import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -69,9 +68,7 @@ class OrderMadeClaimantNotificationHandlerTest extends BaseCallbackHandlerTest {
     @Mock
     private DashboardScenariosService dashboardScenariosService;
     @Mock
-    private DashboardNotificationService dashboardNotificationService;
-    @Mock
-    private TaskListService taskListService;
+    private DashboardTasksHelper dashboardTasksHelper;
     @Mock
     private DashboardNotificationsParamsMapper mapper;
     @Mock
@@ -163,6 +160,8 @@ class OrderMadeClaimantNotificationHandlerTest extends BaseCallbackHandlerTest {
             when(toggleService.isCaseProgressionEnabledAndLocationWhiteListed(any())).thenReturn(true);
 
             handler.handle(params);
+            verify(dashboardTasksHelper).deleteNotificationAndInactiveTasksForClaimant(caseData);
+            verify(dashboardTasksHelper, never()).cleanUpAfterFinalOrder(caseData, "CLAIMANT");
             verify(dashboardScenariosService).recordScenarios(
                 "BEARER_TOKEN",
                 "Scenario.AAA6.CP.OrderMade.Claimant",
@@ -231,6 +230,8 @@ class OrderMadeClaimantNotificationHandlerTest extends BaseCallbackHandlerTest {
             when(mapper.mapCaseDataToParams(any(), any())).thenReturn(scenarioParams);
 
             handler.handle(params);
+            verify(dashboardTasksHelper).deleteNotificationAndInactiveTasksForClaimant(caseData);
+            verify(dashboardTasksHelper, never()).cleanUpAfterFinalOrder(caseData, "CLAIMANT");
             verify(dashboardScenariosService).recordScenarios(
                 "BEARER_TOKEN",
                 "Scenario.AAA6.CP.OrderMade.Claimant",
@@ -613,14 +614,6 @@ class OrderMadeClaimantNotificationHandlerTest extends BaseCallbackHandlerTest {
     }
 
     private void verifyDeleteNotificationsAndTaskListUpdates(CaseData caseData) {
-        verify(dashboardNotificationService).deleteByReferenceAndCitizenRole(
-            caseData.getCcdCaseReference().toString(),
-            "CLAIMANT"
-        );
-        verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory(
-            caseData.getCcdCaseReference().toString(),
-            "CLAIMANT",
-            "Applications"
-        );
+        verify(dashboardTasksHelper).cleanUpAfterFinalOrder(caseData, "CLAIMANT");
     }
 }

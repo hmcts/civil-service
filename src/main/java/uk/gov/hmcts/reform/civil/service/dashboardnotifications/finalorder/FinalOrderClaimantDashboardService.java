@@ -33,7 +33,11 @@ public class FinalOrderClaimantDashboardService extends DashboardScenarioService
     @Override
     protected String getScenario(CaseData caseData) {
 
-        dashboardTasksHelper.deleteNotificationAndInactiveTasksForClaimant(caseData);
+        if (shouldRecordScenario(caseData)) {
+            dashboardTasksHelper.cleanUpAfterFinalOrder(caseData, CLAIMANT_ROLE);
+        } else {
+            dashboardTasksHelper.deleteNotificationAndInactiveTasksForClaimant(caseData);
+        }
 
         final String scenario;
 

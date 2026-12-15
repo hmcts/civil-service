@@ -14,9 +14,8 @@ import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoCaseClassificationService;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoReconsiderationDeadlineService;
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
-import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
+import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardTasksHelper;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
-import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.util.HashMap;
 import java.util.List;
@@ -48,22 +47,18 @@ public class OrderMadeClaimantNotificationHandler extends OrderCallbackHandler {
                                                           CREATE_DASHBOARD_NOTIFICATION_DJ_SDO_CLAIMANT,
                                                           CREATE_DASHBOARD_NOTIFICATION_SDO_CLAIMANT);
     public static final String TASK_ID = "GenerateDashboardNotificationFinalOrderClaimant";
-    private final DashboardNotificationService dashboardNotificationService;
-    private final TaskListService taskListService;
-    public static final String GA = "Applications";
+    private final DashboardTasksHelper dashboardTasksHelper;
     private final SdoCaseClassificationService sdoCaseClassificationService;
 
     public OrderMadeClaimantNotificationHandler(DashboardScenariosService dashboardScenariosService,
                                                 DashboardNotificationsParamsMapper mapper,
                                                 FeatureToggleService featureToggleService, ObjectMapper objectMapper,
                                                 SdoReconsiderationDeadlineService reconsiderationDeadlineService,
-                                                DashboardNotificationService dashboardNotificationService,
-                                                TaskListService taskListService,
+                                                DashboardTasksHelper dashboardTasksHelper,
                                                 SdoCaseClassificationService sdoCaseClassificationService) {
         super(dashboardScenariosService, mapper, featureToggleService, reconsiderationDeadlineService);
         this.objectMapper = objectMapper;
-        this.dashboardNotificationService = dashboardNotificationService;
-        this.taskListService = taskListService;
+        this.dashboardTasksHelper = dashboardTasksHelper;
         this.sdoCaseClassificationService = sdoCaseClassificationService;
     }
 
@@ -124,7 +119,7 @@ public class OrderMadeClaimantNotificationHandler extends OrderCallbackHandler {
         if (isSDOEvent(callbackParams)
             && isEligibleForReconsideration(caseData)
             && Objects.isNull(caseData.getIsReferToJudgeClaim())) {
-            deleteNotificationAndInactiveTasks(caseData);
+            deleteNotificationAndInactiveTasks(caseData, callbackParams);
             return SCENARIO_AAA6_CP_SDO_MADE_BY_LA_CLAIMANT.getScenario();
         }
         if (isCarmApplicableCase(caseData)
@@ -143,13 +138,13 @@ public class OrderMadeClaimantNotificationHandler extends OrderCallbackHandler {
             return SCENARIO_AAA6_CLAIMANT_SDO_DRAWN_PRE_CASE_PROGRESSION.getScenario();
         }
         if (isFinalOrderIssued(callbackParams)) {
-            deleteNotificationAndInactiveTasks(caseData);
+            deleteNotificationAndInactiveTasks(caseData, callbackParams);
             if (isOrderMadeFastTrackTrialNotResponded(caseData)) {
                 return SCENARIO_AAA6_UPDATE_TASK_LIST_TRIAL_READY_FINALS_ORDERS_CLAIMANT.getScenario();
             }
             return SCENARIO_AAA6_UPDATE_DASHBOARD_CLAIMANT_TASK_LIST_UPLOAD_DOCUMENTS_FINAL_ORDERS.getScenario();
         }
-        deleteNotificationAndInactiveTasks(caseData);
+        deleteNotificationAndInactiveTasks(caseData, callbackParams);
         return SCENARIO_AAA6_CP_ORDER_MADE_CLAIMANT.getScenario();
     }
 
@@ -188,16 +183,12 @@ public class OrderMadeClaimantNotificationHandler extends OrderCallbackHandler {
         return sdoCaseClassificationService.isFastTrack(caseData) && isNull(caseData.getTrialReadyApplicant());
     }
 
-    private void deleteNotificationAndInactiveTasks(CaseData caseData) {
-
-        dashboardNotificationService.deleteByReferenceAndCitizenRole(
-            caseData.getCcdCaseReference().toString(),
-            CLAIMANT
-        );
-        taskListService.makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory(
-            caseData.getCcdCaseReference().toString(),
-            CLAIMANT,
-            GA
-        );
+    private void deleteNotificationAndInactiveTasks(CaseData caseData, CallbackParams callbackParams) {
+        boolean finalOrder = CREATE_DASHBOARD_NOTIFICATION_FINAL_ORDER_CLAIMANT.name().equals(callbackParams.getRequest().getEventId());
+        if (finalOrder) {
+            dashboardTasksHelper.cleanUpAfterFinalOrder(caseData, CLAIMANT);
+        } else {
+            dashboardTasksHelper.deleteNotificationAndInactiveTasksForClaimant(caseData);
+        }
     }
 }

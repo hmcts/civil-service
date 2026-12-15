@@ -171,7 +171,8 @@ public class TaskListService {
         }).orElseThrow(() -> new IllegalArgumentException("Invalid task item identifier " + taskItemIdentifier));
     }
 
-    private void makeProgressAbleTasksInactiveForCaseIdentifierAndRole(String caseIdentifier, String role, String excludedCategory, String excludedTemplate) {
+    @Transactional
+    public void makeProgressAbleTasksInactiveForCaseIdentifierAndRole(String caseIdentifier, String role, String excludedCategory, String excludedTemplate) {
         log.info(
             "makeProgressAbleTasksInactiveForCaseIdentifierAndRole caseIdentifier:{} role: {} excludedCategory: {} excludedTemplate: {}",
             caseIdentifier,
@@ -190,6 +191,11 @@ public class TaskListService {
                 tasks = taskListRepository.findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplate_IdNotIn(
                     caseIdentifier, role, NON_PROGRESSABLE_STATUSES, catIds
                 );
+                if (excludedTemplate != null) {
+                    tasks = tasks.stream()
+                        .filter(task -> !excludedTemplate.equals(task.getTaskItemTemplate().getTemplateName()))
+                        .toList();
+                }
             }
         } else if (Objects.nonNull(excludedTemplate)) {
             tasks = taskListRepository.findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplateTemplateNameNot(

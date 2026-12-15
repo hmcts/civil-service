@@ -59,7 +59,7 @@ class FinalOrderClaimantDashboardServiceTest {
             caseData.getCcdCaseReference().toString(),
             new ScenarioRequestParams(scenarioParams)
         );
-        verify(dashboardTasksHelper).deleteNotificationAndInactiveTasksForClaimant(caseData);
+        verify(dashboardTasksHelper).cleanUpAfterFinalOrder(caseData, "CLAIMANT");
     }
 
     @Test
@@ -82,7 +82,7 @@ class FinalOrderClaimantDashboardServiceTest {
             caseData.getCcdCaseReference().toString(),
             new ScenarioRequestParams(scenarioParams)
         );
-        verify(dashboardTasksHelper).deleteNotificationAndInactiveTasksForClaimant(caseData);
+        verify(dashboardTasksHelper).cleanUpAfterFinalOrder(caseData, "CLAIMANT");
     }
 
     @Test
