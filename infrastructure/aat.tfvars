@@ -9,6 +9,20 @@ monitor_action_group = {
   }
 }
 
+scheduler_alerts_enabled = true
+job_not_run_threshold    = 26
+
+expected_schedulers = [
+  "CaseDismissed",
+  "ClaimDetailsNotificationDeadline",
+  "ExpiredDraftStore",
+  "FullAdmitPayImmediatelyNoPaymentFromDefendant",
+  "GADocUploadNotifyScheduler",
+  "JudgementBuffer",
+  "RequestForReconsiderationNotification",
+  "TrialReadyNotification"
+]
+
 monitor_cmc_db_metric_alerts = {
   "aat-cmc-db-cpu-warning" = {
     description = "Five-minute average CPU utilization >= 85%"

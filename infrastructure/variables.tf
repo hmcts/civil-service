@@ -105,5 +105,10 @@ variable "job_not_run_threshold" {
   type        = number
   description = "The threshold in hours for the scheduler job not run alert"
   default     = 26
+
+  validation {
+    condition     = var.job_not_run_threshold >= 1 && var.job_not_run_threshold <= 48
+    error_message = "job_not_run_threshold must be between 1 and 48 hours (Azure Monitor log alert time window maximum is 2880 minutes)."
+  }
 }
 
