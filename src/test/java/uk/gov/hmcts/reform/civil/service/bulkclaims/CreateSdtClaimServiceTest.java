@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.SearchResult;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.config.BulkClaimConfiguration;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtAddress;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimResponse;
@@ -35,8 +36,11 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class CreateSdtClaimServiceTest {
 
-    private static final String AUTH = "Bearer token";
-    private static final String USER_ID = "user-1";
+    private static final String AUTH = "Bearer sdt-token";
+    private static final String SYSTEM_AUTH = "Bearer system-update-token";
+    private static final String SYSTEM_USER = "system-update@example.com";
+    private static final String SYSTEM_PASSWORD = "password";
+    private static final String USER_ID = "system-user-1";
     private static final String SDT_ID = "sdt-abc";
 
     @Mock
@@ -61,14 +65,16 @@ class CreateSdtClaimServiceTest {
             new SdtClaimToCaseDataMapper(config),
             postcodeValidator,
             userService,
+            new SystemUpdateUserConfiguration(SYSTEM_USER, SYSTEM_PASSWORD),
             new ObjectMapper().registerModule(new JavaTimeModule())
         );
     }
 
     @Test
     void shouldCreateClaimWhenUniqueAndValid() {
-        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+        given(userService.getAccessToken(SYSTEM_USER, SYSTEM_PASSWORD)).willReturn(SYSTEM_AUTH);
+        given(userService.getUserInfo(SYSTEM_AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
+        given(coreCaseDataService.searchCases(any(), eq(SYSTEM_AUTH)))
             .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate("TW13 4DA")).willReturn(Collections.emptyList());
         given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))
@@ -85,6 +91,7 @@ class CreateSdtClaimServiceTest {
             ArgumentCaptor.forClass(CaseworkerEventSubmissionParams.class);
         verify(caseworkerCaseEventService).submitEventForNewClaimCaseWorker(captor.capture());
         assertThat(captor.getValue().getEvent()).isEqualTo(CaseEvent.CREATE_CLAIM_SPEC);
+        assertThat(captor.getValue().getAuthorisation()).isEqualTo(SYSTEM_AUTH);
         assertThat(captor.getValue().getUserId()).isEqualTo(USER_ID);
         assertThat(captor.getValue().getUpdates()).containsEntry("sdtRequestIdFromSdt", SDT_ID);
         assertThat(captor.getValue().getUpdates()).containsKey("applicant1");
@@ -92,8 +99,9 @@ class CreateSdtClaimServiceTest {
 
     @Test
     void shouldReturnDuplicateErrorWhenRequestAlreadyExists() {
-        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+        given(userService.getAccessToken(SYSTEM_USER, SYSTEM_PASSWORD)).willReturn(SYSTEM_AUTH);
+        given(userService.getUserInfo(SYSTEM_AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
+        given(coreCaseDataService.searchCases(any(), eq(SYSTEM_AUTH)))
             .willReturn(SearchResult.builder()
                             .cases(List.of(CaseDetails.builder().id(1L).build()))
                             .total(1)
@@ -109,8 +117,9 @@ class CreateSdtClaimServiceTest {
 
     @Test
     void shouldReturnPostcodeErrorWhenDefendantPostcodeInvalid() {
-        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+        given(userService.getAccessToken(SYSTEM_USER, SYSTEM_PASSWORD)).willReturn(SYSTEM_AUTH);
+        given(userService.getUserInfo(SYSTEM_AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
+        given(coreCaseDataService.searchCases(any(), eq(SYSTEM_AUTH)))
             .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate("4DA")).willReturn(List.of("Postcode must be in England or Wales"));
 
@@ -127,9 +136,10 @@ class CreateSdtClaimServiceTest {
     }
 
     @Test
-    void shouldUseTokenUserIdEvenWhenIdamHeaderPresent() {
-        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid("from-token").build());
-        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+    void shouldUseSystemUpdateUserForCcdEvenWhenIdamHeaderPresent() {
+        given(userService.getAccessToken(SYSTEM_USER, SYSTEM_PASSWORD)).willReturn(SYSTEM_AUTH);
+        given(userService.getUserInfo(SYSTEM_AUTH)).willReturn(UserInfo.builder().uid("from-system-user").build());
+        given(coreCaseDataService.searchCases(any(), eq(SYSTEM_AUTH)))
             .willReturn(SearchResult.builder().cases(Collections.emptyList()).total(0).build());
         given(postcodeValidator.validate(any())).willReturn(Collections.emptyList());
         given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))
@@ -142,13 +152,15 @@ class CreateSdtClaimServiceTest {
         ArgumentCaptor<CaseworkerEventSubmissionParams> captor =
             ArgumentCaptor.forClass(CaseworkerEventSubmissionParams.class);
         verify(caseworkerCaseEventService).submitEventForNewClaimCaseWorker(captor.capture());
-        assertThat(captor.getValue().getUserId()).isEqualTo("from-token");
+        assertThat(captor.getValue().getUserId()).isEqualTo("from-system-user");
+        assertThat(captor.getValue().getAuthorisation()).isEqualTo(SYSTEM_AUTH);
     }
 
     @Test
     void shouldContinueWhenDuplicateSearchFails() {
-        given(userService.getUserInfo(AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
-        given(coreCaseDataService.searchCases(any(), eq(AUTH)))
+        given(userService.getAccessToken(SYSTEM_USER, SYSTEM_PASSWORD)).willReturn(SYSTEM_AUTH);
+        given(userService.getUserInfo(SYSTEM_AUTH)).willReturn(UserInfo.builder().uid(USER_ID).build());
+        given(coreCaseDataService.searchCases(any(), eq(SYSTEM_AUTH)))
             .willThrow(new RuntimeException("Exception executing Elasticsearch search: Connection refused"));
         given(postcodeValidator.validate(any())).willReturn(Collections.emptyList());
         given(caseworkerCaseEventService.submitEventForNewClaimCaseWorker(any()))

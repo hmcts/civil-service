@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.SearchResult;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimRequest;
 import uk.gov.hmcts.reform.civil.model.bulkclaims.sdt.SdtClaimResponse;
@@ -37,6 +38,7 @@ public class CreateSdtClaimService {
     private final SdtClaimToCaseDataMapper sdtClaimToCaseDataMapper;
     private final PostcodeValidator postcodeValidator;
     private final UserService userService;
+    private final SystemUpdateUserConfiguration systemUpdateUserConfiguration;
     private final ObjectMapper objectMapper;
 
     public CreateSdtClaimResult createClaim(String authorisation,
@@ -50,12 +52,16 @@ public class CreateSdtClaimService {
             );
         }
 
-        // CCD caseworker APIs require userId to match the bearer token. CBUS sends the bulk
-        // customer IDAM id in IDAMID; always resolve the caseworker from Authorization.
+        // Incoming Authorization is the SDT system user (no CREATE_CLAIM_SPEC CCD role).
+        // CCD caseworker APIs need civil's system-update user (caseworker-civil-systemupdate).
         if (StringUtils.isNotBlank(userId)) {
             log.debug("Received CBUS IDAMID={} for sdtRequestId={}", userId, sdtRequestId);
         }
-        String resolvedUserId = resolveUserIdFromToken(authorisation);
+        String systemUserToken = userService.getAccessToken(
+            systemUpdateUserConfiguration.getUserName(),
+            systemUpdateUserConfiguration.getPassword()
+        );
+        String resolvedUserId = resolveUserIdFromToken(systemUserToken);
         if (StringUtils.isBlank(resolvedUserId)) {
             return CreateSdtClaimResult.error(
                 HttpStatus.BAD_REQUEST,
@@ -63,7 +69,7 @@ public class CreateSdtClaimService {
             );
         }
 
-        if (isDuplicate(authorisation, sdtRequestId)) {
+        if (isDuplicate(systemUserToken, sdtRequestId)) {
             return CreateSdtClaimResult.error(
                 HttpStatus.BAD_REQUEST,
                 SdtClaimResponse.error(SdtClaimResponse.ERROR_DUPLICATE, "Bad data, Request already processed")
@@ -87,7 +93,7 @@ public class CreateSdtClaimService {
 
             CaseDetails caseDetails = caseworkerCaseEventService.submitEventForNewClaimCaseWorker(
                 new CaseworkerEventSubmissionParams()
-                    .setAuthorisation(authorisation)
+                    .setAuthorisation(systemUserToken)
                     .setUserId(resolvedUserId)
                     .setEvent(CaseEvent.CREATE_CLAIM_SPEC)
                     .setUpdates(updates)
