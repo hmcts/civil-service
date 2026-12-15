@@ -37,7 +37,7 @@ describe('1V2 same solicitor GA response wording', () => {
       SecurityClassification: 'Public'
     });
     expect(getEventField('respondent2SameLegalRepresentative')).to.include({
-      DisplayContext: 'MANDATORY',
+      DisplayContext: 'READONLY',
       PageID: 'GARespondentRespScreen',
       PageDisplayOrder: 1,
       PageFieldDisplayOrder: 3

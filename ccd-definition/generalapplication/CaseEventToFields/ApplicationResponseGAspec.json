@@ -27,7 +27,7 @@
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseEventID": "RESPOND_TO_APPLICATION",
     "CaseFieldID": "respondent2SameLegalRepresentative",
-    "DisplayContext": "MANDATORY",
+    "DisplayContext": "READONLY",
     "PageID": "GARespondentRespScreen",
     "PageDisplayOrder": 1,
     "PageFieldDisplayOrder": 3,
