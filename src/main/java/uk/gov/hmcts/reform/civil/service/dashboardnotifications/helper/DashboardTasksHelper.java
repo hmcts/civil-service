@@ -6,6 +6,7 @@ import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
 import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Service
 public class DashboardTasksHelper {
@@ -66,7 +67,7 @@ public class DashboardTasksHelper {
         return CLAIMANT.equals(citizenRole) && caseData.isApplicant1NotRepresented()
             && caseData.getHearingDate() != null
             && caseData.getHearingDueDate() != null
-            && !caseData.getHearingDueDate().isBefore(LocalDate.now())
+            && !caseData.getHearingDueDate().isBefore(LocalDate.now(ZoneId.of("Europe/London")))
             && !caseData.isHearingFeePaid();
     }
 

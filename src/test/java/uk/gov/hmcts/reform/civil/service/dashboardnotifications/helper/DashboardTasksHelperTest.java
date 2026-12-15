@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
 import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class DashboardTasksHelperTest {
 
+    private static final ZoneId LONDON = ZoneId.of("Europe/London");
     private static final Long CCD_REFERENCE = 1234L;
     private static final String BASE_LOCATION = "BASE_LOCATION";
 
@@ -76,7 +78,7 @@ class DashboardTasksHelperTest {
     void shouldKeepPendingHelpWithFeesOnDueDate() {
         CaseData caseData = listedClaimWithFeeDue();
         caseData.setHearingHelpFeesReferenceNumber("HWF-123-456");
-        caseData.setHearingDueDate(LocalDate.now());
+        caseData.setHearingDueDate(LocalDate.now(LONDON));
 
         verifyHearingFeePreserved(caseData);
     }
@@ -108,7 +110,7 @@ class DashboardTasksHelperTest {
     @Test
     void shouldUseStandardCleanupWhenDeadlineHasPassed() {
         CaseData caseData = listedClaimWithFeeDue();
-        caseData.setHearingDueDate(LocalDate.now().minusDays(1));
+        caseData.setHearingDueDate(LocalDate.now(LONDON).minusDays(1));
         verifyStandardClaimantCleanup(caseData);
     }
 
@@ -153,8 +155,8 @@ class DashboardTasksHelperTest {
         return CaseDataBuilder.builder()
             .ccdCaseReference(CCD_REFERENCE)
             .applicant1Represented(YesOrNo.NO)
-            .hearingDate(LocalDate.now().plusWeeks(4))
-            .hearingDueDate(LocalDate.now().plusDays(1))
+            .hearingDate(LocalDate.now(LONDON).plusWeeks(4))
+            .hearingDueDate(LocalDate.now(LONDON).plusDays(1))
             .build();
     }
 
