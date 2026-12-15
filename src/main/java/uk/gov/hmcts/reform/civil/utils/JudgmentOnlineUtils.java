@@ -113,7 +113,7 @@ public class JudgmentOnlineUtils {
     public static Party getPartyDetails(LitigationFriend litigationFriend, uk.gov.hmcts.reform.civil.model.Party party) {
         return new Party()
             .setName(getPartyNameWithLitigiousFriend(party, litigationFriend))
-            .setPrimaryAddress(party.getPrimaryAddress());
+            .setPrimaryAddress(party == null ? null : party.getPrimaryAddress());
     }
 
     public static Party getOrgDetails(OrganisationPolicy organisationPolicy, OrganisationService organisationService) {

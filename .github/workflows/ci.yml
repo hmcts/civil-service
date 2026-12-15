@@ -76,7 +76,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: 25.0.4+101.0.LTS
+          java-version: 25.0.5+100000002.0.LTS
       - name: Run checks
         run: |
           # Jenkins owns PR unit execution and Sonar coverage. Keep every other check here.
@@ -85,6 +85,11 @@ jobs:
           else
             ./gradlew check
           fi
+      - name: Dump CCD definition snapshots
+        # The decentralised runtime derives Global Search's SearchCriteria from these, which the integration tests check.
+        # cftlib starts CCD, imports ccd-definition and writes them to build/cftlib/definition-snapshots.
+        timeout-minutes: 20
+        run: ./gradlew dumpCCDDefinitions
       - name: Run integration tests
         env:
           SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
@@ -98,3 +103,12 @@ jobs:
         with:
           name: integration-tests-results
           path: build/reports/tests/integration
+      - name: Upload profiling and GC logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-benchmarks
+          path: |
+            build/reports/profile/**
+            build/reports/gc-*.log
+          if-no-files-found: ignore

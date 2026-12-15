@@ -68,6 +68,11 @@ public class GaStartGeneralApplicationBusinessProcessTaskHandler extends BaseExt
         return externalTaskData.getVariables();
     }
 
+    /*
+     * Deliberately not retry-guarded (no isRetryGuarded override): a STARTED business process with
+     * this task's processInstanceId throws ABORT here, so a retry after a submit that succeeded but
+     * timed out would abort the process instead of completing the task.
+     */
     private GeneralApplicationCaseData startGeneralApplicationBusinessProcess(ExternalTask externalTask) {
         ExternalTaskInput externalTaskInput = mapper.convertValue(
             externalTask.getAllVariables(),

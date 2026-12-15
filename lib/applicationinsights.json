@@ -16,6 +16,17 @@
             }
           ],
           "percentage" : 1
+        },
+        {
+          "telemetryType" : "request",
+          "attributes" : [
+            {
+              "key" : "code.namespace",
+              "value" : "uk\\.gov\\.hmcts\\.reform\\.civil\\.scheduler\\..*",
+              "matchType" : "regexp"
+            }
+          ],
+          "percentage" : 100
         }
       ]
     },
