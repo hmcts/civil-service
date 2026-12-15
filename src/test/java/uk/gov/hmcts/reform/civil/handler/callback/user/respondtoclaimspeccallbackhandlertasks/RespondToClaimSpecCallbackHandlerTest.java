@@ -13,10 +13,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
+import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
@@ -157,7 +157,7 @@ import static uk.gov.hmcts.reform.civil.validation.PostcodeValidator.POSTCODE_RE
     RespondToClaimSpecCallbackHandler.class,
     ExitSurveyConfiguration.class,
     ExitSurveyContentService.class,
-    JacksonAutoConfiguration.class,
+    Jackson2AutoConfiguration.class,
     ValidationAutoConfiguration.class,
     DateOfBirthValidator.class,
     UnavailableDateValidator.class,
@@ -178,39 +178,39 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
     private RespondToClaimSpecCallbackHandler handler;
     @Autowired
     private ObjectMapper objectMapper;
-    @MockBean
+    @MockitoBean
     private Time time;
-    @MockBean
+    @MockitoBean
     private PaymentDateValidator validator;
-    @MockBean
+    @MockitoBean
     private UnavailableDateValidator dateValidator;
-    @MockBean
+    @MockitoBean
     private FeatureToggleService toggleService;
-    @MockBean
+    @MockitoBean
     private PostcodeValidator postcodeValidator;
-    @MockBean
+    @MockitoBean
     private DeadlinesCalculator deadlinesCalculator;
     @Autowired
     private UserService userService;
-    @MockBean
+    @MockitoBean
     private CoreCaseUserService coreCaseUserService;
     @Mock
     private StateFlow mockedStateFlow;
-    @MockBean
+    @MockitoBean
     private SimpleStateFlowEngine stateFlowEngine;
     @Mock
     private DateOfBirthValidator dateOfBirthValidator;
-    @MockBean
+    @MockitoBean
     private LocationReferenceDataService locationRefDataService;
-    @MockBean
+    @MockitoBean
     private CourtLocationUtils courtLocationUtils;
-    @MockBean
+    @MockitoBean
     private CaseFlagsInitialiser caseFlagsInitialiser;
-    @MockBean
+    @MockitoBean
     private DeadlineExtensionCalculatorService deadlineExtensionCalculatorService;
-    @MockBean
+    @MockitoBean
     private DQResponseDocumentUtils dqResponseDocumentUtils;
-    @MockBean
+    @MockitoBean
     private InterestCalculator interestCalculator;
 
     @Spy
@@ -1090,7 +1090,7 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         @Test
         void testHandleRespondentResponseTypeForSpec() {
-            // Given
+            // Given: R1 full admission on 1v1 — do not clear the full-admit paid flag
             CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified()
                     .respondent1ClaimResponseTypeForSpec(FULL_ADMISSION).build();
             CallbackParams params = callbackParamsOf(caseData, MID, "specHandleResponseType");
@@ -1102,6 +1102,18 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response).isNotNull();
             assertThat(response.getErrors()).isNull();
             assertThat(response.getData()).isNotNull();
+            assertThat(response.getData().get("specDefenceFullAdmittedRequired")).isNull();
+        }
+
+        @Test
+        void testHandleRespondentResponseTypeForSpec_clearsFlagWhenNotFullAdmission() {
+            CaseData caseData = CaseDataBuilder.builder().atStateClaimDetailsNotified()
+                    .respondent1ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION).build();
+            CallbackParams params = callbackParamsOf(caseData, MID, "specHandleResponseType");
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                    .handle(params);
+
             assertThat(response.getData()).containsEntry("specDefenceFullAdmittedRequired", "No");
         }
     }
@@ -2538,6 +2550,31 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
         }
 
         @Test
+        void specificSummary_whenPartialAdmitPayImmediatelyRespondent2() {
+            // Given
+            BigDecimal admitted = BigDecimal.valueOf(1000);
+
+            CaseData caseData = CaseDataBuilder.builder()
+                .totalClaimAmount(BigDecimal.valueOf(1000))
+                .atStateApplicantRespondToDefenceAndProceed()
+                .build();
+            caseData.setRespondent2(new PartyBuilder().individual().build());
+            caseData.setRespondToClaimAdmitPartLRspec2(new RespondToClaimAdmitPartLRspec());
+            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+            caseData.setDefenceAdmitPartPaymentTimeRouteRequired2(IMMEDIATELY);
+            caseData.setRespondToAdmittedClaimOwingAmountPounds(admitted);
+            caseData.setIsRespondent2(YES);
+            CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
+
+            // When
+            SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
+
+            // Then
+            assertThat(response.getConfirmationBody())
+                .contains(caseData.getApplicant1().getPartyName());
+        }
+
+        @Test
         void specificSummary_whenPartialAdmitPayImmediately_LrAdmissionBulkEnabled() {
             // Given
             LocalDate whenWillPay = LocalDate.now().plusDays(5);
@@ -2574,15 +2611,14 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
                     .build();
             RespondToClaimAdmitPartLRspec respondToClaimAdmitPartLRspec = new  RespondToClaimAdmitPartLRspec();
             respondToClaimAdmitPartLRspec.setWhenWillThisAmountBePaid(whenWillPay);
-            caseData.setRespondToClaimAdmitPartLRspec(respondToClaimAdmitPartLRspec);
-            caseData.setRespondent1ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
-            caseData.setDefenceAdmitPartPaymentTimeRouteRequired(IMMEDIATELY);
+            caseData.setRespondToClaimAdmitPartLRspec2(respondToClaimAdmitPartLRspec);
+            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+            caseData.setDefenceAdmitPartPaymentTimeRouteRequired2(IMMEDIATELY);
             BigDecimal admitted = BigDecimal.valueOf(1000);
-            caseData.setRespondToAdmittedClaimOwingAmountPounds(admitted);
+            caseData.setRespondToAdmittedClaimOwingAmountPounds2(admitted);
             caseData.setRespondentClaimResponseTypeForSpecGeneric(RespondentResponseTypeSpec.PART_ADMISSION);
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setRespondent2SameLegalRepresentative(NO);
-            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
             caseData.setIsRespondent2(YES);
             CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
 
@@ -2635,6 +2671,29 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response.getConfirmationBody())
                     .contains(caseData.getApplicant1().getPartyName())
                     .contains("repayment plan");
+        }
+
+        @Test
+        void specificSummary_whenRepayPlanPartialAdmitRespondent2() {
+            // Given
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateApplicantRespondToDefenceAndProceed()
+                .build();
+            caseData.setRespondent2(new PartyBuilder().individual().build());
+            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+            caseData.setSpecDefenceFullAdmitted2Required(YesOrNo.NO);
+            caseData.setIsRespondent2(YES);
+            caseData.setDefenceAdmitPartPaymentTimeRouteRequired2(
+                RespondentResponsePartAdmissionPaymentTimeLRspec.SUGGESTION_OF_REPAYMENT_PLAN);
+            CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
+
+            // When
+            SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
+
+            // Then
+            assertThat(response.getConfirmationBody())
+                .contains(caseData.getApplicant1().getPartyName())
+                .contains("repayment plan");
         }
 
         @Test
@@ -2691,12 +2750,13 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
         void specificSummary_whenPartialAdmitPaidFull() {
             // Given
             BigDecimal totalClaimAmount = BigDecimal.valueOf(1000);
-            BigDecimal howMuchWasPaid = new BigDecimal(MonetaryConversions.poundsToPennies(totalClaimAmount));
             CaseData caseData = CaseDataBuilder.builder()
                     .atStateApplicantRespondToDefenceAndProceed()
                     .build();
             caseData.setRespondent1ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
             caseData.setSpecDefenceAdmittedRequired(YesOrNo.YES);
+            caseData.setIsRespondent1(YesOrNo.YES);
+            BigDecimal howMuchWasPaid = new BigDecimal(MonetaryConversions.poundsToPennies(totalClaimAmount));
             RespondToClaim respondToClaim = new  RespondToClaim();
             respondToClaim.setHowMuchWasPaid(howMuchWasPaid);
             caseData.setRespondToAdmittedClaim(respondToClaim);
@@ -2710,6 +2770,34 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
             assertThat(response.getConfirmationBody())
                     .contains(caseData.getApplicant1().getPartyName())
                     .contains(caseData.getTotalClaimAmount().toString());
+        }
+
+        @Test
+        void specificSummary_whenPartialAdmitPaidFullRespondent2() {
+            // Given
+            BigDecimal totalClaimAmount = BigDecimal.valueOf(1000);
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateApplicantRespondToDefenceAndProceed()
+                .build();
+            caseData.setRespondent2(new PartyBuilder().individual().build());
+            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+            caseData.setSpecDefenceAdmitted2Required(YesOrNo.YES);
+            caseData.setIsRespondent2(YesOrNo.YES);
+            BigDecimal howMuchWasPaid = new BigDecimal(MonetaryConversions.poundsToPennies(totalClaimAmount));
+            RespondToClaim respondToClaim = new  RespondToClaim();
+            respondToClaim.setHowMuchWasPaid(howMuchWasPaid);
+            caseData.setRespondToAdmittedClaim2(respondToClaim);
+            caseData.setTotalClaimAmount(totalClaimAmount);
+            CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
+
+            // When
+            SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
+
+            // Then
+            assertThat(response.getConfirmationBody())
+                .contains(caseData.getApplicant1().getPartyName())
+                .contains("You told us you've paid the")
+                .contains(caseData.getTotalClaimAmount().toString());
         }
 
         @Test
@@ -2930,6 +3018,7 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
             caseData.setRespondToAdmittedClaim(respondToClaim);
             BigDecimal totalClaimAmount = BigDecimal.valueOf(10000);
             caseData.setTotalClaimAmount(totalClaimAmount);
+            caseData.setIsRespondent1(YesOrNo.YES);
             CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
 
             // When
@@ -2938,9 +3027,41 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
             // Then
             assertThat(response.getConfirmationBody())
                     .contains(caseData.getApplicant1().getPartyName())
+                    .contains("You told us you've paid the")
                     .contains("The claim will be settled. We'll contact you when they respond.")
                     .contains(MonetaryConversions.penniesToPounds(caseData.getRespondToAdmittedClaim().getHowMuchWasPaid())
                             .toString());
+
+        }
+
+        @Test
+        void specificSummary_whenPartialAdmitRespondent2PaidLess() {
+            // Given
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateApplicantRespondToDefenceAndProceed()
+                .build();
+            caseData.setRespondent2(new PartyBuilder().individual().build());
+            caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+            caseData.setSpecDefenceAdmitted2Required(YesOrNo.YES);
+            RespondToClaim respondToClaim  = new RespondToClaim();
+            BigDecimal howMuchWasPaid = BigDecimal.valueOf(1000);
+            respondToClaim.setHowMuchWasPaid(howMuchWasPaid);
+            caseData.setRespondToAdmittedClaim2(respondToClaim);
+            BigDecimal totalClaimAmount = BigDecimal.valueOf(10000);
+            caseData.setTotalClaimAmount(totalClaimAmount);
+            caseData.setIsRespondent2(YesOrNo.YES);
+            CallbackParams params = callbackParamsOf(caseData, SUBMITTED);
+
+            // When
+            SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
+
+            // Then
+            assertThat(response.getConfirmationBody())
+                .contains(caseData.getApplicant1().getPartyName())
+                .contains("You told us you've paid the")
+                .contains("The claim will be settled. We'll contact you when they respond.")
+                .contains(MonetaryConversions.penniesToPounds(caseData.getRespondToAdmittedClaim2().getHowMuchWasPaid())
+                              .toString());
 
         }
 
@@ -3752,10 +3873,15 @@ class RespondToClaimSpecCallbackHandlerTest extends BaseCallbackHandlerTest {
                             .respondent2ClaimResponseTypeForSpec(
                                     FULL_ADMISSION).build();
             CaseData updatedCaseData = caseData;
+            updatedCaseData.setRespondent2(new PartyBuilder().individual().build());
+            updatedCaseData.setRespondent2SameLegalRepresentative(NO);
             updatedCaseData.setShowConditionFlags(EnumSet.of(
                     DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_2
             ));
             when(toggleService.isDefendantNoCOnlineForCase(any())).thenReturn(true);
+            when(userService.getUserInfo(anyString())).thenReturn(UserInfo.builder().uid("uid").build());
+            when(coreCaseUserService.userHasCaseRole(anyString(), anyString(), eq(RESPONDENTSOLICITORTWO)))
+                    .thenReturn(true);
             CallbackParams params = callbackParamsOf(updatedCaseData, MID, "set-generic-response-type-flag");
             // When
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler

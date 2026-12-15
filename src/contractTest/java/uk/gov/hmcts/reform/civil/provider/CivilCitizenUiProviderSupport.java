@@ -3,7 +3,7 @@ package uk.gov.hmcts.reform.civil.provider;
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvider;
 import au.com.dius.pact.provider.junitsupport.State;
-import au.com.dius.pact.provider.spring.junit5.MockMvcTestTarget;
+import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -201,7 +201,9 @@ abstract class CivilCitizenUiProviderSupport {
             referenceSearchService, pinService, assignCaseService, lipAssignmentService, coreCaseDataService);
         DashboardController dashboardController = new DashboardController(
             taskListService, dashboardNotificationService, dashboardScenariosService);
-        DocumentController documentController = new DocumentController(claimFormService, documentManagementService);
+        DocumentController documentController = new DocumentController(
+            claimFormService, documentManagementService,
+            mock(uk.gov.hmcts.reform.civil.service.documentmanagement.UploadedDocumentDeletionService.class));
         LocationController locationController = new LocationController(locationReferenceDataService, new CourtLocationUtils());
         FlightController flightController = new FlightController(airlineEpimsDataLoader);
         stateVerification = () -> { };
@@ -216,7 +218,7 @@ abstract class CivilCitizenUiProviderSupport {
             .setControllerAdvice(new ControllerExceptionHandler(), new ResourceExceptionHandler(mapper),
                                  new UncaughtExceptionHandler())
             .build();
-        MockMvcTestTarget target = new MockMvcTestTarget();
+        Spring7MockMvcTestTarget target = new Spring7MockMvcTestTarget();
         target.setMockMvc(mockMvc);
         if (context != null) {
             context.setTarget(target);

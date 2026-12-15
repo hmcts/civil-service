@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import uk.gov.hmcts.reform.authorisation.filters.ServiceAuthFilter;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.civil.config.properties.EventProperties;
+import uk.gov.hmcts.reform.civil.handler.tasks.GuardedTopicRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,14 +75,6 @@ public class ExternalTaskListenerConfiguration {
             eventProperties.getClientBackoffMax());
     }
 
-    /**
-     * HttpClient 5 pool tuning for Camunda {@code fetchAndLock} (EXC-CS-037).
-     *
-     * <p>Default {@code validateAfterInactivity} is unset, so stale keep-alive sockets
-     * are reused after Camunda pod restarts or idle timeouts and surface as
-     * {@code NoHttpResponseException}. Do not set a 30s response timeout here: the
-     * long-poll {@code asyncResponseTimeout} is 29500ms and would race it (EXC-CS-105).
-     */
     /**
      * Topics whose handlers are batch dispatchers. They either sleep on the subscription thread
      * via {@code BaseExternalTaskHandler.throttle()} once a batch exceeds 25, or they process very
@@ -170,7 +163,7 @@ public class ExternalTaskListenerConfiguration {
      * router and the scheduler client in its place.
      */
     @Bean
-    public CaseDrivenExternalTaskClients caseDrivenExternalTaskClients() {
+    public CaseDrivenExternalTaskClients caseDrivenExternalTaskClients(GuardedTopicRegistry guardedTopicRegistry) {
         int count = eventProperties.getCaseDrivenClients();
         if (count < 1) {
             throw new IllegalStateException(
@@ -178,18 +171,28 @@ public class ExternalTaskListenerConfiguration {
         }
         List<ExternalTaskClient> clients = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            clients.add(buildClient(newBackoffStrategy(), eventProperties.getCaseDrivenMaxTasks()));
+            clients.add(buildClient(newBackoffStrategy(), guardedTopicRegistry, eventProperties.getCaseDrivenMaxTasks()));
         }
         return new CaseDrivenExternalTaskClients(clients);
     }
 
     @Bean("schedulerExternalTaskClient")
-    public ExternalTaskClient schedulerExternalTaskClient() {
-        return buildClient(newBackoffStrategy(), eventProperties.getSchedulerMaxTasks());
+    public ExternalTaskClient schedulerExternalTaskClient(GuardedTopicRegistry guardedTopicRegistry) {
+        return buildClient(newBackoffStrategy(), guardedTopicRegistry, eventProperties.getSchedulerMaxTasks());
     }
 
-    private ExternalTaskClient buildClient(BackoffStrategy externalTaskBackoffStrategy, int maxTasks) {
-        return ExternalTaskClient.create()
+    /**
+     * HttpClient 5 pool tuning for Camunda {@code fetchAndLock} (EXC-CS-037).
+     *
+     * <p>Default {@code validateAfterInactivity} is unset, so stale keep-alive sockets
+     * are reused after Camunda pod restarts or idle timeouts and surface as
+     * {@code NoHttpResponseException}. Do not set a 30s response timeout here: the
+     * long-poll {@code asyncResponseTimeout} is 29500ms and would race it (EXC-CS-105).
+     */
+    private ExternalTaskClient buildClient(BackoffStrategy externalTaskBackoffStrategy,
+                                           GuardedTopicRegistry guardedTopicRegistry,
+                                           int maxTasks) {
+        ExternalTaskClient client = ExternalTaskClient.create()
             .addInterceptor(new ServiceAuthProvider())
             .asyncResponseTimeout(eventProperties.getResponseTimeout())
             .maxTasks(maxTasks)
@@ -209,6 +212,8 @@ public class ExternalTaskListenerConfiguration {
                 .addResponseInterceptorLast(new NonJsonCamundaErrorResponseInterceptor())
                 .setRetryStrategy(new CamundaStaleConnectionRetryStrategy()))
             .build();
+        // records each topic and its handler so the hourly incident retry can find the guarded topics
+        return TopicRecordingExternalTaskClient.wrap(client, guardedTopicRegistry);
     }
 
     public class ServiceAuthProvider implements ClientRequestInterceptor {

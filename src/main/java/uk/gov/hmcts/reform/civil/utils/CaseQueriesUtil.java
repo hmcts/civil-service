@@ -188,9 +188,9 @@ public class CaseQueriesUtil {
     }
 
     public static boolean hasOldQueries(CaseData caseData) {
-        return nonNull(caseData.getQmApplicantSolicitorQueries())
+        return caseData != null && (nonNull(caseData.getQmApplicantSolicitorQueries())
             || nonNull(caseData.getQmRespondentSolicitor1Queries())
-            || nonNull(caseData.getQmRespondentSolicitor2Queries());
+            || nonNull(caseData.getQmRespondentSolicitor2Queries()));
     }
 
     public static void migrateAllQueries(CaseData caseData) {

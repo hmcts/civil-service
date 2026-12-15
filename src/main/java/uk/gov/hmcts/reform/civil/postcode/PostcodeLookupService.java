@@ -18,6 +18,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -41,6 +42,15 @@ public class PostcodeLookupService {
             || CountriesAllowed.WALES.name().equals(countryName.toUpperCase(Locale.UK))));
     }
 
+    public Optional<String> findCountryForPostcode(String postcode) {
+        try {
+            return Optional.ofNullable(fetchCountryFromPostCode(postcode.toUpperCase(Locale.UK)));
+        } catch (RuntimeException exception) {
+            LOG.warn("Postcode country unavailable; retaining the original RPA address");
+            return Optional.empty();
+        }
+    }
+
     private String fetchCountryFromPostCode(String postcode) {
         String countryName = null;
         String postcodeFromApilookup = null;
@@ -60,7 +70,7 @@ public class PostcodeLookupService {
             if (key == null || key.equals("")) {
                 throw new RuntimeException("Postcode API Key is null");
             }
-            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
             for (Map.Entry<String, String> entry : params.entrySet()) {
                 builder.queryParam(entry.getKey(), entry.getValue());
             }

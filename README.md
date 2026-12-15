@@ -7,12 +7,17 @@ Civil CCD Callback Service.
 
 - [StateFlow diagrams](#stateflow-diagrams)
 - [Scheduled jobs](#scheduled-jobs)
+- [Renovate PR alerts](#renovate-pr-alerts)
 - [Database schema diagram](#database-schema-diagram)
 - [Building and deploying application](#building-and-deploying-the-application)
 - [Pact or contract testing](#pact-or-contract-testing)
 - [Adding Git Conventions](#adding-git-conventions)
 - [Scheduler Framework](docs/scheduler-framework.md)
 - [Handler Decomposition](docs/handler-decomposition.md)
+
+## Renovate PR alerts
+
+The stalled Renovate alert skips any open Renovate PR labeled `slack-renovate-alert-off`. Add the label while a PR is waiting, then remove it when the PR should appear in future alerts. The label is available in all repositories scanned by the [alert workflow](.github/workflows/renovate-stalled-alert.yml). See [alerting details](docs/renovate-automerge.md#alerting).
 
 ## StateFlow diagrams
 
@@ -52,18 +57,23 @@ there is a freshness gap until it is merged. Civil maintainers should monitor th
 <details>
 <summary>Regeneration, verification, and automation setup</summary>
 
-Use Python 3.12. The generator and its tests use only the standard library. Place local checkouts of
-`civil-ccd-definition` and `civil-general-apps-ccd-definition` alongside this repository. For reproducible
-results, use the exact revisions recorded in `.github/email-docs-sources.json` (which can be inspected with
+Use Python 3.12. The generator and its tests use only the standard library. Place a local checkout of
+`civil-ccd-definition` alongside this repository. It holds both the Civil and the General Application
+definitions (`ccd-definition/generalapplication`). For reproducible results, use the exact revision
+recorded in `.github/email-docs-sources.json` (which can be inspected with
 `python3 -B scripts/email_docs.py refs`). Do not change a checkout containing unrelated work; a separate
 local snapshot of the recorded definition revision can also be supplied.
+
+Once `ccd-definition/SOURCE_OF_TRUTH` is in this repository, the definitions are read from the in-repo
+`ccd-definition/civil` and `ccd-definition/generalapplication` instead: no checkout is needed, the
+manifest is no longer read or recorded, and changes to those folders count as documentation inputs.
 
 Regenerate both committed documents with explicit local roots:
 
 ```bash
 python3 -B scripts/email_docs.py generate --mode write \
   --civil-root ../civil-ccd-definition/ccd-definition \
-  --ga-root ../civil-general-apps-ccd-definition/ga-ccd-definition
+  --ga-root ../civil-ccd-definition/ccd-definition/generalapplication
 ```
 
 Use `--mode sync` with the same arguments to check the files without modifying them. `--mode report`
@@ -73,8 +83,8 @@ still fail in every mode.
 The helper always uses `src/main/resources/camunda`, explicit CCD roots, and the catalogue's Notify service ID.
 It does not fetch inputs: ensure the supplied directories contain the recorded revisions and no local definition edits.
 
-To intentionally refresh the CCD revisions, first prepare the desired local checkouts, then run
-`python3 -B scripts/email_docs.py record --civil-checkout ../civil-ccd-definition --ga-checkout ../civil-general-apps-ccd-definition`
+To intentionally refresh the CCD revisions, first prepare the desired local checkout, then run
+`python3 -B scripts/email_docs.py record --civil-checkout ../civil-ccd-definition`
 and regenerate. Include the manifest and both documents together in the PR. This command deliberately records
 the selected revisions; the automated updater retains existing pins when unchanged documents still reproduce.
 
@@ -85,7 +95,7 @@ CCD event column contains the provided substring, e.g.
 python3 -B scripts/generate_email_notifications_table.py \
   --bpmn-root src/main/resources/camunda \
   --ccd-definition-root ../civil-ccd-definition/ccd-definition \
-  --ga-ccd-definition-root ../civil-general-apps-ccd-definition/ga-ccd-definition \
+  --ga-ccd-definition-root ../civil-ccd-definition/ccd-definition/generalapplication \
   --ccd-event DEFENDANT_RESPONSE_SPEC \
   --output /tmp/email-notifications-filtered.md \
   --html-output /tmp/email-notifications-filtered.html
@@ -191,10 +201,12 @@ The project defines a set of timer-driven Camunda and Spring schedulers that kee
 <!-- SCHEDULED_JOBS_TABLE_START -->
 | Job | Purpose | Scheduler Name | Camunda topic(s) | Schedule (cron, UTC) | When it runs |
 | --- | --- | --- | --- | --- | --- |
+| Breathing space lift pending scheduler | Lifts breathing space when a saved end date has been reached. |  | `BREATHING_SPACE_LIFT_PENDING` | `0 5 0 * * ?` | Daily at 00:05 |
 | Bundle creation scheduler | Builds bundles for eligible hearings each evening. | BundleCreation | `BUNDLE_CREATION_CHECK` | `0 0 21 * * ?` | Daily at 21:00 |
 | Decision outcome scheduler | Moves cases awaiting judicial decisions into the decision outcome workflow. | DecisionOutcome | `MOVE_TO_DECISION_OUTCOME` | `0 40 0 * * ?` | Daily at 00:40 |
 | Defendant response deadline check scheduler | Sweeps for defendants whose response deadline elapsed and triggers enforcement. | DefendantResponseDeadline | `DEFENDANT_RESPONSE_DEADLINE_CHECK` | `0 1 16 * * ?` | Daily at 16:01 |
 | Evidence upload scheduler | Prompts parties to upload evidence when deadlines are approaching. | EvidenceUpload | `EVIDENCE_UPLOAD_CHECK` | `0 30 17 * * ?` | Daily at 17:30 |
+| ExpiredDraftStoreScheduler | Deletes expired draft-store records in batches. | ExpiredDraftStore |  | `0 15 2 * * ?` | Daily at 02:15 |
 | Full admit pay immediately no payment scheduler | Escalates full-admit cases where an immediate payment was promised but not received. | FullAdmitPayImmediatelyNoPaymentFromDefendant | `FULL_ADMIT_PAY_IMMEDIATELY_NO_PAYMENT_CHECK` | `0 0 0 * * ?` | Daily at 00:00 |
 | GA doc upload notify scheduler | Sends notifications when GA supporting documents are uploaded. | GADocUploadNotifyScheduler | `GADocUploadNotifyScheduler` | `0 0 23 * * ?` | Daily at 23:00 |
 | GA order made scheduler | Publishes GA order-made events to downstream services each afternoon. | GAOrderMadeScheduler | `GAOrderMadeScheduler` | `0 15 16 * * ?` | Daily at 16:15 |
@@ -204,6 +216,7 @@ The project defines a set of timer-driven Camunda and Spring schedulers that kee
 | Hearing cvp link scheduler | Issues CVP/remote hearing links on a daily cadence. | HearingCvpLink | `HEARING_CVP_LINK` | `0 50 0 * * ?` | Daily at 00:50 |
 | Hearing fee check scheduler | Checks for unpaid hearing fees and raises the necessary follow-up tasks. | HearingFee | `HEARING_FEE_CHECK` | `0 0 0 * * ?` | Daily at 00:00 |
 | Incident retry scheduler | Retries failed external incident tasks each night. |  | `INCIDENT_RETRY_EVENT` | `0 1 23 * * ?` | Daily at 23:01 |
+| Incident retry scheduler (hourly, guarded topics) | Retries incidents on retry guarded topics raised in the last 70 minutes, hourly 06:00–21:00 UTC (07:00–22:00 UK time during BST). |  | `INCIDENT_RETRY_EVENT` | `0 0 6-21 * * ?` | Hourly at the top of the hour from 06:00–21:00 |
 | Judgement buffer scheduler | Processes default judgement requests once the judgement buffer period has expired. | JudgementBuffer | `JudgementBuffer` | `0 0 2 * * *` | Daily at 02:00 |
 | Manage Stay WA Task Scheduler | Maintains WA tasks for stayed cases so that no follow-up is missed. | ManageStayWATask | `MANAGE_STAY_WA_TASK_SCHEDULER` | `0 20 1 * * ?` | Daily at 01:20 |
 | Migrate cases scheduler | Reserved cycle to re-run large case migration batches. |  | `MIGRATE_CASES_EVENTS` | `R12/2080-01-01T00:00:00Z/P1M` | Monthly during 2080 at 00:00 UTC |

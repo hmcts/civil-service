@@ -11,7 +11,7 @@ import org.json.JSONException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @Import({HearingsService.class})
-@PactTestFor(providerName = "fis_hmc_api")
+@PactTestFor(providerName = "hmcHearingServiceProvider")
 @MockServerConfig(hostInterface = "localhost", port = "8991")
 @TestPropertySource(properties = {
     "hmc.api.url=http://localhost:8991",
@@ -58,7 +58,7 @@ public class HearingsApiConsumerTest extends BaseContractTest {
     @Autowired
     private HearingsService hearingsService;
 
-    @MockBean
+    @MockitoBean
     private AuthTokenGenerator authTokenGenerator;
 
     @BeforeEach
@@ -192,7 +192,7 @@ public class HearingsApiConsumerTest extends BaseContractTest {
             getPartiesNotifiedPayload()
         );
 
-        assertThat(response.getStatusCodeValue()).isEqualTo(HttpStatus.SC_OK);
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.SC_OK);
     }
 
     @Test

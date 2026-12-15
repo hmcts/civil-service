@@ -18,6 +18,8 @@ import java.util.Map;
  */
 public abstract class CivilEmailDTOGenerator extends EmailDTOGenerator<CaseData> implements NotificationData {
 
+    // Field injection avoids threading this helper through every @RequiredArgsConstructor subclass.
+    @SuppressWarnings("java:S6813")
     @Autowired
     protected TemplateCommonPropertiesHelper templateCommonPropertiesHelper;
 
@@ -25,6 +27,9 @@ public abstract class CivilEmailDTOGenerator extends EmailDTOGenerator<CaseData>
     public Map<String, String> addProperties(CaseData caseData) {
         HashMap<String, String> properties = new HashMap<>();
         templateCommonPropertiesHelper.addBaseProperties(caseData, properties);
+        if (isLipRecipient()) {
+            templateCommonPropertiesHelper.addLipClaimantVDefendant(caseData, properties);
+        }
         templateCommonPropertiesHelper.addCommonFooterSignature(properties);
         templateCommonPropertiesHelper.addCnbcContact(caseData, properties);
         templateCommonPropertiesHelper.addSpecAndUnspecContact(caseData, properties);
@@ -32,6 +37,10 @@ public abstract class CivilEmailDTOGenerator extends EmailDTOGenerator<CaseData>
         templateCommonPropertiesHelper.addLipContact(caseData, properties);
         templateCommonPropertiesHelper.addLipContactWelsh(caseData, properties);
         return properties;
+    }
+
+    protected boolean isLipRecipient() {
+        return false;
     }
 
     @Override

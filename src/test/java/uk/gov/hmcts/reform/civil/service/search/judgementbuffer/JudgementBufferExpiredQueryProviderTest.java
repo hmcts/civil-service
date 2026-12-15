@@ -16,23 +16,24 @@ import uk.gov.hmcts.reform.civil.service.search.calculator.SearchDateTimeCalcula
 import uk.gov.hmcts.reform.civil.service.search.common.CommonQueryConstructs;
 import uk.gov.hmcts.reform.civil.testutils.ObjectMapperFactory;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZonedDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.reform.civil.helpers.LocalDateTimeHelper.LOCAL_ZONE;
 
 @ExtendWith(MockitoExtension.class)
 class JudgementBufferExpiredQueryProviderTest {
 
+    // Monday 6 July 2026 is in British Summer Time
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 7, 6, 10, 0);
-    private static final ZonedDateTime ZONED_NOW = NOW.atZone(LOCAL_ZONE);
-    private static final ZonedDateTime TIME_MINUS_48_WORKING_HOURS =
-        LocalDateTime.of(2026, 7, 2, 10, 0).atZone(LOCAL_ZONE);
-    private static final long JUDGEMENT_BUFFER_WORKING_HOURS = 48L;
+    private static final LocalDate RUN_DATE = LocalDate.of(2026, 7, 6);
+    // 3rd most recent working day on or before Mon 6 Jul is Thu 2 Jul, so requests up to Wed 1 Jul are released
+    private static final LocalDate CUTOFF_DATE = LocalDate.of(2026, 7, 1);
+    private static final String EXCLUSIVE_UPPER_BOUND = "2026-07-02T00:00:00";
+    private static final int JUDGEMENT_BUFFER_WORKING_DAYS = 3;
+    private static final String RANGE_POINTER = "/query/bool/should/0/bool/must/0/range/data.joDJCreatedDate";
 
     private final ObjectMapper objectMapper = ObjectMapperFactory.instance();
 
@@ -51,7 +52,7 @@ class JudgementBufferExpiredQueryProviderTest {
     @BeforeEach
     void setUp() {
         when(time.now()).thenReturn(NOW);
-        when(dateTimeCalculator.minusWorkingHours(eq(ZONED_NOW), eq(JUDGEMENT_BUFFER_WORKING_HOURS))).thenReturn(TIME_MINUS_48_WORKING_HOURS);
+        when(dateTimeCalculator.latestRequestDateReleasableOn(RUN_DATE, JUDGEMENT_BUFFER_WORKING_DAYS)).thenReturn(CUTOFF_DATE);
     }
 
     @Test
@@ -75,10 +76,25 @@ class JudgementBufferExpiredQueryProviderTest {
         assertThat(json.get("sort").get(0).get("reference.keyword").asText()).isEqualTo("asc");
 
         assertThat(json.toString()).contains("data.joDJCreatedDate");
-        assertThat(json.toString()).contains("2026-07-02T10:00:00");
         assertThat(json.toString()).contains("JUDGMENT_REQUESTED");
 
-        verify(dateTimeCalculator).minusWorkingHours(ZONED_NOW, JUDGEMENT_BUFFER_WORKING_HOURS);
+        verify(dateTimeCalculator).latestRequestDateReleasableOn(RUN_DATE, JUDGEMENT_BUFFER_WORKING_DAYS);
+    }
+
+    @Test
+    void shouldSelectCasesBeforeMidnightAfterCutoffDay() throws Exception {
+        // When
+        PaginatedQuery query = provider.getPaginatedQuery(PageToken.initial(), 50);
+
+        // Then
+        JsonNode json = objectMapper.readTree(query.getJsonString(objectMapper));
+        JsonNode range = json.at(RANGE_POINTER);
+
+        assertThat(range.isMissingNode()).isFalse();
+        assertThat(range.has("lte")).isFalse();
+        assertThat(range.toString()).contains(EXCLUSIVE_UPPER_BOUND);
+        assertThat(range.get("lt").asText()).isEqualTo(EXCLUSIVE_UPPER_BOUND);
+        assertThat(json.toString()).doesNotContain("02:00:00");
     }
 
     @Test
@@ -98,6 +114,6 @@ class JudgementBufferExpiredQueryProviderTest {
         assertThat(json.get("search_after").get(0).asText()).isEqualTo("12345");
         assertThat(json.get("sort").get(0).get("reference.keyword").asText()).isEqualTo("asc");
 
-        verify(dateTimeCalculator).minusWorkingHours(ZONED_NOW, JUDGEMENT_BUFFER_WORKING_HOURS);
+        verify(dateTimeCalculator).latestRequestDateReleasableOn(RUN_DATE, JUDGEMENT_BUFFER_WORKING_DAYS);
     }
 }

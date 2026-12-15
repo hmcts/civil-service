@@ -7,7 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
@@ -42,6 +42,7 @@ import uk.gov.hmcts.reform.civil.model.judgmentonline.PaymentPlanSelection;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardMapperTestConfiguration;
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotificationsParamsMapper;
+import uk.gov.hmcts.reform.civil.service.docmosis.BilingualOrderDocumentService;
 import uk.gov.hmcts.reform.civil.utils.ClaimantResponseUtils;
 import uk.gov.hmcts.reform.civil.utils.DateUtils;
 
@@ -75,10 +76,10 @@ public class DashboardNotificationsParamsMapperTest {
 
     private CaseData caseData;
 
-    @MockBean
+    @MockitoBean
     private FeatureToggleService featureToggleService;
 
-    @MockBean
+    @MockitoBean
     private ClaimantResponseUtils claimantResponseUtils;
 
     @Autowired
@@ -572,9 +573,13 @@ public class DashboardNotificationsParamsMapperTest {
         "CREATE_DASHBOARD_NOTIFICATION_FINAL_ORDER_CLAIMANT",
         "CREATE_DASHBOARD_NOTIFICATION_FINAL_ORDER_DEFENDANT"
     })
-    void shouldNotMapOrderDocument_whenWelshEnabledAndBilingual(CaseEvent caseEvent) {
+    void shouldNotMapOrderDocument_whenWelshEnabledAndWelshPartyWithoutTranslatedOrder(CaseEvent caseEvent) {
+        // OCCC-827: Welsh party waits for CY / bilingual doc — EN-only must not open.
         when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(true);
         caseData.setClaimantBilingualLanguagePreference(Language.WELSH.toString());
+        caseData.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse()
+                .setRespondent1ResponseLanguage(Language.WELSH.toString())));
 
         List<Element<CaseDocument>> finalCaseDocuments = new ArrayList<>();
         finalCaseDocuments.add(element(generateOrder(JUDGE_FINAL_ORDER)));
@@ -583,6 +588,51 @@ public class DashboardNotificationsParamsMapperTest {
         Map<String, Object> result = mapper.mapCaseDataToParams(caseData, caseEvent);
 
         assertThat(result).doesNotContainKey("orderDocument");
+    }
+
+    @Test
+    void shouldMapTranslatedFinalOrder_whenWelshEnabledAndWelshClaimant() {
+        when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(true);
+        caseData.setClaimantBilingualLanguagePreference(Language.WELSH.toString());
+
+        CaseDocument translated = generateOrder(DocumentType.FINAL_ORDER_TRANSLATED_DOCUMENT);
+        translated.getDocumentLink().setDocumentBinaryUrl("welsh-binary-url");
+        List<Element<CaseDocument>> finalCaseDocuments = new ArrayList<>();
+        finalCaseDocuments.add(element(generateOrder(JUDGE_FINAL_ORDER)));
+        finalCaseDocuments.add(element(translated));
+        caseData.setFinalOrderDocumentCollection(finalCaseDocuments);
+
+        Map<String, Object> result = mapper.mapCaseDataToParams(
+            caseData, CaseEvent.CREATE_DASHBOARD_NOTIFICATION_FINAL_ORDER_CLAIMANT);
+
+        assertThat(result).extracting("orderDocument").isEqualTo("welsh-binary-url");
+    }
+
+    @Test
+    void shouldMapBilingualFinalOrder_whenWelshEnabledAndBothPreference() {
+        when(featureToggleService.isWelshEnabledForMainCase()).thenReturn(true);
+        caseData.setClaimantBilingualLanguagePreference(Language.BOTH.toString());
+
+        // BOTH resolve matches bilingual docs tagged with the current EN+CY source pair (OCCC-827).
+        CaseDocument english = generateOrder(JUDGE_FINAL_ORDER);
+        english.getDocumentLink().setDocumentBinaryUrl("http://dm/documents/en-order/binary");
+        CaseDocument translated = generateOrder(DocumentType.FINAL_ORDER_TRANSLATED_DOCUMENT);
+        translated.getDocumentLink().setDocumentBinaryUrl("http://dm/documents/cy-order/binary");
+        CaseDocument bilingual = generateOrder(DocumentType.FINAL_ORDER_BILINGUAL_DOCUMENT);
+        bilingual.getDocumentLink().setDocumentBinaryUrl("bilingual-binary-url");
+        bilingual.setDocumentName(BilingualOrderDocumentService.taggedDocumentName(
+            "Bilingual_final_order.pdf", english, translated));
+
+        List<Element<CaseDocument>> finalCaseDocuments = new ArrayList<>();
+        finalCaseDocuments.add(element(english));
+        finalCaseDocuments.add(element(translated));
+        finalCaseDocuments.add(element(bilingual));
+        caseData.setFinalOrderDocumentCollection(finalCaseDocuments);
+
+        Map<String, Object> result = mapper.mapCaseDataToParams(
+            caseData, CaseEvent.CREATE_DASHBOARD_NOTIFICATION_FINAL_ORDER_CLAIMANT);
+
+        assertThat(result).extracting("orderDocument").isEqualTo("bilingual-binary-url");
     }
 
     @ParameterizedTest

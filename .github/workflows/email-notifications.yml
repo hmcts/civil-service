@@ -22,7 +22,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Determine verification policy
         id: policy
         env:
@@ -44,7 +44,7 @@ jobs:
         if: steps.policy.outputs.mode != 'skip'
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
       - name: Test documentation PR lifecycle
         if: steps.policy.outputs.mode != 'skip'
         run: node --test .github/scripts/*email-docs*.test.cjs
