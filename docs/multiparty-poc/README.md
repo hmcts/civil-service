@@ -118,6 +118,21 @@ PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node docs/multiparty-poc/e
 node docs/multiparty-poc/e2e/walkthrough-http.cjs
 ```
 
+### Demo video
+
+[videos/journey.ts](videos/journey.ts) records a captioned video of the journeys with the workspace's journey-video
+recorder (`/cft-journey-video`), from stories written from the sub-tasks' acceptance criteria
+([videos/stories](videos/stories)). With the stack up, save the seeded cases once, then record from the cft-workspace
+root; each recording restores the cases first, so it can be run again without restarting the stack:
+
+```bash
+docs/multiparty-poc/e2e/seeded-cases-snapshot.sh save   # in this repo, once after a fresh start
+scripts/journey-video/record <path to this repo>/docs/multiparty-poc/videos/journey.ts --out <dir>
+```
+
+The recording moves the response deadlines still running to 14 days from the day it is recorded, as the seeded ones are
+fixed dates.
+
 ### What running it on the stack found
 
 Each of these passed the unit tests and failed against the real stack, and is fixed on this branch:
