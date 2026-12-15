@@ -82,22 +82,6 @@ public class DraftStoreTransactionService {
         return deleted;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int updateExpiresAtInNewTransaction(UUID draftId,
-                                               String userId,
-                                               DraftType draftType,
-                                               OffsetDateTime expiresAt,
-                                               OffsetDateTime updatedAt) {
-        Objects.requireNonNull(draftId, DRAFT_ID_NOT_NULL);
-        Objects.requireNonNull(userId, USER_ID_NOT_NULL);
-        Objects.requireNonNull(draftType, DRAFT_TYPE_NOT_NULL);
-        Objects.requireNonNull(expiresAt, "expiresAt must not be null");
-        Objects.requireNonNull(updatedAt, UPDATED_AT_NOT_NULL);
-        entityManager.joinTransaction();
-        log.info("Updating expiresAt for draft type={} draftId={}", draftType, draftId);
-        return draftStoreRepository.updateExpiresAt(draftId, userId, draftType, expiresAt, updatedAt);
-    }
-
     /**
      * Atomically claims a blank draft for the given submission ID. Returns 1 when this caller
      * won the claim and may proceed to CCD create; 0 when another submission already claimed

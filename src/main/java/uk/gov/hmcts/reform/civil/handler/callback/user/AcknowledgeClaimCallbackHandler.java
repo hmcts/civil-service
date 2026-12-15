@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
 import uk.gov.hmcts.reform.civil.enums.CaseRole;
 import uk.gov.hmcts.reform.civil.enums.MultiPartyScenario;
+import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.SolicitorReferences;
@@ -65,6 +66,8 @@ public class AcknowledgeClaimCallbackHandler extends CallbackHandler {
         + "%n%n[Download the Acknowledgement of Claim form](%s)";
     public static final String ERROR_DEFENDANT_RESPONSE_SUBMITTED =
         "Defendant acknowledgement has already been recorded";
+    public static final String ERROR_RESPONSE_INTENTION_MISSING =
+        "Select how %s intends to respond to the claim%s";
 
     private final ExitSurveyContentService exitSurveyContentService;
     private final DateOfBirthValidator dateOfBirthValidator;
@@ -143,6 +146,16 @@ public class AcknowledgeClaimCallbackHandler extends CallbackHandler {
 
     private CallbackResponse setNewResponseDeadline(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
+        MultiPartyScenario multiPartyScenario = getMultiPartyScenario(caseData);
+        boolean isRespondent2Solicitor = solicitorRepresentsRespondent2Only(callbackParams);
+
+        List<String> errors = validateResponseIntentions(caseData, multiPartyScenario, isRespondent2Solicitor);
+        if (!errors.isEmpty()) {
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(errors)
+                .build();
+        }
+
         UserInfo userInfo = getAuthenticatedUserInfo(callbackParams);
 
         applyCopiedRespondentAddresses(caseData);
@@ -154,9 +167,6 @@ public class AcknowledgeClaimCallbackHandler extends CallbackHandler {
         LocalDateTime respondent2NewDeadline = ofNullable(caseData.getRespondent2ResponseDeadline())
             .map(deadlinesCalculator::plus14DaysDeadline)
             .orElse(null);
-
-        MultiPartyScenario multiPartyScenario = getMultiPartyScenario(caseData);
-        boolean isRespondent2Solicitor = solicitorRepresentsRespondent2Only(callbackParams);
 
         // Each scenario owns a different acknowledgement/deadline update path.
         // Keep this switch aligned with getMultiPartyScenario(...) values to avoid partial updates.
@@ -174,6 +184,44 @@ public class AcknowledgeClaimCallbackHandler extends CallbackHandler {
         return AboutToStartOrSubmitCallbackResponse.builder()
             .data(caseData.toMap(objectMapper))
             .build();
+    }
+
+    /**
+     * The ResponseIntention page is the only place the intention is mandatory, so an event restarted on a
+     * later page can reach submit without it. Require the intentions that page would have asked for,
+     * matching its field show conditions, so the acknowledgement document, email and robotics steps have them.
+     */
+    private List<String> validateResponseIntentions(CaseData caseData,
+                                                    MultiPartyScenario multiPartyScenario,
+                                                    boolean isRespondent2Solicitor) {
+        List<String> errors = new ArrayList<>();
+        switch (multiPartyScenario) {
+            case ONE_V_TWO_ONE_LEGAL_REP -> {
+                requireIntention(caseData.getRespondent1ClaimResponseIntentionType(), "Defendant 1", "", errors);
+                requireIntention(caseData.getRespondent2ClaimResponseIntentionType(), "Defendant 2", "", errors);
+            }
+            case ONE_V_TWO_TWO_LEGAL_REP -> requireIntention(
+                isRespondent2Solicitor
+                    ? caseData.getRespondent2ClaimResponseIntentionType()
+                    : caseData.getRespondent1ClaimResponseIntentionType(),
+                "the defendant", "", errors
+            );
+            case TWO_V_ONE -> {
+                requireIntention(caseData.getRespondent1ClaimResponseIntentionType(),
+                                 "the defendant", " against Claimant 1", errors);
+                requireIntention(caseData.getRespondent1ClaimResponseIntentionTypeApplicant2(),
+                                 "the defendant", " against Claimant 2", errors);
+            }
+            default -> requireIntention(caseData.getRespondent1ClaimResponseIntentionType(),
+                                        "the defendant", "", errors);
+        }
+        return errors;
+    }
+
+    private void requireIntention(ResponseIntention intention, String party, String against, List<String> errors) {
+        if (intention == null) {
+            errors.add(format(ERROR_RESPONSE_INTENTION_MISSING, party, against));
+        }
     }
 
     private SubmittedCallbackResponse buildConfirmation(CallbackParams callbackParams) {
