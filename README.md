@@ -7,12 +7,17 @@ Civil CCD Callback Service.
 
 - [StateFlow diagrams](#stateflow-diagrams)
 - [Scheduled jobs](#scheduled-jobs)
+- [Renovate PR alerts](#renovate-pr-alerts)
 - [Database schema diagram](#database-schema-diagram)
 - [Building and deploying application](#building-and-deploying-the-application)
 - [Pact or contract testing](#pact-or-contract-testing)
 - [Adding Git Conventions](#adding-git-conventions)
 - [Scheduler Framework](docs/scheduler-framework.md)
 - [Handler Decomposition](docs/handler-decomposition.md)
+
+## Renovate PR alerts
+
+The stalled Renovate alert skips any open Renovate PR labeled `slack-renovate-alert-off`. Add the label while a PR is waiting, then remove it when the PR should appear in future alerts. The label is available in all repositories scanned by the [alert workflow](.github/workflows/renovate-stalled-alert.yml). See [alerting details](docs/renovate-automerge.md#alerting).
 
 ## StateFlow diagrams
 
