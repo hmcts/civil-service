@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.enums.CaseCategory;
 import uk.gov.hmcts.reform.civil.enums.MultiPartyScenario;
+import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.robotics.Event;
 import uk.gov.hmcts.reform.civil.model.robotics.EventDetails;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.civil.service.robotics.support.RoboticsEventSupport.createEvent;
@@ -142,14 +144,22 @@ public class AcknowledgementOfServiceStrategy implements EventHistoryStrategy {
             return List.of();
         }
 
+        ResponseIntention intention = Optional.ofNullable(caseData.getRespondent1ClaimResponseIntentionType())
+                .orElse(caseData.getRespondent1ClaimResponseIntentionTypeApplicant2());
+        if (intention == null) {
+            log.warn(
+                    "Skipping acknowledgement of service robotics event for caseId {}: no response intention",
+                    caseData.getCcdCaseReference());
+            return List.of();
+        }
+
         return List.of(
                 buildAosEvent(
                         builder,
-                        caseData,
+                        dateAcknowledge,
                         true,
-                        String.format(
-                                "responseIntention: %s",
-                                caseData.getRespondent1ClaimResponseIntentionType().getLabel())));
+                        String.format("responseIntention: %s", intention.getLabel()),
+                        intention.getLabel()));
     }
 
     private Event buildAosEvent(
@@ -158,18 +168,22 @@ public class AcknowledgementOfServiceStrategy implements EventHistoryStrategy {
                 isRespondent1
                         ? caseData.getRespondent1AcknowledgeNotificationDate()
                         : caseData.getRespondent2AcknowledgeNotificationDate();
+        String intention =
+                isRespondent1
+                        ? evaluateRespondent1IntentionType(caseData)
+                        : evaluateRespondent2IntentionType(caseData);
+        return buildAosEvent(builder, date, isRespondent1, text, intention);
+    }
 
+    private Event buildAosEvent(
+            EventHistory builder, LocalDateTime date, boolean isRespondent1, String text, String intention) {
         return createEvent(
                 sequenceGenerator.nextSequence(builder),
                 AOS_EVENT_CODE,
                 date,
                 isRespondent1 ? "002" : "003",
                 text,
-                new EventDetails()
-                        .setResponseIntention(
-                                isRespondent1
-                                        ? evaluateRespondent1IntentionType(caseData)
-                                        : evaluateRespondent2IntentionType(caseData)));
+                new EventDetails().setResponseIntention(intention));
     }
 
     private Event buildSpecAosEvent(EventHistory builder, LocalDateTime dateAcknowledge) {
