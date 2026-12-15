@@ -1,0 +1,73 @@
+{
+  "disclosureSelectionEvidence": [
+    "DISCLOSURE_LIST"
+  ],
+  "witnessSelectionEvidence": [
+    "WITNESS_SUMMARY"
+  ],
+  "expertSelectionEvidence": [
+    "JOINT_STATEMENT"
+  ],
+  "trialSelectionEvidence": [
+    "DOCUMENTARY"
+  ],
+  "documentDisclosureList": [
+    {
+      "id": "d23f04ba-4f9e-475e-8ecd-67885c3c912b",
+      "value": {
+        "documentUpload": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:00"
+      }
+    }
+  ],
+  "documentWitnessSummary": [
+    {
+      "id": "2005762a-25d7-42da-996b-468c24618e79",
+      "value": {
+        "witnessOptionName": "ClaimantWitness1 Witness",
+        "witnessOptionUploadDate": "${today+0}",
+        "witnessOptionDocument": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:00"
+      }
+    }
+  ],
+  "documentJointStatement": [
+    {
+      "id": "3c3812da-4d23-4a3b-9acf-b4151367735a",
+      "value": {
+        "expertOptionName": "ClaimantExpert1 Expert",
+        "expertOptionExpertises": "Field of expertise - claimantExpert1",
+        "expertOptionUploadDate": "${today+0}",
+        "expertDocument": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:00"
+      }
+    }
+  ],
+  "documentEvidenceForTrial": [
+    {
+      "id": "e5cfb58a-d34c-4b57-8270-24bf24e17543",
+      "value": {
+        "typeOfDocument": "images etc",
+        "documentIssuedDate": "${today+0}",
+        "documentUpload": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        },
+        "createdDatetime": "${today+0}T10:53:00"
+      }
+    }
+  ]
+}

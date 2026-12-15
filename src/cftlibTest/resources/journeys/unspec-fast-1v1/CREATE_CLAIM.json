@@ -1,0 +1,155 @@
+{
+  "applicant1OrganisationPolicy": {
+    "OrgPolicyCaseAssignedRole": "[APPLICANTSOLICITORONE]",
+    "PrepopulateToUsersOrganisation": "YES",
+    "Organisation": {
+      "OrganisationID": "Q1KOKP2"
+    },
+    "OrgPolicyReference": "Claimant policy reference"
+  },
+  "respondent1OrganisationPolicy": {
+    "OrgPolicyCaseAssignedRole": "[RESPONDENTSOLICITORONE]",
+    "OrgPolicyReference": "Defendant policy reference",
+    "Organisation": {
+      "OrganisationID": "79ZRSOU"
+    }
+  },
+  "solicitorReferences": {
+    "applicantSolicitor1Reference": "Claimant Solicitor Reference",
+    "respondentSolicitor1Reference": "Defendant Solicitor Reference"
+  },
+  "courtLocation": {
+    "applicantPreferredCourtLocationList": {
+      "list_items": [
+        {
+          "code": "ad609336-4a20-44ee-983d-1231d17d165e",
+          "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+        }
+      ],
+      "value": {
+        "code": "c2bc658d-f5f1-44e9-8fd6-b1bbc2dee854",
+        "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+      }
+    }
+  },
+  "applicant1DQRemoteHearing": {
+    "remoteHearingRequested": "Yes",
+    "reasonForRemoteHearing": "No reason"
+  },
+  "applicant1": {
+    "type": "INDIVIDUAL",
+    "partyEmail": "claimant1@individual.com",
+    "partyPhone": "07123456789",
+    "primaryAddress": {
+      "AddressLine1": "Flat 12 - claimant1",
+      "AddressLine2": "House 15 - 17 - claimant1",
+      "AddressLine3": "Street - claimant1",
+      "PostTown": "Town - claimant1",
+      "County": "County - claimant1",
+      "Country": "Country - claimant1",
+      "PostCode": "W1A 1AA"
+    },
+    "individualTitle": "Mx",
+    "individualFirstName": "Claimant1",
+    "individualLastName": "Individual",
+    "individualDateOfBirth": "1980-05-24",
+    "partyName": "Mx Claimant1 Individual",
+    "partyTypeDisplayValue": "Individual"
+  },
+  "applicant1LitigationFriendRequired": "Yes",
+  "applicant1LitigationFriend": {
+    "firstName": "Claimant1LitigationFriend",
+    "lastName": "Litigation",
+    "emailAddress": "claimant1LitigationFriend@litigants.com",
+    "phoneNumber": "07984234567",
+    "hasSameAddressAsLitigant": "No",
+    "primaryAddress": {
+      "AddressLine1": "Flat 12 - claimant1LitigationFriend",
+      "AddressLine2": "House 15 - 17 - claimant1LitigationFriend",
+      "AddressLine3": "Street - claimant1LitigationFriend",
+      "PostTown": "Town - claimant1LitigationFriend",
+      "County": "County - claimant1LitigationFriend",
+      "Country": "Country - claimant1LitigationFriend",
+      "PostCode": "CF10 1EP"
+    },
+    "certificateOfSuitability": [
+      {
+        "value": {
+          "document": {
+            "document_url": "${document}",
+            "document_binary_url": "${document}/binary",
+            "document_filename": "TestFile.pdf"
+          }
+        },
+        "id": "dd9a595f-2e8b-41dc-862b-b4a934fc0f4f"
+      }
+    ]
+  },
+  "applicantSolicitor1CheckEmail": {
+    "email": "hmcts.civil+organisation.1.solicitor.1@gmail.com",
+    "correct": "No"
+  },
+  "applicantSolicitor1UserDetails": {
+    "email": "hmcts.civil+organisation.1.solicitor.1@gmail.com"
+  },
+  "applicantSolicitor1ServiceAddressRequired": "Yes",
+  "applicantSolicitor1ServiceAddress": {
+    "AddressLine1": "Flat 12 - claimantSolicitor1",
+    "AddressLine2": "House 15 - 17 - claimantSolicitor1",
+    "AddressLine3": "Street - claimantSolicitor1",
+    "PostTown": "Town - claimantSolicitor1",
+    "County": "County - claimantSolicitor1",
+    "Country": "Country - claimantSolicitor1",
+    "PostCode": "SW1A 1AA"
+  },
+  "addApplicant2": "No",
+  "respondent1": {
+    "type": "INDIVIDUAL",
+    "partyEmail": "defendant1@individual.com",
+    "partyPhone": "07853654321",
+    "primaryAddress": {
+      "AddressLine1": "Flat 12 - defendant1",
+      "AddressLine2": "House 15 - 17 - defendant1",
+      "AddressLine3": "Street - defendant1",
+      "PostTown": "Town - defendant1",
+      "County": "County - defendant1",
+      "Country": "Country - defendant1",
+      "PostCode": "M1 1AE"
+    },
+    "individualTitle": "Mx",
+    "individualFirstName": "Defendant1",
+    "individualLastName": "Individual",
+    "individualDateOfBirth": "1984-01-30",
+    "partyName": "Mx Defendant1 Individual",
+    "partyTypeDisplayValue": "Individual"
+  },
+  "respondent1Represented": "Yes",
+  "respondentSolicitor1ServiceAddressRequired": "Yes",
+  "respondentSolicitor1ServiceAddress": {
+    "AddressLine1": "Flat 12 - defendantSolicitor1",
+    "AddressLine2": "House 15 - 17 - defendantSolicitor1",
+    "AddressLine3": "Street - defendantSolicitor1",
+    "PostTown": "Town - defendantSolicitor1",
+    "County": "County - defendantSolicitor1",
+    "Country": "Country - defendantSolicitor1",
+    "PostCode": "EX1 1JG"
+  },
+  "respondentSolicitor1EmailAddress": "hmcts.civil+organisation.2.solicitor.1@gmail.com",
+  "addRespondent2": "No",
+  "claimTypeUnSpec": "PERSONAL_INJURY",
+  "personalInjuryType": "ROAD_ACCIDENT",
+  "detailsOfClaim": "Test details of claim",
+  "uploadParticularsOfClaim": "No",
+  "claimValue": {
+    "statementOfValueInPennies": "1100000"
+  },
+  "claimFee": {
+    "calculatedAmountInPence": "55000",
+    "code": "FEE0209",
+    "version": "3"
+  },
+  "uiStatementOfTruth": {
+    "name": "Claimant Solicitor",
+    "role": "Solicitor"
+  }
+}

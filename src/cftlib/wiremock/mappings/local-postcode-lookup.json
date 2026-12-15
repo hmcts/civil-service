@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/search/names/v1/find"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"results\": [{\"GAZETTEER_ENTRY\": {\"NAME1\": \"{{regexExtract request.query.query '^[A-Za-z0-9]+'}}\", \"LOCAL_TYPE\": \"Postcode\", \"COUNTRY\": \"England\"}}]}",
+    "transformers": [
+      "response-template"
+    ]
+  }
+}

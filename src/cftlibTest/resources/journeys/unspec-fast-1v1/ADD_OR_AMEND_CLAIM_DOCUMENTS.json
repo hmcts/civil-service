@@ -1,0 +1,14 @@
+{
+  "servedDocumentFiles": {
+    "particularsOfClaimDocument": [
+      {
+        "id": "1ba71675-14f9-403a-9c31-b33191c18965",
+        "value": {
+          "document_url": "${document}",
+          "document_binary_url": "${document}/binary",
+          "document_filename": "TestFile.pdf"
+        }
+      }
+    ]
+  }
+}

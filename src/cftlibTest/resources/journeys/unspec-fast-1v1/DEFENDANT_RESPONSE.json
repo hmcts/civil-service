@@ -1,0 +1,168 @@
+{
+  "respondent1DQRequestedCourt": {
+    "otherPartyPreferredSite": "372 Central London County Court",
+    "responseCourtLocations": {
+      "list_items": [
+        {
+          "code": "42b59c0e-fa3d-4223-9366-ec7d7ed80b8c",
+          "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+        }
+      ],
+      "value": {
+        "code": "42b59c0e-fa3d-4223-9366-ec7d7ed80b8c",
+        "label": "Central London County Court - Thomas More Building, Royal Courts of Justice, Strand, London - WC2A 2LL"
+      }
+    },
+    "reasonForHearingAtSpecificCourt": "Reason for preferred court - defendantSolicitor1"
+  },
+  "respondent1": {
+    "partyID": "1fe6a4b4-56b5-4b",
+    "type": "INDIVIDUAL",
+    "individualTitle": "Mx",
+    "individualFirstName": "Defendant1",
+    "individualLastName": "Individual",
+    "individualDateOfBirth": "1984-01-30",
+    "primaryAddress": {
+      "AddressLine1": "Flat 12 - defendant1",
+      "AddressLine2": "House 15 - 17 - defendant1",
+      "AddressLine3": "Street - defendant1",
+      "PostTown": "Town - defendant1",
+      "County": "County - defendant1",
+      "Country": "Country - defendant1",
+      "PostCode": "M1 1AE"
+    },
+    "partyName": "Mx Defendant1 Individual",
+    "partyTypeDisplayValue": "Individual",
+    "partyEmail": "defendant1@individual.com",
+    "partyPhone": "07853654321",
+    "flags": {
+      "partyName": "Mx Defendant1 Individual",
+      "roleOnCase": "Defendant 1"
+    }
+  },
+  "respondent1ClaimResponseType": "FULL_DEFENCE",
+  "respondent1ClaimResponseDocument": {
+    "file": {
+      "document_url": "${document}",
+      "document_binary_url": "${document}/binary",
+      "document_filename": "TestFile.pdf"
+    }
+  },
+  "respondent1DQFileDirectionsQuestionnaire": {
+    "explainedToClient": [
+      "CONFIRM"
+    ],
+    "oneMonthStayRequested": "No",
+    "reactionProtocolCompliedWith": "No",
+    "reactionProtocolNotCompliedWithReason": "No explanation - defendantSolicitor1"
+  },
+  "respondent1DQFixedRecoverableCosts": {
+    "isSubjectToFixedRecoverableCostRegime": "Yes",
+    "band": "BAND_2",
+    "complexityBandingAgreed": "No",
+    "reasons": "No explanation - defendantSolicitor1"
+  },
+  "respondent1DQDisclosureOfNonElectronicDocuments": {
+    "directionsForDisclosureProposed": "Yes",
+    "standardDirectionsRequired": "No",
+    "bespokeDirections": "No directions required - defendantSolicitor1"
+  },
+  "respondent1DQExperts": {
+    "expertRequired": "Yes",
+    "expertReportsSent": "NOT_OBTAINED",
+    "jointExpertSuitable": "Yes",
+    "details": [
+      {
+        "id": "0a6890cd-44e3-48f2-aafe-f7d1908d89e1",
+        "value": {
+          "firstName": "Defendant1Expert1",
+          "lastName": "Expert",
+          "emailAddress": "defendant1Expert1@experts.com",
+          "phoneNumber": "07311987654",
+          "fieldOfExpertise": "Field of expertise - defendant1Expert1",
+          "whyRequired": "Reason required - defendant1Expert1",
+          "estimatedCost": "762"
+        }
+      },
+      {
+        "id": "ab7faefe-8f51-4436-8bf3-4086c8ff0c79",
+        "value": {
+          "firstName": "Defendant1Expert2",
+          "lastName": "Expert",
+          "emailAddress": "defendant1Expert2@experts.com",
+          "phoneNumber": "07615876543",
+          "fieldOfExpertise": "Field of expertise - defendant1Expert2",
+          "whyRequired": "Reason required - defendant1Expert2",
+          "estimatedCost": "231"
+        }
+      }
+    ]
+  },
+  "respondent1DQWitnesses": {
+    "witnessesToAppear": "Yes",
+    "details": [
+      {
+        "id": "dadce776-4367-4823-a7b9-ff5979ef04af",
+        "value": {
+          "firstName": "Defendant1Witness1",
+          "lastName": "Witness",
+          "phoneNumber": "07865432109",
+          "emailAddress": "defendant1Witness1@witnesses.com",
+          "reasonForWitness": "Reason for witness - defendant1Witness1"
+        }
+      },
+      {
+        "id": "9669aa72-5641-44a5-ae2b-950dad718f30",
+        "value": {
+          "firstName": "Defendant1Witness2",
+          "lastName": "Witness",
+          "phoneNumber": "07713659876",
+          "emailAddress": "defendant1Witness2@witnesses.com",
+          "reasonForWitness": "Reason for witness - defendant1Witness2"
+        }
+      }
+    ]
+  },
+  "respondent1DQLanguage": {
+    "court": "BOTH",
+    "documents": "BOTH"
+  },
+  "respondent1DQHearing": {
+    "unavailableDatesRequired": "Yes",
+    "unavailableDates": [
+      {
+        "id": "51ce8b23-bbb5-41e8-924c-baac7f2bfb98",
+        "value": {
+          "unavailableDateType": "SINGLE_DATE",
+          "date": "${today+182}"
+        }
+      }
+    ]
+  },
+  "respondent1DQDraftDirections": {
+    "document_url": "${document}",
+    "document_binary_url": "${document}/binary",
+    "document_filename": "TestFile.pdf"
+  },
+  "respondent1DQRemoteHearing": {
+    "remoteHearingRequested": "Yes",
+    "reasonForRemoteHearing": "Reason for remote hearing - defendantSolicitor1"
+  },
+  "respondent1DQHearingSupport": {
+    "supportRequirements": "Yes",
+    "supportRequirementsAdditional": "Support requirements for defendantSolicitor1"
+  },
+  "respondent1DQVulnerabilityQuestions": {
+    "vulnerabilityAdjustmentsRequired": "Yes",
+    "vulnerabilityAdjustments": "Vulnerability adjustments - defendantSolicitor1"
+  },
+  "respondent1DQFurtherInformation": {
+    "futureApplications": "Yes",
+    "reasonForFutureApplications": "Further information - defendantSolicitor1",
+    "otherInformationForJudge": "Further information - defendantSolicitor1"
+  },
+  "uiStatementOfTruth": {
+    "name": "Defendant Solicitor 1",
+    "role": "Solicitor"
+  }
+}
