@@ -5,12 +5,19 @@ import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.civil.config.ManageCaseBaseUrlConfiguration;
 import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.exceptions.CaseNotFoundException;
 import uk.gov.hmcts.reform.civil.exceptions.NotEarlyAdopterCourtException;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.enums.hearing.PartyType;
+import uk.gov.hmcts.reform.civil.model.common.Element;
+import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
 import uk.gov.hmcts.reform.civil.service.CategoryService;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
@@ -20,6 +27,7 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.utils.CaseFlagsInitialiser;
 
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_MISSING_FIELDS;
+import static uk.gov.hmcts.reform.civil.helpers.CaseTypeIdentifier.isGeneralApplication;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsMapper.getCaseFlags;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsToHearingValueMapper.hasCaseInterpreterRequiredFlag;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.HearingDetailsMapper.getDuration;
@@ -62,6 +70,10 @@ import static uk.gov.hmcts.reform.civil.utils.UnavailabilityDatesUtils.shouldUpd
 import static uk.gov.hmcts.reform.civil.utils.UnavailabilityDatesUtils.shouldUpdateRespondent1UnavailableDates;
 import static uk.gov.hmcts.reform.civil.utils.UnavailabilityDatesUtils.shouldUpdateRespondent2UnavailableDates;
 import static uk.gov.hmcts.reform.civil.utils.UnavailabilityDatesUtils.updateMissingUnavailableDatesForApplicants;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -82,7 +94,15 @@ public class HearingValuesService {
 
     public ServiceHearingValuesModel getValues(Long caseId, String authToken) throws Exception {
         log.info("Getting hearing values for case id: {}", caseId);
-        CaseData caseData = retrieveCaseData(caseId);
+        CaseDetails caseDetails = retrieveCaseDetails(caseId);
+        CaseData caseData = caseDetailsConverter.toCaseData(caseDetails.getData());
+
+        if (isGeneralApplication(caseDetails)) {
+            log.info("Case id {} is a general application, using the GA hearing values path", caseId);
+            return buildGeneralApplicationHearingValues(
+                caseDetailsConverter.toGeneralApplicationCaseData(caseDetails), caseId);
+        }
+
         populateMissingFields(caseId, caseData);
 
         log.info("Checking LR v LR for case id: {}", caseId);
@@ -104,8 +124,12 @@ public class HearingValuesService {
     }
 
     private CaseData retrieveCaseData(long caseId) {
+        return caseDetailsConverter.toCaseData(retrieveCaseDetails(caseId).getData());
+    }
+
+    private CaseDetails retrieveCaseDetails(long caseId) {
         try {
-            return caseDetailsConverter.toCaseData(caseDataService.getCase(caseId).getData());
+            return caseDataService.getCase(caseId);
         } catch (Exception ex) {
             log.error(String.format("No case found for %d", caseId));
             throw new CaseNotFoundException();
@@ -199,6 +223,110 @@ public class HearingValuesService {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Proof of concept hearing values for a general application (DTSCCI-7333).
+     *
+     * <p>A GA is a separate CCD case type with its own model. The main case path cannot be
+     * reused because it depends on applicant1/respondent1, party ids, unavailable dates, case
+     * flags and the LR v LR check, none of which a GA has. This populates what a GA genuinely
+     * holds and leaves the rest at the same service wide defaults, so the response shape is
+     * valid and HMC can tell us what else it needs.</p>
+     */
+    private ServiceHearingValuesModel buildGeneralApplicationHearingValues(GeneralApplicationCaseData caseData,
+                                                                           Long caseIdForDeepLink) {
+        String baseUrl = manageCaseBaseUrlConfiguration.getManageCaseBaseUrl();
+
+        ServiceHearingValuesModel model = new ServiceHearingValuesModel();
+        // The service id belongs to the parent claim, which decides spec or unspec. Not resolved
+        // for the PoC; the unspec site id is used so HMC accepts the payload.
+        model.setHmctsServiceID(paymentsConfiguration.getSiteId());
+        model.setHmctsInternalCaseName(getGeneralApplicationCaseName(caseData));
+        model.setPublicCaseName(getGeneralApplicationCaseName(caseData));
+        model.setCaseDeepLink(caseIdForDeepLink != null ? getCaseDeepLink(caseIdForDeepLink, baseUrl) : null);
+        // The main case path never populates this. Carrying the parent claim reference here lets HMC
+        // see which claim a GA hearing belongs to. See DTSCCI-7333.
+        model.setExternalCaseReference(caseData.getParentCaseReference());
+        model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
+        model.setCaseRestrictedFlag(getCaseRestrictedFlag());
+        model.setCaseAdditionalSecurityFlag(false);
+        model.setAutoListFlag(getAutoListFlag());
+        model.setHearingType(getHearingType());
+        model.setHearingWindow(getHearingWindow());
+        model.setDuration(getDuration());
+        model.setHearingPriorityType(getHearingPriorityType());
+        model.setNumberOfPhysicalAttendees(getNumberOfPhysicalAttendees());
+        model.setHearingInWelshFlag(false);
+        model.setHearingRequester(getHearingRequester());
+        model.setPrivateHearingRequiredFlag(getPrivateHearingRequiredFlag());
+        model.setCaseInterpreterRequiredFlag(false);
+        model.setPanelRequirements(getPanelRequirements());
+        model.setLeadJudgeContractType(getLeadJudgeContractType());
+        model.setJudiciary(getJudiciary());
+        model.setHearingIsLinkedFlag(getHearingIsLinkedFlag());
+        model.setParties(buildGeneralApplicationParties(caseData));
+        model.setScreenFlow(getScreenFlow());
+        model.setVocabulary(getVocabulary());
+        return model;
+    }
+
+    /**
+     * A GA has no applicant1/respondent1, so the application types and parent claim reference
+     * are used to give listing staff something recognisable.
+     */
+    private String getGeneralApplicationCaseName(GeneralApplicationCaseData caseData) {
+        String types = caseData.getGeneralAppType() != null && caseData.getGeneralAppType().getTypes() != null
+            ? caseData.getGeneralAppType().getTypes().stream().map(Enum::name).collect(Collectors.joining(", "))
+            : "General application";
+        String parent = caseData.getParentCaseReference();
+        return parent == null ? types : types + " (" + parent + ")";
+    }
+
+    private String getGeneralApplicationLocationCode(GeneralApplicationCaseData caseData) {
+        return caseData.getCaseManagementLocation() != null
+            ? caseData.getCaseManagementLocation().getBaseLocation()
+            : null;
+    }
+
+    /**
+     * GA parties are the applicant and respondent solicitors on the application,
+     * not applicant1/respondent1.
+     */
+    private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData) {
+        List<PartyDetailsModel> parties = new ArrayList<>();
+        if (caseData.getGeneralAppApplnSolicitor() != null) {
+            parties.add(toGeneralApplicationParty(caseData.getGeneralAppApplnSolicitor(), "APPL"));
+        }
+        if (caseData.getGeneralAppRespondentSolicitors() != null) {
+            caseData.getGeneralAppRespondentSolicitors().stream()
+                .filter(Objects::nonNull)
+                .map(Element::getValue)
+                .filter(Objects::nonNull)
+                .forEach(solicitor -> parties.add(toGeneralApplicationParty(solicitor, "RESP")));
+        }
+        return parties;
+    }
+
+    private PartyDetailsModel toGeneralApplicationParty(GASolicitorDetailsGAspec solicitor, String partyRole) {
+        PartyDetailsModel party = new PartyDetailsModel();
+        party.setPartyID(solicitor.getId());
+        party.setPartyType(PartyType.ORG);
+        party.setPartyName(generalApplicationPartyName(solicitor));
+        party.setPartyRole(partyRole);
+        OrganisationDetailsModel organisation = new OrganisationDetailsModel();
+        organisation.setOrganisationType(PartyType.ORG.getLabel());
+        organisation.setCftOrganisationID(solicitor.getOrganisationIdentifier());
+        organisation.setName(generalApplicationPartyName(solicitor));
+        party.setOrganisationDetails(organisation);
+        return party;
+    }
+
+    private String generalApplicationPartyName(GASolicitorDetailsGAspec solicitor) {
+        String forename = solicitor.getForename() != null ? solicitor.getForename() : "";
+        String surname = solicitor.getSurname() != null ? solicitor.getSurname().orElse("") : "";
+        String name = (forename + " " + surname).trim();
+        return name.isEmpty() ? solicitor.getEmail() : name;
     }
 
     private ServiceHearingValuesModel buildHearingValues(CaseData caseData, String authToken, Long caseIdForDeepLink) {
