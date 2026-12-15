@@ -467,18 +467,6 @@
   },
   {
     "CaseTypeID": "CIVIL",
-    "CaseFieldID": "fixedCosts",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
-    "CaseFieldID": "specClaimTimelineList",
-    "UserRole": "caseworker-civil-systemupdate",
-    "CRUD": "CRU"
-  },
-  {
-    "CaseTypeID": "CIVIL",
     "CaseFieldID": "interestClaimFrom",
     "UserRole": "caseworker-civil-systemupdate",
     "CRUD": "CRU"
