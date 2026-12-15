@@ -10378,6 +10378,7 @@ class EventHistoryMapperTest {
 
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
             caseData.setRespondent2SameLegalRepresentative(YES);
@@ -10399,6 +10400,7 @@ class EventHistoryMapperTest {
 
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
             caseData.setRespondent2SameLegalRepresentative(YES);
@@ -10423,6 +10425,7 @@ class EventHistoryMapperTest {
         public void shouldgenerateRPAfeedfor_DJNoDivergent() {
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRepaymentSuggestion("100");
             caseData.setRepaymentFrequency(RepaymentFrequencyDJ.ONCE_ONE_MONTH);
@@ -10465,6 +10468,7 @@ class EventHistoryMapperTest {
         public void shouldgenerateRPAfeedfor_DJWithDivergent() {
             CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
             caseData.setCcdState(CaseState.JUDICIAL_REFERRAL);
+            caseData.setJoDJCreatedDate(LocalDateTime.now());
             caseData.setTotalClaimAmount(new BigDecimal(1000));
             caseData.setRespondent2(new PartyBuilder().individual().build());
             caseData.setAddRespondent2(YES);
