@@ -390,4 +390,69 @@ class CoreCaseUserServiceTest {
             assertThat(userCaseRoles).isEmpty();
         }
     }
+
+    @Nested
+    class GetUserIdsWithCaseRoles {
+
+        @Test
+        void shouldReturnEachUserHoldingAnyRequestedRoleOnce() {
+            when(caseAssignmentApi.getUserRoles(CAA_USER_AUTH_TOKEN, SERVICE_AUTH_TOKEN, List.of(CASE_ID)))
+                .thenReturn(CaseAssignmentUserRolesResource.builder()
+                                .caseAssignmentUserRoles(List.of(
+                                    caseUser(USER_ID, CaseRole.DEFENDANT),
+                                    caseUser(USER_ID, CaseRole.DEFENDANT),
+                                    caseUser(USER_ID2, CaseRole.CLAIMANT),
+                                    caseUser("User3", CaseRole.RESPONDENTSOLICITORONE)))
+                                .build());
+
+            assertThat(service.getUserIdsWithCaseRoles(CASE_ID, CaseRole.DEFENDANT, CaseRole.CLAIMANT))
+                .containsExactly(USER_ID, USER_ID2);
+        }
+
+        @Test
+        void shouldReturnEmptyList_whenCaseHasNoUsers() {
+            when(caseAssignmentApi.getUserRoles(CAA_USER_AUTH_TOKEN, SERVICE_AUTH_TOKEN, List.of(CASE_ID)))
+                .thenReturn(CaseAssignmentUserRolesResource.builder().build());
+
+            assertThat(service.getUserIdsWithCaseRoles(CASE_ID, CaseRole.DEFENDANT)).isEmpty();
+        }
+
+        @Test
+        void shouldReturnEmptyList_whenRoleLookupReturnsNothing() {
+            when(caseAssignmentApi.getUserRoles(CAA_USER_AUTH_TOKEN, SERVICE_AUTH_TOKEN, List.of(CASE_ID)))
+                .thenReturn(null);
+
+            assertThat(service.getUserIdsWithCaseRoles(CASE_ID, CaseRole.DEFENDANT)).isEmpty();
+        }
+
+        @Test
+        void shouldSkipAssignmentWithNoUserId() {
+            when(caseAssignmentApi.getUserRoles(CAA_USER_AUTH_TOKEN, SERVICE_AUTH_TOKEN, List.of(CASE_ID)))
+                .thenReturn(CaseAssignmentUserRolesResource.builder()
+                                .caseAssignmentUserRoles(List.of(
+                                    caseUser(null, CaseRole.DEFENDANT),
+                                    caseUser(USER_ID, CaseRole.DEFENDANT)))
+                                .build());
+
+            assertThat(service.getUserIdsWithCaseRoles(CASE_ID, CaseRole.DEFENDANT)).containsExactly(USER_ID);
+        }
+
+        @Test
+        void shouldPropagateError_whenRoleLookupFails() {
+            RuntimeException ccdFailure = new RuntimeException("CCD unavailable");
+            when(caseAssignmentApi.getUserRoles(CAA_USER_AUTH_TOKEN, SERVICE_AUTH_TOKEN, List.of(CASE_ID)))
+                .thenThrow(ccdFailure);
+
+            assertThatThrownBy(() -> service.getUserIdsWithCaseRoles(CASE_ID, CaseRole.DEFENDANT))
+                .isSameAs(ccdFailure);
+        }
+
+        private CaseAssignmentUserRole caseUser(String userId, CaseRole caseRole) {
+            return CaseAssignmentUserRole.builder()
+                .caseDataId(CASE_ID)
+                .userId(userId)
+                .caseRole(caseRole.getFormattedName())
+                .build();
+        }
+    }
 }
