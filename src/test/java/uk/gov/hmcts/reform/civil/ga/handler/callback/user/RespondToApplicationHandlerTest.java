@@ -392,7 +392,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         GeneralApplicationCaseData updatedGaCaseData = getResponseCaseData(response);
 
-        assertThat(updatedGaCaseData.getRespondent2SameLegalRepresentativeForResponse()).isEqualTo(YES);
+        assertThat(updatedGaCaseData.getUseSameSolicitorResponseWording()).isEqualTo(YES);
         assertThat(updatedGaCaseData.getRespondent2SameLegalRepresentative()).isNull();
     }
 
@@ -417,7 +417,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         GeneralApplicationCaseData updatedGaCaseData = getResponseCaseData(response);
 
-        assertThat(updatedGaCaseData.getRespondent2SameLegalRepresentativeForResponse()).isEqualTo(NO);
+        assertThat(updatedGaCaseData.getUseSameSolicitorResponseWording()).isEqualTo(NO);
     }
 
     @Test

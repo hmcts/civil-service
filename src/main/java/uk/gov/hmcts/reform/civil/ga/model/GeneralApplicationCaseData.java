@@ -234,7 +234,7 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
     private String respondent1OrganisationIDCopy;
     private String respondent2OrganisationIDCopy;
     private YesOrNo respondent2SameLegalRepresentative;
-    private YesOrNo respondent2SameLegalRepresentativeForResponse;
+    private YesOrNo useSameSolicitorResponseWording;
     private GAReferToJudgeGAspec referToJudge;
     private GAReferToLegalAdvisorGAspec referToLegalAdvisor;
     private LocalDateTime applicationClosedDate;
@@ -508,7 +508,7 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
         this.respondent1OrganisationIDCopy = other.respondent1OrganisationIDCopy;
         this.respondent2OrganisationIDCopy = other.respondent2OrganisationIDCopy;
         this.respondent2SameLegalRepresentative = other.respondent2SameLegalRepresentative;
-        this.respondent2SameLegalRepresentativeForResponse = other.respondent2SameLegalRepresentativeForResponse;
+        this.useSameSolicitorResponseWording = other.useSameSolicitorResponseWording;
         this.referToJudge = other.referToJudge;
         this.referToLegalAdvisor = other.referToLegalAdvisor;
         this.applicationClosedDate = other.applicationClosedDate;
@@ -1236,10 +1236,10 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
         return this;
     }
 
-    public GeneralApplicationCaseData respondent2SameLegalRepresentativeForResponse(
-        YesOrNo respondent2SameLegalRepresentativeForResponse
+    public GeneralApplicationCaseData useSameSolicitorResponseWording(
+        YesOrNo useSameSolicitorResponseWording
     ) {
-        this.respondent2SameLegalRepresentativeForResponse = respondent2SameLegalRepresentativeForResponse;
+        this.useSameSolicitorResponseWording = useSameSolicitorResponseWording;
         return this;
     }
 
