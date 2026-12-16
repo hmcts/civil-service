@@ -147,9 +147,13 @@ public class SdtClaimToCaseDataMapper {
     }
 
     private OrganisationPolicy organisationPolicy(String organisationId) {
-        return new OrganisationPolicy()
-            .setOrgPolicyCaseAssignedRole(APPLICANT_SOLICITOR_ROLE)
-            .setOrganisation(new Organisation().setOrganisationID(organisationId));
+        OrganisationPolicy policy = new OrganisationPolicy()
+            .setOrgPolicyCaseAssignedRole(APPLICANT_SOLICITOR_ROLE);
+        // CCD strips empty Organisation; case assignment / payment then NPE on getOrganisation().
+        if (StringUtils.isNotBlank(organisationId)) {
+            policy.setOrganisation(new Organisation().setOrganisationID(organisationId));
+        }
+        return policy;
     }
 
     private String resolveEmail(SdtClaimRequest request, String solicitorEmail) {
