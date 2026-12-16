@@ -1,9 +1,9 @@
 package uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.dashboardnotifications;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAJudgesHearingListGAsp
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.ga.service.DocUploadDashboardNotificationService;
 import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
+import uk.gov.hmcts.reform.civil.ga.service.dashboardnotifications.applicationresponded.ApplicationRespondedDashboardService;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
 
 import java.util.ArrayList;
@@ -43,7 +44,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -73,8 +73,13 @@ public class CreateApplicationRespondedDashboardNotificationHandlerTest extends 
     @Spy
     private CaseDetailsConverter caseDetailsConverter = new CaseDetailsConverter(objectMapper);
 
-    @InjectMocks
-    CreateApplicationRespondedDashboardNotificationHandler handler;
+    private CreateApplicationRespondedDashboardNotificationHandler handler;
+
+    @BeforeEach
+    void setUpHandler() {
+        handler = new CreateApplicationRespondedDashboardNotificationHandler(
+            new ApplicationRespondedDashboardService(dashboardNotificationService, gaForLipService));
+    }
 
     private static final String CAMUNDA_EVENT = "INITIATE_GENERAL_APPLICATION";
     private static final String BUSINESS_PROCESS_INSTANCE_ID = "11111";
@@ -101,50 +106,12 @@ public class CreateApplicationRespondedDashboardNotificationHandlerTest extends 
     }
 
     @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLipVLip() {
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(true);
-        CallbackParams params = callbackParamsOf(getVaryCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
-                                                 CallbackType.ABOUT_TO_SUBMIT);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+    void shouldDeferNoticesAfterTranslatedVaryApplicationResponse() {
+        var params = callbackParamsOf(getVaryCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
+                                      CallbackType.ABOUT_TO_SUBMIT);
 
-        verify(dashboardNotificationService, times(2))
-            .createOfflineResponseDashboardNotification(any(), any(), anyString());
-        assertThat(response).isNotNull();
-    }
-
-    @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLRvLR() {
-        when(gaForLipService.isLipApp(any())).thenReturn(false);
-        when(gaForLipService.isLipResp(any())).thenReturn(false);
-        CallbackParams params = callbackParamsOf(getVaryCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
-                                                 CallbackType.ABOUT_TO_SUBMIT);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        assertThat(handler.handle(params)).isNotNull();
         verifyNoInteractions(dashboardNotificationService);
-
-        assertThat(response).isNotNull();
-    }
-
-    @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLipVLR() {
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(false);
-        CallbackParams params = callbackParamsOf(getVaryCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
-                                                 CallbackType.ABOUT_TO_SUBMIT);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
-        verify(dashboardNotificationService).createOfflineResponseDashboardNotification(any(), any(), anyString());
-        assertThat(response).isNotNull();
-    }
-
-    @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLRVLip() {
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(false);
-        CallbackParams params = callbackParamsOf(getVaryCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
-                                                 CallbackType.ABOUT_TO_SUBMIT);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
-        verify(dashboardNotificationService).createOfflineResponseDashboardNotification(any(), any(), anyString());
-        assertThat(response).isNotNull();
     }
 
     private GeneralApplicationCaseData getVaryCase(CaseState state) {

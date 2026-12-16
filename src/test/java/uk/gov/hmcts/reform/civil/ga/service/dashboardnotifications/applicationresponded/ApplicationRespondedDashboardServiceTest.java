@@ -78,44 +78,20 @@ class ApplicationRespondedDashboardServiceTest {
     }
 
     @Test
-    void shouldCreateOfflineNotificationsForLipAppAndRespWhenVaryPaymentTerms() {
-        GeneralApplicationCaseData caseData = buildCase(true);
+    void shouldDeferDefendantVaryApplicationNotificationsUntilOffline() {
+        service.notifyApplicationResponded(buildCase(true), AUTH_TOKEN);
+
+        verifyNoInteractions(dashboardNotificationService);
+    }
+
+    @Test
+    void shouldStillNotifyForClaimantVaryApplication() {
+        var caseData = buildCase(true).copy().parentClaimantIsApplicant(YesOrNo.YES).build();
         givenLipFlags(true, true);
 
         service.notifyApplicationResponded(caseData, AUTH_TOKEN);
 
-        verifyOfflineNotifications(caseData, true, true);
-    }
-
-    @Test
-    void shouldCreateOfflineNotificationOnlyForApplicantWhenVaryPaymentTermsAndOnlyApplicantLip() {
-        GeneralApplicationCaseData caseData = buildCase(true);
-        givenLipFlags(true, false);
-
-        service.notifyApplicationResponded(caseData, AUTH_TOKEN);
-
-        verifyOfflineNotifications(caseData, true, false);
-    }
-
-    @Test
-    void
-            shouldCreateOfflineNotificationOnlyForRespondentWhenVaryPaymentTermsAndOnlyRespondentLip() {
-        GeneralApplicationCaseData caseData = buildCase(true);
-        givenLipFlags(false, true);
-
-        service.notifyApplicationResponded(caseData, AUTH_TOKEN);
-
-        verifyOfflineNotifications(caseData, false, true);
-    }
-
-    @Test
-    void shouldNotCreateOfflineNotificationsWhenVaryPaymentTermsAndNoLip() {
-        GeneralApplicationCaseData caseData = buildCase(true);
-        givenLipFlags(false, false);
-
-        service.notifyApplicationResponded(caseData, AUTH_TOKEN);
-
-        verifyNoInteractions(dashboardNotificationService);
+        verifyResponseNotifications(caseData, true, true);
     }
 
     private void givenLipFlags(boolean applicantLip, boolean respondentLip) {
@@ -150,21 +126,6 @@ class ApplicationRespondedDashboardServiceTest {
                         caseData, DocUploadDashboardNotificationService.RESPONDENT, AUTH_TOKEN);
         verify(dashboardNotificationService, never())
                 .createOfflineResponseDashboardNotification(any(), any(), anyString());
-        verifyNoMoreInteractions(dashboardNotificationService);
-    }
-
-    private void verifyOfflineNotifications(
-            GeneralApplicationCaseData caseData,
-            boolean expectApplicant,
-            boolean expectRespondent) {
-        verify(dashboardNotificationService, times(expectApplicant ? 1 : 0))
-                .createOfflineResponseDashboardNotification(
-                        caseData, DocUploadDashboardNotificationService.APPLICANT, AUTH_TOKEN);
-        verify(dashboardNotificationService, times(expectRespondent ? 1 : 0))
-                .createOfflineResponseDashboardNotification(
-                        caseData, DocUploadDashboardNotificationService.RESPONDENT, AUTH_TOKEN);
-        verify(dashboardNotificationService, never())
-                .createResponseDashboardNotification(any(), any(), anyString());
         verifyNoMoreInteractions(dashboardNotificationService);
     }
 }

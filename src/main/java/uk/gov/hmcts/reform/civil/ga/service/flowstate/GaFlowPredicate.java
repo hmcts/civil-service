@@ -18,6 +18,7 @@ import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeDecisionOption.REQUES
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeMakeAnOrderOption.APPROVE_OR_EDIT;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeMakeAnOrderOption.DISMISS_THE_APPLICATION;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeMakeAnOrderOption.GIVE_DIRECTIONS_WITHOUT_HEARING;
+import static uk.gov.hmcts.reform.civil.ga.utils.RespondentsResponsesUtil.isRespondentsResponseSatisfied;
 
 public class GaFlowPredicate {
 
@@ -81,8 +82,13 @@ public class GaFlowPredicate {
         YesOrNo.YES.equals(caseData.getIsGaApplicantLip())
             || YesOrNo.YES.equals(caseData.getIsGaRespondentOneLip());
 
-    public static final Predicate<GeneralApplicationCaseData> isVaryJudgementAppByResp = caseData -> caseData.getParentClaimantIsApplicant().equals(NO)
+    public static boolean isDefendantVaryApplication(GeneralApplicationCaseData caseData) {
+        return NO.equals(caseData.getParentClaimantIsApplicant())
             && caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT);
+    }
+
+    public static final Predicate<GeneralApplicationCaseData> isVaryJudgementAppByResp = caseData ->
+        isDefendantVaryApplication(caseData) && isRespondentsResponseSatisfied(caseData, caseData);
 
     public static final Predicate<GeneralApplicationCaseData> isWelshApplicant =
         caseData -> (caseData.isApplicationBilingual());

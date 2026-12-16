@@ -66,7 +66,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -178,17 +177,15 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
     }
 
     @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLipVLip() {
+    void shouldDeferVaryApplicationDashboardNoticesUntilTheApplicationGoesOffline() {
         when(gaForLipService.isGaForLip(any())).thenReturn(true);
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(true);
-        CallbackParams params = callbackParamsOf(getVaryCase(),
-                                                 CallbackType.SUBMITTED);
+        var params = callbackParamsOf(getVaryCase().copy().isGaApplicantLip(YES).isGaRespondentOneLip(YES)
+            .applicantBilingualLanguagePreference(NO).build(), CallbackType.SUBMITTED);
+
         var response = (SubmittedCallbackResponse) handler.handle(params);
 
-        verify(dashboardNotificationService, times(2))
-            .createOfflineResponseDashboardNotification(any(), any(), anyString());
-        assertThat(response).isNotNull();
+        verifyNoInteractions(dashboardNotificationService);
+        assertThat(response.getConfirmationHeader()).isEqualTo("# You have provided the requested information");
     }
 
     @Test
@@ -214,35 +211,6 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         assertThat(response).isNotNull();
         assertThat(response.getConfirmationHeader()).isEqualTo("# You have provided the requested information");
-    }
-
-    @Test
-    void buildResponseConfirmationCreatesOfflineNotificationsWhenApplicantNotBilingual() {
-        when(gaForLipService.isGaForLip(any())).thenReturn(true);
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(true);
-        GeneralApplicationCaseData casedata = getVaryCase().copy()
-            .isGaApplicantLip(YES).applicantBilingualLanguagePreference(NO).build();
-
-        CallbackParams params = callbackParamsOf(casedata, CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
-        verify(dashboardNotificationService, times(2))
-            .createOfflineResponseDashboardNotification(any(), any(), anyString());
-
-        assertThat(response).isNotNull();
-        assertThat(response.getConfirmationHeader()).isEqualTo("# You have provided the requested information");
-    }
-
-    @Test
-    void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLipAndVaryJudgeApppLipVLR() {
-        when(gaForLipService.isGaForLip(any())).thenReturn(true);
-        when(gaForLipService.isLipApp(any())).thenReturn(true);
-        when(gaForLipService.isLipResp(any())).thenReturn(false);
-        CallbackParams params = callbackParamsOf(getVaryCase(),
-                                                 CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
-        verify(dashboardNotificationService).createOfflineResponseDashboardNotification(any(), any(), anyString());
-        assertThat(response).isNotNull();
     }
 
     @Test

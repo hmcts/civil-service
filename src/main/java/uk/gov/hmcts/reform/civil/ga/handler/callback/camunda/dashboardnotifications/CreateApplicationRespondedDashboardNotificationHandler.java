@@ -9,12 +9,8 @@ import uk.gov.hmcts.reform.civil.callback.Callback;
 import uk.gov.hmcts.reform.civil.callback.CallbackHandler;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
-import uk.gov.hmcts.reform.civil.enums.YesOrNo;
-import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.ga.callback.GeneralApplicationCallbackHandler;
-import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
-import uk.gov.hmcts.reform.civil.ga.service.DocUploadDashboardNotificationService;
-import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
+import uk.gov.hmcts.reform.civil.ga.service.dashboardnotifications.applicationresponded.ApplicationRespondedDashboardService;
 
 import java.util.List;
 import java.util.Map;
@@ -27,8 +23,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 @RequiredArgsConstructor
 public class CreateApplicationRespondedDashboardNotificationHandler extends CallbackHandler implements GeneralApplicationCallbackHandler {
 
-    private final DocUploadDashboardNotificationService dashboardNotificationService;
-    private final GaForLipService gaForLipService;
+    private final ApplicationRespondedDashboardService dashboardService;
 
     private static final List<CaseEvent> EVENTS = List.of(CaseEvent.CREATE_APPLICATION_RESPONDED_DASHBOARD_NOTIFICATION
     );
@@ -45,23 +40,7 @@ public class CreateApplicationRespondedDashboardNotificationHandler extends Call
 
     public CallbackResponse configureDashboardScenario(CallbackParams callbackParams) {
         String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
-        GeneralApplicationCaseData caseData = callbackParams.getGeneralApplicationCaseData();
-        if (caseData.getParentClaimantIsApplicant().equals(YesOrNo.NO) && caseData.getGeneralAppType().getTypes().contains(
-            GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)) {
-            if (gaForLipService.isLipApp(caseData)) {
-                dashboardNotificationService.createOfflineResponseDashboardNotification(caseData, "APPLICANT", authToken);
-            }
-            if (gaForLipService.isLipResp(caseData)) {
-                dashboardNotificationService.createOfflineResponseDashboardNotification(caseData, "RESPONDENT", authToken);
-            }
-        } else {
-            if (gaForLipService.isLipApp(caseData)) {
-                dashboardNotificationService.createResponseDashboardNotification(caseData, "APPLICANT", authToken);
-            }
-            if (gaForLipService.isLipResp(caseData)) {
-                dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
-            }
-        }
+        dashboardService.notifyApplicationResponded(callbackParams.getGeneralApplicationCaseData(), authToken);
         return AboutToStartOrSubmitCallbackResponse.builder().build();
     }
 }
