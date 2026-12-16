@@ -20,7 +20,7 @@
     "PageDisplayOrder": 1,
     "PageFieldDisplayOrder": 3,
     "PageColumnNumber": 1,
-    "PageShowCondition": "generalAppVaryJudgementType = \"DO_NOT_SHOW_IN_UI\"",
+    "FieldShowCondition": "respondent2SameLegalRepresentative = \"DO_NOT_SHOW_IN_UI\"",
     "ShowSummaryChangeOption": "N"
   },
   {
