@@ -84,6 +84,7 @@ public class GaFlowPredicate {
 
     public static boolean isDefendantVaryApplication(GeneralApplicationCaseData caseData) {
         return NO.equals(caseData.getParentClaimantIsApplicant())
+            && caseData.getGeneralAppType() != null && caseData.getGeneralAppType().getTypes() != null
             && caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT);
     }
 

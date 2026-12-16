@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.civil.model.citizenui.FeePaymentOutcomeDetails;
 import uk.gov.hmcts.reform.civil.model.citizenui.HelpWithFees;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,7 @@ import static uk.gov.hmcts.reform.civil.enums.CaseState.ORDER_MADE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.PENDING_APPLICATION_ISSUED;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GaFinalOrderSelection.ASSISTED_ORDER;
+import static uk.gov.hmcts.reform.civil.ga.service.flowstate.GaFlowPredicate.isVaryJudgementAppByResp;
 import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isNotificationCriteriaSatisfied;
 import static uk.gov.hmcts.reform.civil.ga.utils.RespondentsResponsesUtil.isRespondentsResponseSatisfied;
 
@@ -97,7 +99,7 @@ public class EndGeneralAppBusinessProcessCallbackHandler extends CallbackHandler
             newState = data.getCcdState();
         }
 
-        return prepareResponse(callbackParams, newState);
+        return prepareResponse(callbackParams, data, newState);
     }
 
     private boolean shouldSyncJudgeAndRespondentAfterPayment(GeneralApplicationCaseData data) {
@@ -182,14 +184,19 @@ public class EndGeneralAppBusinessProcessCallbackHandler extends CallbackHandler
             : APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION;
     }
 
-    private CallbackResponse prepareResponse(CallbackParams callbackParams, CaseState newState) {
+    private CallbackResponse prepareResponse(CallbackParams callbackParams, GeneralApplicationCaseData data,
+                                             CaseState newState) {
         log.info(
             "Preparing response, newState: {}, for caseId: {}",
             newState.name(),
-            callbackParams.getGeneralApplicationCaseData().getCcdCaseReference()
+            data.getCcdCaseReference()
         );
 
         var output = callbackParams.getRequest().getCaseDetails().getData();
+        if (newState == APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION && isVaryJudgementAppByResp.test(data)) {
+            output = new HashMap<>(output);
+            output.put("respondentResponseDeadlineChecked", YES.getLabel());
+        }
         return AboutToStartOrSubmitCallbackResponse.builder().state(newState.toString()).data(output).build();
     }
 

@@ -66,6 +66,7 @@ public class DocUploadDashboardNotificationServiceTest {
                 element(new GASolicitorDetailsGAspec().setId("second").setOrganisationIdentifier("org2"))
             )).respondentsResponses(List.of(first)).build();
         var complete = partial.copy().respondentsResponses(List.of(first, second)).build();
+        when(gaForLipService.hasLipRespondent(any())).thenCallRealMethod();
         when(mapper.mapCaseDataToParams(complete)).thenReturn(new HashMap<>());
 
         docUploadDashboardNotificationService.clearVaryResponsePrompt(partial, "token");
@@ -82,7 +83,7 @@ public class DocUploadDashboardNotificationServiceTest {
         var data = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(NO)
             .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec())))
             .respondentsResponses(List.of(element(new GARespondentResponse()))).build();
-        when(gaForLipService.isLipResp(data)).thenReturn(true);
+        when(gaForLipService.hasLipRespondent(data)).thenReturn(true);
         when(mapper.mapCaseDataToParams(data)).thenReturn(new HashMap<>());
 
         docUploadDashboardNotificationService.clearVaryResponsePrompt(data, "token");

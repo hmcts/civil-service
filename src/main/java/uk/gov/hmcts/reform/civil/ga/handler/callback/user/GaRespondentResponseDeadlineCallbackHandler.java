@@ -25,6 +25,7 @@ import java.util.Map;
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPONDENT_RESPONSE_DEADLINE_CHECK;
+import static uk.gov.hmcts.reform.civil.ga.service.flowstate.GaFlowPredicate.isVaryJudgementAppByResp;
 
 @Service
 @RequiredArgsConstructor
@@ -63,7 +64,10 @@ public class GaRespondentResponseDeadlineCallbackHandler extends CallbackHandler
 
         );
 
-        dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
+        // The deadline job may have selected this GA before the final response was recorded.
+        if (!isVaryJudgementAppByResp.test(caseData)) {
+            dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
+        }
 
         return AboutToStartOrSubmitCallbackResponse.builder()
             .data(caseDataBuilder.build().toMap(objectMapper))

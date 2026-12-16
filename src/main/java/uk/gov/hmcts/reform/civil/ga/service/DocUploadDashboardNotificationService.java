@@ -83,9 +83,7 @@ public class DocUploadDashboardNotificationService {
 
     public void clearVaryResponsePrompt(GeneralApplicationCaseData caseData, String authToken) {
         // The prompt is shared by the respondent role. Keep it while another response is due.
-        boolean hasLipRespondent = gaForLipService.isLipResp(caseData)
-            || (YES.equals(caseData.getIsMultiParty()) && YES.equals(caseData.getIsGaRespondentTwoLip()));
-        if (hasLipRespondent && isRespondentsResponseSatisfied(caseData, caseData)) {
+        if (gaForLipService.hasLipRespondent(caseData) && isRespondentsResponseSatisfied(caseData, caseData)) {
             dashboardApiClient.recordScenario(
                 caseData.getCcdCaseReference().toString(),
                 SCENARIO_AAA6_GENERAL_APPLICATION_SUBMITTED_DELETE_RESPONDENT.getScenario(),

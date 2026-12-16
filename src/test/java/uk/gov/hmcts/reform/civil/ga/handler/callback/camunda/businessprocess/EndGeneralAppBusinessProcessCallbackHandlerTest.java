@@ -643,6 +643,29 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
 
         }
 
+        @Test
+        void shouldKeepDeadlineOpenUntilBothOrganisationsHaveResponded() {
+            var params = getCallbackParamsOfVary(NO, YES);
+            params.getRequest().getCaseDetails().getData().put("respondentResponseDeadlineChecked", "No");
+            var replies = List.of(element(new GARespondentResponse().setGaRespondentDetails("first")));
+            var data = getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, replies).copy()
+                .parentClaimantIsApplicant(NO)
+                .isMultiParty(YES)
+                .generalAppRespondentSolicitors(List.of(
+                    element(new GASolicitorDetailsGAspec().setId("first").setOrganisationIdentifier("org1")),
+                    element(new GASolicitorDetailsGAspec().setId("second").setOrganisationIdentifier("org2"))
+                ))
+                .respondentsResponses(replies)
+                .build();
+            when(caseDetailsConverter.toGeneralApplicationCaseData(params.getRequest().getCaseDetails())).thenReturn(data);
+            var localHandler = new EndGeneralAppBusinessProcessCallbackHandler(
+                caseDetailsConverter, gaForLipService, mock(ParentCaseUpdateHelper.class));
+
+            var response = (AboutToStartOrSubmitCallbackResponse) localHandler.handle(params);
+
+            assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "No");
+        }
+
         @ParameterizedTest
         @CsvSource({
             "DECLINE,PAYFULL,YES", "DECLINE,INSTALMENT,YES", "ACCEPT,,YES",
@@ -672,6 +695,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(getCallbackParamsOfVary(NO, YES));
             assertThat(response.getState()).isEqualTo(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION.name());
+            assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "Yes");
 
             verify(coreCaseDataService, times(1))
                 .startUpdate("1645779506193000", UPDATE_CASE_WITH_GA_STATE);

@@ -21,7 +21,11 @@ import uk.gov.hmcts.reform.civil.ga.service.DocUploadDashboardNotificationServic
 import uk.gov.hmcts.reform.civil.ga.service.GaDashboardNotificationsParamsMapper;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationCaseDataBuilder;
 import uk.gov.hmcts.reform.civil.testutils.ObjectMapperFactory;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GARespondentResponse;
+import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
+import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,9 +33,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPONDENT_RESPONSE_DEADLINE_CHECK;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
+import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT;
+import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
 
 @ExtendWith(MockitoExtension.class)
 public class GaRespondentResponseDeadlineCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -60,6 +69,27 @@ public class GaRespondentResponseDeadlineCallbackHandlerTest extends GeneralAppl
         void setup() {
             when(dashboardApiClient.recordScenario(any(), any(), anyString(), any())).thenReturn(ResponseEntity.of(
                 Optional.empty()));
+        }
+
+        @Test
+        void shouldNotPromiseJudicialReviewWhenDeadlineJobRunsAfterFinalVaryResponse() {
+            var data = new GeneralApplicationCaseData()
+                .ccdCaseReference(123456L)
+                .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION)
+                .parentClaimantIsApplicant(NO)
+                .generalAppType(new GAApplicationType().setTypes(List.of(VARY_PAYMENT_TERMS_OF_JUDGMENT)))
+                .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec().setId("claimant"))))
+                .respondentsResponses(List.of(element(new GARespondentResponse().setGaRespondentDetails("claimant"))))
+                .respondentResponseDeadlineChecked(NO)
+                .build();
+            var params = callbackParamsOf(data, ABOUT_TO_SUBMIT).copy()
+                .request(CallbackRequest.builder().caseDetails(CaseDetails.builder().id(123456L).build())
+                    .eventId(RESPONDENT_RESPONSE_DEADLINE_CHECK.name()).build());
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "Yes");
+            verifyNoInteractions(dashboardNotificationService);
         }
 
         @Test
