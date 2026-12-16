@@ -54,6 +54,7 @@ def versions = [
   azureCoreHttpNetty: '1.18.0',
   azureJson         : '1.5.1',
   azureServiceBus   : '7.19.1',
+  msal4j            : '1.26.1',
   cucumber          : '8.1.0',
   elasticsearch     : '9.6.0',
   httpclient5       : '5.6.5',
@@ -152,6 +153,7 @@ allprojects {
       dependency 'com.azure:azure-core-amqp:' + versions.azureCoreAmqp
       dependency 'com.azure:azure-core-http-netty:' + versions.azureCoreHttpNetty
       dependency 'com.azure:azure-json:' + versions.azureJson
+      dependency 'com.microsoft.azure:msal4j:' + versions.msal4j
       dependency 'io.cucumber:cucumber-core:' + versions.cucumber
       dependency 'org.codehaus.plexus:plexus-utils:' + versions.plexusUtils
       dependency 'org.apache.qpid:proton-j:' + versions.protonJ
