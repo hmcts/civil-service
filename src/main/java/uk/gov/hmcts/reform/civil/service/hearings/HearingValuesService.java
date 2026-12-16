@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.civil.enums.hearing.PartyType;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
@@ -100,7 +101,7 @@ public class HearingValuesService {
         if (isGeneralApplication(caseDetails)) {
             log.info("Case id {} is a general application, using the GA hearing values path", caseId);
             return buildGeneralApplicationHearingValues(
-                caseDetailsConverter.toGeneralApplicationCaseData(caseDetails), caseId);
+                caseDetailsConverter.toGeneralApplicationCaseData(caseDetails), authToken, caseId);
         }
 
         populateMissingFields(caseId, caseData);
@@ -235,6 +236,7 @@ public class HearingValuesService {
      * valid and HMC can tell us what else it needs.</p>
      */
     private ServiceHearingValuesModel buildGeneralApplicationHearingValues(GeneralApplicationCaseData caseData,
+                                                                           String authToken,
                                                                            Long caseIdForDeepLink) {
         String baseUrl = manageCaseBaseUrlConfiguration.getManageCaseBaseUrl();
 
@@ -249,11 +251,10 @@ public class HearingValuesService {
         // see which claim a GA hearing belongs to. See DTSCCI-7333.
         model.setExternalCaseReference(caseData.getParentCaseReference());
         model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
-        // HMC rejects a null here with a bare 400. The main case path sends an empty list when
-        // ref data returns nothing, so match that. What categories a GA should actually carry is
-        // an open question: they are keyed on service id plus allocated track, and a GA has no
-        // track, so CaseCategoriesService returns null for one. See DTSCCI-7333.
-        model.setCaseCategories(new ArrayList<>());
+        // A GA has no allocated track of its own, and case categories are keyed on service id
+        // plus track, so they are taken from the parent claim. Confirmed as the right approach
+        // by the HMC team. HMC rejects a null here with a bare 400. See DTSCCI-7333.
+        model.setCaseCategories(getGeneralApplicationCaseCategories(caseData, authToken));
         model.setCaseRestrictedFlag(getCaseRestrictedFlag());
         model.setCaseAdditionalSecurityFlag(false);
         model.setAutoListFlag(getAutoListFlag());
@@ -274,6 +275,30 @@ public class HearingValuesService {
         model.setScreenFlow(getScreenFlow());
         model.setVocabulary(getVocabulary());
         return model;
+    }
+
+    /**
+     * Case categories for a general application, taken from the parent claim.
+     *
+     * <p>{@link CaseCategoriesService} keys categories on service id plus allocated track and
+     * returns null without a track. A GA has no track, so the parent claim is loaded and its
+     * track used. Falls back to an empty list rather than null, which HMC rejects.</p>
+     */
+    private List<CaseCategoryModel> getGeneralApplicationCaseCategories(GeneralApplicationCaseData caseData,
+                                                                        String authToken) {
+        String parentReference = caseData.getParentCaseReference();
+        if (parentReference == null) {
+            log.info("General application has no parent case reference, sending empty case categories");
+            return new ArrayList<>();
+        }
+        try {
+            CaseData parentCaseData = retrieveCaseData(Long.parseLong(parentReference));
+            return getCaseCategories(parentCaseData, caseCategoriesService, authToken);
+        } catch (Exception ex) {
+            log.error("Could not load parent case {} for general application case categories: {}",
+                      parentReference, ex.getMessage());
+            return new ArrayList<>();
+        }
     }
 
     /**

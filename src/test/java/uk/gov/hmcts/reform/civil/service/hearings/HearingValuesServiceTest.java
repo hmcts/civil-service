@@ -963,6 +963,57 @@ public class HearingValuesServiceTest {
             assertThat(result.getHmctsInternalCaseName())
                 .isEqualTo("General application (" + PARENT_CASE_REFERENCE + ")");
         }
+
+        @Test
+        void shouldTakeCaseCategoriesFromTheParentClaim() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            CaseCategoryModel category = new CaseCategoryModel();
+            category.setCategoryType(CategoryType.CASE_TYPE);
+            category.setCategoryValue("AAA7-SMALL_CLAIM");
+
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(gaCaseData(
+                solicitor("app-1", "A", "B", "a@b.com", APPLICANT_ORG_ID), List.of()));
+            CaseDetails parentDetails = CaseDetails.builder().id(1797353354248534L).build();
+            when(caseDataService.getCase(1797353354248534L)).thenReturn(parentDetails);
+            when(caseDetailsConverter.toCaseData(parentDetails.getData()))
+                .thenReturn(CaseDataBuilder.builder().atStateClaimDraft().build());
+            when(caseCategoriesService.getCaseCategoriesFor(eq(CategoryType.CASE_TYPE), any(), any()))
+                .thenReturn(category);
+            when(caseCategoriesService.getCaseCategoriesFor(eq(CategoryType.CASE_SUBTYPE), any(), any()))
+                .thenReturn(null);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseCategories()).hasSize(1);
+            assertThat(result.getCaseCategories().get(0).getCategoryValue()).isEqualTo("AAA7-SMALL_CLAIM");
+        }
+
+        @Test
+        void shouldReturnEmptyCaseCategories_whenParentCannotBeLoaded() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(gaCaseData(
+                solicitor("app-1", "A", "B", "a@b.com", APPLICANT_ORG_ID), List.of()));
+            when(caseDataService.getCase(1797353354248534L)).thenThrow(new RuntimeException("gone"));
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseCategories()).isNotNull().isEmpty();
+        }
+
+        @Test
+        void shouldReturnEmptyCaseCategories_whenThereIsNoParentReference() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details))
+                .thenReturn(new GeneralApplicationCaseData());
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseCategories()).isNotNull().isEmpty();
+        }
+
     }
 
 }
