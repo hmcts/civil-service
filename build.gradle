@@ -136,8 +136,8 @@ allprojects {
       dependencySet(group: 'io.rest-assured', version: '7.0.0') {
         entry 'rest-assured'
         entry 'rest-assured-common'
-        entry 'json-path'
-        entry 'xml-path'
+        entry 'json-path-gpath'
+        entry 'xml-path-gpath'
         entry 'http-client-apache5'
       }
 
@@ -741,7 +741,7 @@ dependencies {
   implementation 'com.github.hmcts:ccd-servicebus-support'
   implementation "org.springframework.statemachine:spring-statemachine-core:$versions.springStatemachine"
   implementation "commons-beanutils:commons-beanutils:1.11.0"
-  implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"
+  implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0"
   implementation "org.postgresql:postgresql:${versions.postgresql}"
   implementation "jakarta.persistence:jakarta.persistence-api"
   implementation "org.jdbi:jdbi3-sqlobject:3.55.0"
@@ -759,7 +759,7 @@ dependencies {
   implementation "com.microsoft.azure:applicationinsights-web:${versions.applicationInsights}"
   implementation "com.github.hmcts:befta-fw:9.2.12"
   implementation "io.rest-assured:http-client-apache5"
-  implementation "io.rest-assured:json-path"
+  implementation "io.rest-assured:json-path-gpath"
   implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
   implementation "com.github.hmcts:document-management-client:10.0.1"
   implementation "com.github.hmcts:send-letter-client:6.0.0"
