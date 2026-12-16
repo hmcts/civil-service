@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -25,7 +26,10 @@ import uk.gov.hmcts.reform.civil.enums.PaymentStatus;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.dq.GAHearingType;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
+import uk.gov.hmcts.reform.civil.ga.enums.GADebtorPaymentPlanGAspec;
+import uk.gov.hmcts.reform.civil.ga.enums.GARespondentDebtorOfferOptionsGAspec;
 import uk.gov.hmcts.reform.civil.ga.enums.dq.GaFinalOrderSelection;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GARespondentDebtorOfferGAspec;
 import uk.gov.hmcts.reform.civil.ga.handler.GeneralApplicationBaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.ga.model.GARespondentRepresentative;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
@@ -639,24 +643,35 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
 
         }
 
-        @Test
-        void shouldChangeStateToProceedsInHeritageWhenVaryJudgmentWhenParentIsNotClaimant() {
-
+        @ParameterizedTest
+        @CsvSource({
+            "DECLINE,PAYFULL,YES", "DECLINE,INSTALMENT,YES", "ACCEPT,,YES",
+            "DECLINE,PAYFULL,NO", "DECLINE,INSTALMENT,NO", "ACCEPT,,NO"
+        })
+        void shouldAwaitJudicialDecisionAfterClaimantRespondsToDefendantVaryJudgment(
+            GARespondentDebtorOfferOptionsGAspec offer, GADebtorPaymentPlanGAspec plan, YesOrNo represented
+        ) {
             List<Element<GARespondentResponse>> respondentsResponses = new ArrayList<>();
-
             GARespondentResponse respondent1Response = new GARespondentResponse()
-                .setGeneralAppRespondent1Representative(YES)
-                .setGaRespondentDetails("id")
-                ;
+                .setGeneralAppRespondent1Representative(represented)
+                .setGaRespondentDetails("id");
             respondentsResponses.add(element(respondent1Response));
             when(coreCaseDataService.startUpdate(any(), any())).thenReturn(getStartEventResponse(NO, YES));
             when(coreCaseDataService.caseDataContentFromStartEventResponse(any(), anyMap())).thenCallRealMethod();
             when(caseDetailsConverter.toGeneralApplicationCaseData(getCallbackParamsOfVary(NO, YES).getRequest().getCaseDetails()))
-                .thenReturn(getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, respondentsResponses).copy().respondentsResponses(respondentsResponses).build());
+                .thenReturn(getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, respondentsResponses).copy()
+                    .parentClaimantIsApplicant(NO)
+                    .isGaApplicantLip(represented == YES ? NO : YES)
+                    .isGaRespondentOneLip(represented == YES ? NO : YES)
+                    .respondentsResponses(respondentsResponses)
+                    .gaRespondentDebtorOffer(new GARespondentDebtorOfferGAspec()
+                        .setRespondentDebtorOffer(offer).setPaymentPlan(plan))
+                    .build());
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, YES).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, YES));
 
-            handler.handle(getCallbackParamsOfVary(NO, YES));
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(getCallbackParamsOfVary(NO, YES));
+            assertThat(response.getState()).isEqualTo(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION.name());
 
             verify(coreCaseDataService, times(1))
                 .startUpdate("1645779506193000", UPDATE_CASE_WITH_GA_STATE);
@@ -686,7 +701,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
                 ((LinkedHashMap<?, ?>) gaDetailsMasterCollection.getFirst()).get("value"),
                 new TypeReference<>() {});
             assertThat(gaDetailsMasterColl.getCaseState())
-                .isEqualTo("Proceeds In Heritage");
+                .isEqualTo("Application Submitted - Awaiting Judicial Decision");
 
         }
 

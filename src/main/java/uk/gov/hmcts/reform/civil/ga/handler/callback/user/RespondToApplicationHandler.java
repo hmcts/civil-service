@@ -128,8 +128,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         GeneralApplicationCaseData caseDataBuilder = caseData.copy();
         String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
 
-        if (caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
-            && caseData.getParentClaimantIsApplicant().equals(NO)) {
+        if (isDefendantVaryApplication(caseData)) {
             caseDataBuilder.generalAppVaryJudgementType(YesOrNo.YES);
             log.info("General app vary judgement type for caseId: {}", caseData.getCcdCaseReference());
         } else {
@@ -182,8 +181,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         // Generate Dashboard Notification for Lip Party
         if (gaForLipService.isGaForLip(caseData) && !caseData.isApplicationBilingual()) {
 
-            if (caseData.getParentClaimantIsApplicant().equals(YesOrNo.NO) && caseData.getGeneralAppType().getTypes().contains(
-                GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)) {
+            if (isDefendantVaryApplication(caseData)) {
                 if (gaForLipService.isLipApp(caseData)) {
                     dashboardNotificationService.createOfflineResponseDashboardNotification(caseData, "APPLICANT", authToken);
                 }
@@ -302,6 +300,11 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         }
     }
 
+    private boolean isDefendantVaryApplication(GeneralApplicationCaseData caseData) {
+        return NO.equals(caseData.getParentClaimantIsApplicant())
+            && caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT);
+    }
+
     private String buildConfirmationSummary(GeneralApplicationCaseData caseData) {
         var genAppTypes = caseData.getGeneralAppType().getTypes();
         String appType = genAppTypes.stream().map(type -> "<li>" + type.getDisplayedValue() + "</li>")
@@ -309,7 +312,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         return format(
             CONFIRMATION_SUMMARY,
             appType,
-            JUDGES_REVIEW_MESSAGE
+            isDefendantVaryApplication(caseData) ? "" : JUDGES_REVIEW_MESSAGE
         );
     }
 

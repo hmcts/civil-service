@@ -42,8 +42,6 @@ import static uk.gov.hmcts.reform.civil.enums.CaseState.AWAITING_WRITTEN_REPRESE
 import static uk.gov.hmcts.reform.civil.enums.CaseState.LISTING_FOR_A_HEARING;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.ORDER_MADE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.PENDING_APPLICATION_ISSUED;
-import static uk.gov.hmcts.reform.civil.enums.CaseState.PROCEEDS_IN_HERITAGE;
-import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GaFinalOrderSelection.ASSISTED_ORDER;
 import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isNotificationCriteriaSatisfied;
@@ -158,10 +156,6 @@ public class EndGeneralAppBusinessProcessCallbackHandler extends CallbackHandler
         var snapshot = data.copy();
         var respondentsSatisfied = isRespondentsResponseSatisfied(data, snapshot);
 
-        if (isVaryPaymentTermsProceedsInHeritage(data, types, respondentsSatisfied)) {
-            return PROCEEDS_IN_HERITAGE;
-        }
-
         if (isLRConsentApplication(data, types)) {
             return APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION;
         }
@@ -173,14 +167,6 @@ public class EndGeneralAppBusinessProcessCallbackHandler extends CallbackHandler
         var needsListing = ASSISTED_ORDER.equals(data.getFinalOrderSelection())
             && data.getAssistedOrderFurtherHearingDetails() != null;
         return needsListing ? LISTING_FOR_A_HEARING : ORDER_MADE;
-    }
-
-    private boolean isVaryPaymentTermsProceedsInHeritage(GeneralApplicationCaseData data,
-                                                         List<GeneralApplicationTypes> types,
-                                                         boolean respondentsSatisfied) {
-        return NO.equals(data.getParentClaimantIsApplicant())
-            && types.contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
-            && respondentsSatisfied;
     }
 
     // Generate Draft Document for LRvLR Consent application

@@ -156,6 +156,16 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
     }
 
     @Test
+    void shouldOmitJudgeReviewFromDefendantVaryApplicationConfirmation() {
+        var params = callbackParamsOf(getVaryCase().copy().parentClaimantIsApplicant(NO).build(), CallbackType.SUBMITTED);
+        var response = (SubmittedCallbackResponse) handler.handle(params);
+
+        assertThat(response.getConfirmationBody())
+            .contains(VARY_PAYMENT_TERMS_OF_JUDGMENT.getDisplayedValue())
+            .doesNotContain("reviewed by a Judge");
+    }
+
+    @Test
     void buildResponseConfirmationReturnsCorrectMessageWhenGaHasLip() {
         when(gaForLipService.isGaForLip(any())).thenReturn(true);
         CallbackParams params = callbackParamsOf(getCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
