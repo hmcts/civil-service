@@ -14,6 +14,18 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseEventID": "RESPOND_TO_APPLICATION",
+    "CaseFieldID": "respondent2SameLegalRepresentative",
+    "DisplayContext": "READONLY",
+    "PageID": "GARespondentRespScreen",
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 3,
+    "PageColumnNumber": 1,
+    "PageShowCondition": "respondent2SameLegalRepresentative = \"DO_NOT_SHOW_IN_UI\"",
+    "ShowSummaryChangeOption": "N"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseEventID": "RESPOND_TO_APPLICATION",
     "CaseFieldID": "generalAppConsentOrder",
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondentRespScreen",
