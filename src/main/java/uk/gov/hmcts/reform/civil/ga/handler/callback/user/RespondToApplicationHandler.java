@@ -127,7 +127,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
     private AboutToStartOrSubmitCallbackResponse applicationValidation(CallbackParams callbackParams) {
         GeneralApplicationCaseData caseData = callbackParams.getGeneralApplicationCaseData();
         GeneralApplicationCaseData caseDataBuilder = caseData.copy();
-        String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
+        final String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
 
         if (caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
             && caseData.getParentClaimantIsApplicant().equals(NO)) {
