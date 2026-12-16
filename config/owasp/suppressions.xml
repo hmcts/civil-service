@@ -115,4 +115,13 @@
         <cve>CVE-2023-36415</cve>
         <cve>CVE-2024-35255</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+        CVE-2026-109461 affects the authorization code flow in @azure/msal-node.
+        Dependency-Check matches MSAL for Java through the shared authentication_library CPE.
+        https://github.com/advisories/GHSA-xcx6-jx8p-x3h5
+        ]]></notes>
+        <packageUrl>pkg:maven/com.microsoft.azure/msal4j@1.26.0</packageUrl>
+        <cve>CVE-2026-109461</cve>
+    </suppress>
 </suppressions>
