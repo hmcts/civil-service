@@ -36,12 +36,7 @@ describe('1V2 same solicitor GA response wording', () => {
       FieldType: 'YesOrNo',
       SecurityClassification: 'Public'
     });
-    expect(getEventField('respondent2SameLegalRepresentative')).to.include({
-      DisplayContext: 'READONLY',
-      PageID: 'GARespondentRespScreen',
-      PageDisplayOrder: 1,
-      PageFieldDisplayOrder: 3
-    });
+    expect(eventFields.some(field => field.CaseFieldID === 'respondent2SameLegalRepresentative')).to.equal(false);
     expect(getEventField('generalAppVaryJudgementType')).to.have.property('PageShowCondition', 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"');
   });
 
