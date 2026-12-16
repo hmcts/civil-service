@@ -36,8 +36,10 @@ public class HttpClientRestConfiguration {
     }
 
     @Bean
-    public RestClient restClient(RestTemplate restTemplate) {
-        return RestClient.create(restTemplate);
+    public RestClient restClient() {
+        return RestClient.builder()
+            .requestFactory(new HttpComponentsClientHttpRequestFactory(getHttpClient()))
+            .build();
     }
 
     private HttpClient getHttpClient() {

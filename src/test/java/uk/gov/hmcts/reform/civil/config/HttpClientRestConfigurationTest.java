@@ -1,23 +1,22 @@
 package uk.gov.hmcts.reform.civil.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.cloud.openfeign.FeignAutoConfiguration;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 import uk.gov.hmcts.reform.document.DocumentManagementClientAutoConfiguration;
 import uk.gov.hmcts.reform.document.DocumentUploadClientApi;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class HttpClientRestConfigurationTest {
 
@@ -31,18 +30,24 @@ class HttpClientRestConfigurationTest {
     }
 
     @Test
-    void shouldCreateRestClientThatSharesTheRestTemplateRequestFactory() {
-        HttpClientRestConfiguration configuration = new HttpClientRestConfiguration();
-        RestTemplate restTemplate = configuration.restTemplate();
-        MockRestServiceServer server = MockRestServiceServer.createServer(restTemplate);
-        server.expect(requestTo("http://localhost/test"))
-            .andExpect(method(HttpMethod.GET))
-            .andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
-
-        RestClient restClient = configuration.restClient(restTemplate);
-
-        assertThat(restClient.get().uri("http://localhost/test").retrieve().body(String.class)).isEqualTo("ok");
-        server.verify();
+    void shouldCreateRestClientThatSendsRequests() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/test", exchange -> {
+            byte[] body = "ok".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://localhost:" + server.getAddress().getPort() + "/test";
+            new ApplicationContextRunner()
+                .withUserConfiguration(HttpClientRestConfiguration.class)
+                .run(context -> assertThat(
+                    context.getBean(RestClient.class).get().uri(url).retrieve().body(String.class)).isEqualTo("ok"));
+        } finally {
+            server.stop(0);
+        }
     }
 
     // The integration tests create beans lazily, so they do not notice when this library needs a bean we lack.
