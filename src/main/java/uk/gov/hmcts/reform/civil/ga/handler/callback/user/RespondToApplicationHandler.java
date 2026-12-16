@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
+import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.Callback;
@@ -136,6 +137,10 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
             caseDataBuilder.generalAppVaryJudgementType(NO);
             log.info("General app does not vary judgement type for caseId: {}", caseData.getCcdCaseReference());
         }
+        caseDataBuilder.respondent2SameLegalRepresentativeForResponse(
+            getSameSolicitorFlagFromParent(caseData) == YES
+                && caseData.getParentClaimantIsApplicant() == YES ? YES : NO
+        );
 
         final String serviceId = CaseServiceUtil.getCaseServiceId(caseData);
         caseDataBuilder
@@ -148,6 +153,23 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
             .errors(applicationExistsValidation(callbackParams))
             .data(caseDataBuilder.build().toMap(objectMapper))
             .build();
+    }
+
+    private YesOrNo getSameSolicitorFlagFromParent(GeneralApplicationCaseData caseData) {
+        if (caseData.getGeneralAppParentCaseLink() == null
+            || StringUtils.isBlank(caseData.getGeneralAppParentCaseLink().getCaseReference())) {
+            return null;
+        }
+
+        CaseDetails parentCaseDetails = coreCaseDataService.getCase(
+            Long.parseLong(caseData.getGeneralAppParentCaseLink().getCaseReference())
+        );
+        if (parentCaseDetails == null) {
+            return null;
+        }
+
+        GeneralApplicationCaseData parentCaseData = caseDetailsConverter.toGeneralApplicationCaseData(parentCaseDetails);
+        return parentCaseData == null ? null : parentCaseData.getRespondent2SameLegalRepresentative();
     }
 
     private CallbackResponse validateDebtorOffer(CallbackParams callbackParams) {
