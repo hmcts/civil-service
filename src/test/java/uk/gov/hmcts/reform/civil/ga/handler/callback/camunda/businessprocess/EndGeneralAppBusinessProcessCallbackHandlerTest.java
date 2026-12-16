@@ -17,6 +17,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
+import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
@@ -645,10 +646,11 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
 
         @Test
         void shouldKeepDeadlineOpenUntilBothOrganisationsHaveResponded() {
-            var params = getCallbackParamsOfVary(NO, YES);
+            CallbackParams params = getCallbackParamsOfVary(NO, YES);
             params.getRequest().getCaseDetails().getData().put("respondentResponseDeadlineChecked", "No");
-            var replies = List.of(element(new GARespondentResponse().setGaRespondentDetails("first")));
-            var data = getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, replies).copy()
+            List<Element<GARespondentResponse>> replies =
+                List.of(element(new GARespondentResponse().setGaRespondentDetails("first")));
+            GeneralApplicationCaseData data = getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, replies).copy()
                 .parentClaimantIsApplicant(NO)
                 .isMultiParty(YES)
                 .generalAppRespondentSolicitors(List.of(
@@ -658,10 +660,11 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
                 .respondentsResponses(replies)
                 .build();
             when(caseDetailsConverter.toGeneralApplicationCaseData(params.getRequest().getCaseDetails())).thenReturn(data);
-            var localHandler = new EndGeneralAppBusinessProcessCallbackHandler(
+            EndGeneralAppBusinessProcessCallbackHandler localHandler = new EndGeneralAppBusinessProcessCallbackHandler(
                 caseDetailsConverter, gaForLipService, mock(ParentCaseUpdateHelper.class));
 
-            var response = (AboutToStartOrSubmitCallbackResponse) localHandler.handle(params);
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) localHandler.handle(params);
 
             assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "No");
         }
@@ -693,7 +696,8 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, YES).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, YES));
 
-            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(getCallbackParamsOfVary(NO, YES));
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(getCallbackParamsOfVary(NO, YES));
             assertThat(response.getState()).isEqualTo(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION.name());
             assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "Yes");
 
@@ -1075,7 +1079,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, YES).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, YES));
 
-            var response = handler.handle(getCallbackParams(NO, YES));
+            CallbackResponse response = handler.handle(getCallbackParams(NO, YES));
             assertThat(response).isNotNull();
         }
 
@@ -1204,7 +1208,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, NO).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, NO));
 
-            var response = handler.handle(getCallbackParamsMulti(NO, NO, respondentsResponses, respondentSols));
+            CallbackResponse response = handler.handle(getCallbackParamsMulti(NO, NO, respondentsResponses, respondentSols));
             assertThat(response).isNotNull();
         }
 
@@ -1240,7 +1244,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, NO).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, NO));
 
-            var response = handler.handle(getCallbackParams(NO, NO));
+            CallbackResponse response = handler.handle(getCallbackParams(NO, NO));
             assertThat(response).isNotNull();
         }
 

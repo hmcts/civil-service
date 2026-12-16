@@ -58,14 +58,15 @@ public class DocUploadDashboardNotificationServiceTest {
 
     @Test
     void shouldOnlyClearResponsePromptsOnceAllRespondentsHaveReplied() {
-        var first = element(new GARespondentResponse().setGaRespondentDetails("first"));
-        var second = element(new GARespondentResponse().setGaRespondentDetails("second"));
-        var partial = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(YES).isGaRespondentTwoLip(YES)
+        Element<GARespondentResponse> first = element(new GARespondentResponse().setGaRespondentDetails("first"));
+        Element<GARespondentResponse> second = element(new GARespondentResponse().setGaRespondentDetails("second"));
+        GeneralApplicationCaseData partial = new GeneralApplicationCaseData()
+            .ccdCaseReference(123L).isMultiParty(YES).isGaRespondentTwoLip(YES)
             .generalAppRespondentSolicitors(List.of(
                 element(new GASolicitorDetailsGAspec().setId("first").setOrganisationIdentifier("org1")),
                 element(new GASolicitorDetailsGAspec().setId("second").setOrganisationIdentifier("org2"))
             )).respondentsResponses(List.of(first)).build();
-        var complete = partial.copy().respondentsResponses(List.of(first, second)).build();
+        GeneralApplicationCaseData complete = partial.copy().respondentsResponses(List.of(first, second)).build();
         when(gaForLipService.hasLipRespondent(any())).thenCallRealMethod();
         when(mapper.mapCaseDataToParams(complete)).thenReturn(new HashMap<>());
 
@@ -80,7 +81,7 @@ public class DocUploadDashboardNotificationServiceTest {
 
     @Test
     void shouldClearSingleLipRespondentPromptAfterReply() {
-        var data = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(NO)
+        GeneralApplicationCaseData data = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(NO)
             .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec())))
             .respondentsResponses(List.of(element(new GARespondentResponse()))).build();
         when(gaForLipService.hasLipRespondent(data)).thenReturn(true);
@@ -95,7 +96,7 @@ public class DocUploadDashboardNotificationServiceTest {
 
     @Test
     void shouldLeaveRepresentedRespondentDashboardAlone() {
-        var data = new GeneralApplicationCaseData().isMultiParty(NO)
+        GeneralApplicationCaseData data = new GeneralApplicationCaseData().isMultiParty(NO)
             .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec())))
             .respondentsResponses(List.of(element(new GARespondentResponse()))).build();
         docUploadDashboardNotificationService.clearVaryResponsePrompt(data, "token");

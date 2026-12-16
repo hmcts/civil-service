@@ -79,7 +79,7 @@ class ApplicationRespondedDashboardServiceTest {
 
     @Test
     void shouldDeferDefendantVaryApplicationNotificationsUntilOffline() {
-        var caseData = buildCase(true);
+        GeneralApplicationCaseData caseData = buildCase(true);
         service.notifyApplicationResponded(caseData, AUTH_TOKEN);
 
         verify(dashboardNotificationService).clearVaryResponsePrompt(caseData, AUTH_TOKEN);
@@ -88,7 +88,7 @@ class ApplicationRespondedDashboardServiceTest {
 
     @Test
     void shouldStillNotifyForClaimantVaryApplication() {
-        var caseData = buildCase(true).copy().parentClaimantIsApplicant(YesOrNo.YES).build();
+        GeneralApplicationCaseData caseData = buildCase(true).copy().parentClaimantIsApplicant(YesOrNo.YES).build();
         givenLipFlags(true, true);
 
         service.notifyApplicationResponded(caseData, AUTH_TOKEN);

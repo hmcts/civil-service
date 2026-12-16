@@ -60,7 +60,7 @@ public class ProcessGaCaseEventTaskHandlerTest {
     @Test
     void shouldSubmitOnlyOnceWhenTaskIsRedeliveredAfterCcdCommit() {
         givenVaryApplication();
-        var committed = CaseEventDetail.builder().id("TRIGGER_MAIN_CASE_FROM_GA")
+        CaseEventDetail committed = CaseEventDetail.builder().id("TRIGGER_MAIN_CASE_FROM_GA")
             .description("Application to vary judgment 9876543210123456").build();
         when(eventDataService.getEventsForCase("1234567890123456"))
             .thenReturn(List.of()).thenReturn(List.of(committed));
