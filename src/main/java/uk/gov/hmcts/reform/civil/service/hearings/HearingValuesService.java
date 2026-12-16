@@ -249,6 +249,11 @@ public class HearingValuesService {
         // see which claim a GA hearing belongs to. See DTSCCI-7333.
         model.setExternalCaseReference(caseData.getParentCaseReference());
         model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
+        // HMC rejects a null here with a bare 400. The main case path sends an empty list when
+        // ref data returns nothing, so match that. What categories a GA should actually carry is
+        // an open question: they are keyed on service id plus allocated track, and a GA has no
+        // track, so CaseCategoriesService returns null for one. See DTSCCI-7333.
+        model.setCaseCategories(new ArrayList<>());
         model.setCaseRestrictedFlag(getCaseRestrictedFlag());
         model.setCaseAdditionalSecurityFlag(false);
         model.setAutoListFlag(getAutoListFlag());
