@@ -423,7 +423,10 @@ class GaCoreCaseDataServiceTest {
                                                   "data.applicationIsCloaked",
                                                   "data.judicialDecision",
                                                   "data.judicialDecisionRequestMoreInfo",
-                                                  "data.generalAppPBADetails"),
+                                                  "data.generalAppPBADetails",
+                                                  "data.preTranslationGaDocumentType",
+                                                  "data.businessProcess.camundaEvent",
+                                                  "data.businessProcess.status"),
                                           0);
 
             List<CaseDetails> cases = new ArrayList<>();
@@ -475,7 +478,10 @@ class GaCoreCaseDataServiceTest {
                                                   "data.applicationIsCloaked",
                                                   "data.judicialDecision",
                                                   "data.judicialDecisionRequestMoreInfo",
-                                                  "data.generalAppPBADetails"),
+                                                  "data.generalAppPBADetails",
+                                                  "data.preTranslationGaDocumentType",
+                                                  "data.businessProcess.camundaEvent",
+                                                  "data.businessProcess.status"),
                                           0);
 
             List<CaseDetails> cases = new ArrayList<>();
