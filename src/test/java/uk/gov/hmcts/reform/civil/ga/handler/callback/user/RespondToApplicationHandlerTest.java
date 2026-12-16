@@ -68,6 +68,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPOND_TO_APPLICATION;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPOND_TO_APPLICATION_URGENT_LIP;
@@ -184,7 +185,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         var response = (SubmittedCallbackResponse) handler.handle(params);
 
-        verifyNoInteractions(dashboardNotificationService);
+        verify(dashboardNotificationService).clearVaryResponsePrompt(any(), anyString());
+        verifyNoMoreInteractions(dashboardNotificationService);
         assertThat(response.getConfirmationHeader()).isEqualTo("# You have provided the requested information");
     }
 

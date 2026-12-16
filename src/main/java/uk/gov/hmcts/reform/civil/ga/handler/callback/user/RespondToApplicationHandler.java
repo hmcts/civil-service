@@ -178,10 +178,13 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
     private SubmittedCallbackResponse buildResponseConfirmation(CallbackParams callbackParams) {
         GeneralApplicationCaseData caseData = callbackParams.getGeneralApplicationCaseData();
         String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
-        if (gaForLipService.isGaForLip(caseData) && !caseData.isApplicationBilingual()
-            && !isDefendantVaryApplication(caseData)) {
-            dashboardNotificationService.createResponseDashboardNotification(caseData, "APPLICANT", authToken);
-            dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
+        if (gaForLipService.isGaForLip(caseData) && !caseData.isApplicationBilingual()) {
+            if (isDefendantVaryApplication(caseData)) {
+                dashboardNotificationService.clearVaryResponsePrompt(caseData, authToken);
+            } else {
+                dashboardNotificationService.createResponseDashboardNotification(caseData, "APPLICANT", authToken);
+                dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
+            }
         }
 
         return SubmittedCallbackResponse.builder()

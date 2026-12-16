@@ -79,9 +79,11 @@ class ApplicationRespondedDashboardServiceTest {
 
     @Test
     void shouldDeferDefendantVaryApplicationNotificationsUntilOffline() {
-        service.notifyApplicationResponded(buildCase(true), AUTH_TOKEN);
+        var caseData = buildCase(true);
+        service.notifyApplicationResponded(caseData, AUTH_TOKEN);
 
-        verifyNoInteractions(dashboardNotificationService);
+        verify(dashboardNotificationService).clearVaryResponsePrompt(caseData, AUTH_TOKEN);
+        verifyNoMoreInteractions(dashboardNotificationService);
     }
 
     @Test

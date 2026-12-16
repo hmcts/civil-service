@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.ga.client.DashboardApiClient;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GARespondentResponse;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.UploadDocumentByType;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
@@ -24,7 +25,9 @@ import java.util.HashMap;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
@@ -52,6 +55,51 @@ public class DocUploadDashboardNotificationServiceTest {
     GaDashboardNotificationsParamsMapper mapper;
     @InjectMocks
     private DocUploadDashboardNotificationService docUploadDashboardNotificationService;
+
+    @Test
+    void shouldOnlyClearResponsePromptsOnceAllRespondentsHaveReplied() {
+        var first = element(new GARespondentResponse().setGaRespondentDetails("first"));
+        var second = element(new GARespondentResponse().setGaRespondentDetails("second"));
+        var partial = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(YES).isGaRespondentTwoLip(YES)
+            .generalAppRespondentSolicitors(List.of(
+                element(new GASolicitorDetailsGAspec().setId("first").setOrganisationIdentifier("org1")),
+                element(new GASolicitorDetailsGAspec().setId("second").setOrganisationIdentifier("org2"))
+            )).respondentsResponses(List.of(first)).build();
+        var complete = partial.copy().respondentsResponses(List.of(first, second)).build();
+        when(mapper.mapCaseDataToParams(complete)).thenReturn(new HashMap<>());
+
+        docUploadDashboardNotificationService.clearVaryResponsePrompt(partial, "token");
+        verifyNoInteractions(dashboardApiClient);
+
+        docUploadDashboardNotificationService.clearVaryResponsePrompt(complete, "token");
+        verify(dashboardApiClient).recordScenario(eq("123"), eq("Scenario.AAA6.GeneralApps.ApplicationMade.Delete.Respondent"),
+                                                   eq("token"), any(ScenarioRequestParams.class));
+        verifyNoMoreInteractions(dashboardApiClient);
+    }
+
+    @Test
+    void shouldClearSingleLipRespondentPromptAfterReply() {
+        var data = new GeneralApplicationCaseData().ccdCaseReference(123L).isMultiParty(NO)
+            .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec())))
+            .respondentsResponses(List.of(element(new GARespondentResponse()))).build();
+        when(gaForLipService.isLipResp(data)).thenReturn(true);
+        when(mapper.mapCaseDataToParams(data)).thenReturn(new HashMap<>());
+
+        docUploadDashboardNotificationService.clearVaryResponsePrompt(data, "token");
+
+        verify(dashboardApiClient).recordScenario(eq("123"), eq("Scenario.AAA6.GeneralApps.ApplicationMade.Delete.Respondent"),
+                                                   eq("token"), any(ScenarioRequestParams.class));
+        verifyNoMoreInteractions(dashboardApiClient);
+    }
+
+    @Test
+    void shouldLeaveRepresentedRespondentDashboardAlone() {
+        var data = new GeneralApplicationCaseData().isMultiParty(NO)
+            .generalAppRespondentSolicitors(List.of(element(new GASolicitorDetailsGAspec())))
+            .respondentsResponses(List.of(element(new GARespondentResponse()))).build();
+        docUploadDashboardNotificationService.clearVaryResponsePrompt(data, "token");
+        verifyNoInteractions(dashboardApiClient);
+    }
 
     @Nested
     class AboutToSubmitCallback {

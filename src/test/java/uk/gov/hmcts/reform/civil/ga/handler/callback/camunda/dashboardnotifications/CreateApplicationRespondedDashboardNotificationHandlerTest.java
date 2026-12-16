@@ -45,7 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.CREATE_APPLICATION_RESPONDED_DASHBOARD_NOTIFICATION;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION;
@@ -111,7 +111,8 @@ public class CreateApplicationRespondedDashboardNotificationHandlerTest extends 
                                       CallbackType.ABOUT_TO_SUBMIT);
 
         assertThat(handler.handle(params)).isNotNull();
-        verifyNoInteractions(dashboardNotificationService);
+        verify(dashboardNotificationService).clearVaryResponsePrompt(any(), anyString());
+        verifyNoMoreInteractions(dashboardNotificationService);
     }
 
     private GeneralApplicationCaseData getVaryCase(CaseState state) {

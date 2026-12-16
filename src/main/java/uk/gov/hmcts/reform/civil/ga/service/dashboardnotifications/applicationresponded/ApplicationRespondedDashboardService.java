@@ -22,6 +22,7 @@ public class ApplicationRespondedDashboardService {
     public void notifyApplicationResponded(GeneralApplicationCaseData caseData, String authToken) {
         // The standard notice promises judicial review. The heritage callback sends the offline notice.
         if (isDefendantVaryApplication(caseData)) {
+            dashboardNotificationService.clearVaryResponsePrompt(caseData, authToken);
             return;
         }
 

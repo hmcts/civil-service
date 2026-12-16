@@ -14,10 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import static uk.gov.hmcts.reform.civil.ga.utils.RespondentsResponsesUtil.isRespondentsResponseSatisfied;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_APPLICANT_PROCEED_OFFLINE_APPLICANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_APPLICANT_PROCEED_OFFLINE_RESPONDENT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_GENERAL_APPLICATION_RESPONSE_SUBMITTED_APPLICANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_GENERAL_APPLICATION_RESPONSE_SUBMITTED_RESPONDENT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_AAA6_GENERAL_APPLICATION_SUBMITTED_DELETE_RESPONDENT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_OTHER_PARTY_UPLOADED_DOC_APPLICANT;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotifications.DashboardScenarios.SCENARIO_OTHER_PARTY_UPLOADED_DOC_RESPONDENT;
 
@@ -77,6 +79,20 @@ public class DocUploadDashboardNotificationService {
             return SCENARIO_AAA6_GENERAL_APPLICATION_RESPONSE_SUBMITTED_RESPONDENT.getScenario();
         }
         return null;
+    }
+
+    public void clearVaryResponsePrompt(GeneralApplicationCaseData caseData, String authToken) {
+        // The prompt is shared by the respondent role. Keep it while another response is due.
+        boolean hasLipRespondent = gaForLipService.isLipResp(caseData)
+            || (YES.equals(caseData.getIsMultiParty()) && YES.equals(caseData.getIsGaRespondentTwoLip()));
+        if (hasLipRespondent && isRespondentsResponseSatisfied(caseData, caseData)) {
+            dashboardApiClient.recordScenario(
+                caseData.getCcdCaseReference().toString(),
+                SCENARIO_AAA6_GENERAL_APPLICATION_SUBMITTED_DELETE_RESPONDENT.getScenario(),
+                authToken,
+                new ScenarioRequestParams(mapper.mapCaseDataToParams(caseData))
+            );
+        }
     }
 
     public void createOfflineResponseDashboardNotification(GeneralApplicationCaseData caseData, String role, String authToken) {
