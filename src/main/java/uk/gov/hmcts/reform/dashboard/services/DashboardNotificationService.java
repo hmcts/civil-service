@@ -195,6 +195,7 @@ public class DashboardNotificationService {
             .map(DashboardNotificationsEntity::getId)
             .toList();
         performBulkDelete(ids);
+        log.info("{} notifications removed for claim = {}", ids.size(), reference);
     }
 
     private void performBulkDelete(List<UUID> ids) {
