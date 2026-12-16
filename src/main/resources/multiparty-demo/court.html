@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claims and parties</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; color: #0b0c0c; background: #fff; line-height: 1.4; }
+  header { background: #0b0c0c; color: #fff; padding: 12px 24px; }
+  header h1 { font-size: 20px; margin: 0; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px 24px 60px; }
+  a { color: #1d70b8; }
+  h2 { font-size: 27px; margin: 20px 0 4px; }
+  h3 { font-size: 21px; margin: 36px 0 4px; }
+  h4 { font-size: 18px; margin: 0 0 2px; }
+  .meta { color: #505a5f; margin: 2px 0; }
+  .lede { max-width: 760px; margin: 4px 0 12px; }
+  .tiles { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .tile { background: #f3f2f1; padding: 10px 16px; min-width: 120px; }
+  .tile b { display: block; font-size: 30px; line-height: 1.1; }
+  .tile.warn { background: #fff7bf; }
+  .tag { display: inline-block; padding: 2px 8px; font-size: 14px; font-weight: bold; background: #bbd4ea; color: #0c2d4a; }
+  .tag.ended { background: #e5e6e7; color: #282d30; }
+  .tag.late { background: #fff7bf; color: #594d00; }
+  .tag.hold { background: #f4cdc6; color: #2a0b06; }
+  .tag.claimant { background: #cce2d8; color: #005a30; }
+  .tag.defendant { background: #fcd6c3; color: #6e3619; }
+  .chip { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 13px;
+          color: #fff; font-weight: bold; font-size: 15px; padding: 0 4px; box-sizing: border-box; vertical-align: middle; }
+  .panel { background: #f3f2f1; padding: 14px 16px; margin: 16px 0; }
+  .focus { border-left: 10px solid #1d70b8; display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+  button { font-size: 16px; padding: 7px 12px; border: 0; background: #f3f2f1; color: #0b0c0c; box-shadow: 0 2px 0 #929191; cursor: pointer; }
+  .focus button { background: #fff; }
+  .map { border: 1px solid #b1b4b6; overflow-x: auto; margin-top: 10px; }
+  .map svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .map .party rect { fill: #fff; stroke: #0b0c0c; stroke-width: 2; }
+  .map .party { cursor: pointer; }
+  .map .party:hover rect, .map .party:focus rect { fill: #f3f2f1; }
+  .map .party:focus { outline: none; } .map .party:focus rect { stroke: #ffdd00; stroke-width: 4; }
+  .map .party.on rect { stroke-width: 4; }
+  .map .name { font-weight: bold; font-size: 15px; }
+  .map .sub { font-size: 12.5px; fill: #505a5f; }
+  .map .edge { cursor: pointer; }
+  .map .edge path { fill: none; stroke-width: 3; }
+  .map .edge text { fill: #fff; font-weight: bold; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+  .dim { opacity: .18; }
+  .key { list-style: none; padding: 0; margin: 12px 0 0; }
+  .key li { padding: 7px 8px; border-bottom: 1px solid #b1b4b6; cursor: pointer; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .key li:hover { background: #f3f2f1; }
+  .key .v { color: #505a5f; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid #b1b4b6; vertical-align: top; }
+  th.c, td.c { padding-left: 12px; border-left: 1px solid #b1b4b6; }
+  .rep { display: block; font-size: 14px; color: #505a5f; margin-top: 3px; }
+  tbody tr.pick { cursor: pointer; } tbody tr.pick:hover { background: #f8f8f8; }
+  .claim { border-left: 8px solid #1d70b8; padding: 4px 0 4px 16px; margin: 22px 0; }
+  .claim.child { margin-left: 36px; }
+  .claim.child.deep { margin-left: 72px; }
+  .versus { font-size: 17px; margin: 6px 0; }
+  .error { border-left: 10px solid #d4351c; background: #fdf2f0; padding: 12px 16px; margin: 16px 0; font-weight: bold; }
+</style>
+</head>
+<body>
+<header><h1>Civil multiparty proof of concept</h1></header>
+<main>
+  <div id="content"><p class="meta">Loading the case…</p></div>
+</main>
+<script>
+const opened = location.pathname.match(/^(.*\/web)\/cases\/(\d+)\/event\/([^/]+)$/);
+const eventApi = `${opened[1]}/api/cases/${opened[2]}/event/${opened[3]}`;
+const $ = id => document.getElementById(id);
+let started, view, focus = null;
+
+const WORDS = {
+  AWAITING_SERVICE: 'Waiting to be served', AWAITING_PARTICULARS: 'Claim notified, waiting for its details',
+  AWAITING_RESPONSE: 'Waiting for the response', AWAITING_CLAIMANT: 'Waiting for the claimant to decide',
+  SETTLING: 'Payment agreed, waiting to be paid', IN_CASE_MANAGEMENT: 'Contested, with the court', ENDED: 'Ended',
+  PENDING_ISSUE: 'Not yet issued', PLEADINGS: 'Parties are responding', MEDIATION: 'In mediation',
+  DIRECTIONS: 'Waiting for directions', PREPARATION: 'Preparing for the hearing', LISTED: 'Hearing listed',
+  DECISION: 'Waiting for the decision', CLOSED: 'Closed',
+  FULL_DEFENCE: 'Defends all of the claim', FULL_ADMISSION: 'Admits all of the claim',
+  PART_ADMISSION: 'Admits part of the claim',
+  DEFAULT_JUDGMENT: 'Judgment in default', JUDGMENT_ON_ADMISSION: 'Judgment on the admission',
+  JUDGMENT_AFTER_HEARING: 'Judgment after a hearing', SETTLED: 'Settled', DISCONTINUED: 'Discontinued',
+  NOT_PROCEEDED: 'Claimant did not proceed', DISMISSED: 'Dismissed', STRUCK_OUT: 'Struck out',
+  ORIGINAL: 'Claim', COUNTERCLAIM: 'Counterclaim', ADDITIONAL: 'Additional claim',
+  STAYED: 'Stayed', BREATHING_SPACE: 'Breathing space', OFFLINE: 'Proceeding offline',
+  INDIVIDUAL: 'Individual', COMPANY: 'Company', ORGANISATION: 'Organisation', SOLE_TRADER: 'Sole trader'
+};
+const COLOURS = ['#1d70b8', '#4c2c92', '#00703c', '#b34700', '#d53880', '#28a197', '#505a5f'];
+const word = k => WORDS[k] || k;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const day = d => d ? new Date(d).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+const money = a => a != null ? `£${Number(a).toLocaleString('en-GB')}` : 'Amount to be decided';
+const colour = c => COLOURS[(c.sequence - 1) % COLOURS.length];
+const chip = c => `<span class="chip" style="background:${colour(c)}" aria-hidden="true">${c.sequence}</span>`;
+const names = list => list.map(p => esc(p.name)).join(', ');
+const passed = l => l.state !== 'ENDED' && l.deadline && new Date(l.deadline) < new Date();
+
+/** Whether a claim or party is part of what the reader has picked out. Everything is, when nothing is picked. */
+const claimOn = c => !focus || (focus.claim ? focus.claim === c.id
+  : [...c.claimants, ...c.defendants].some(p => p.id === focus.party));
+const partyOn = p => !focus || (focus.party ? focus.party === p.id || view.claims.some(c =>
+  claimOn(c) && [...c.claimants, ...c.defendants].some(x => x.id === p.id))
+  : p.standings.some(s => s.claimId === focus.claim));
+
+async function load() {
+  try {
+    const response = await fetch(eventApi);
+    const body = await response.json();
+    if (!response.ok) { throw new Error(body.error || response.statusText); }
+    started = body;
+    view = body.view;
+    // Empty lists can be left out of the JSON.
+    view.parties.forEach(p => { p.standings ??= []; p.standings.forEach(s => s.representedBy ??= []); });
+    view.claims.forEach(c => {
+      c.claimants ??= []; c.defendants ??= []; c.lines ??= [];
+      c.lines.forEach(l => l.defendant.representedBy ??= []);
+    });
+    render();
+  } catch (e) {
+    $('content').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+  }
+}
+
+function render() {
+  const t = view.totals;
+  $('content').innerHTML = `
+    <p><a href="${esc(started.manageCasesUrl)}">Back to the case in Manage Cases</a></p>
+    <h2>Claims and parties on case ${view.caseReference}</h2>
+    <p class="meta">State shown in Manage Cases: <strong>${esc(view.caseState)}</strong></p>
+    <div class="tiles">
+      <div class="tile"><b>${t.parties}</b>parties</div>
+      <div class="tile"><b>${t.claims}</b>claims</div>
+      <div class="tile"><b>${t.openLines}</b>still open</div>
+      <div class="tile"><b>${t.endedLines}</b>ended</div>
+      <div class="tile ${t.deadlinesPassed ? 'warn' : ''}"><b>${t.deadlinesPassed}</b>deadline${t.deadlinesPassed === 1 ? '' : 's'} passed</div>
+    </div>
+    ${focusBar()}
+    <h3 id="map-title">Who is claiming against whom</h3>
+    <p class="lede">Each arrow is a claim, from the party bringing it to the party it is against. Select a party or a
+      claim to pick out what it is connected to.</p>
+    ${map()}
+    ${key()}
+    <h3>Where each party stands on each claim</h3>
+    <p class="lede">One row for each party. A party can be a claimant on one claim and a defendant on another, and
+      can have a solicitor on some claims and not others.</p>
+    ${matrix()}
+    <h3>The claims in full</h3>
+    <p class="lede">A claim that arises from another is shown under it. Each defendant has their own row, because
+      each can be at a different step.</p>
+    ${view.claims.filter(c => !c.originSequence).map(c => tree(c, 0)).join('')}`;
+  document.querySelectorAll('[data-party]').forEach(e => pick(e, {party: e.dataset.party}));
+  document.querySelectorAll('[data-claim]').forEach(e => pick(e, {claim: e.dataset.claim}));
+  if ($('clear')) { $('clear').onclick = () => { focus = null; render(); }; }
+}
+
+function pick(element, target) {
+  const go = () => {
+    const same = focus && focus.party === target.party && focus.claim === target.claim;
+    focus = same ? null : target;
+    render();
+  };
+  element.onclick = go;
+  element.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+}
+
+function focusBar() {
+  if (!focus) { return ''; }
+  let text;
+  if (focus.party) {
+    const p = view.parties.find(x => x.id === focus.party);
+    const roles = p.standings.map(s => `${s.capacity === 'CLAIMANT' ? 'claimant' : 'defendant'} on claim ${s.claimSequence}`);
+    text = `<strong>${esc(p.name)}</strong> is ${roles.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
+  } else {
+    const c = view.claims.find(x => x.id === focus.claim);
+    text = `<strong>Claim ${c.sequence}: ${esc(c.summary)}</strong>. ${names(c.claimants)} against ${names(c.defendants)}.`;
+  }
+  return `<div class="panel focus" role="status"><span>Showing ${text}</span><button id="clear">Show everything</button></div>`;
+}
+
+/** Parties as boxes in columns, each claim an arrow from its claimants to its defendants. */
+function map() {
+  const W = 196, H = 58, GAP_X = 110, GAP_Y = 34, PAD_X = 30, PAD_Y = 74;
+  const depth = {};
+  view.claims.filter(c => !c.originSequence).forEach(c => c.claimants.forEach(p => depth[p.id] ??= 0));
+  for (let pass = 0; pass < view.claims.length + 1; pass++) {
+    view.claims.forEach(c => {
+      const from = Math.min(...c.claimants.map(p => depth[p.id] ?? Infinity));
+      if (from === Infinity) { return; }
+      c.claimants.forEach(p => depth[p.id] ??= from);
+      c.defendants.forEach(p => depth[p.id] ??= from + 1);
+    });
+  }
+  view.parties.forEach(p => depth[p.id] ??= 0);
+  const columns = [];
+  view.parties.forEach(p => (columns[depth[p.id]] ??= []).push(p));
+  const tallest = Math.max(...columns.map(c => c ? c.length : 0));
+  if (tallest > 8) {
+    return `<div class="panel">This case has too many parties to draw. Use the table below.</div>`;
+  }
+  const height = tallest * H + (tallest - 1) * GAP_Y + PAD_Y * 2;
+  const width = columns.length * W + (columns.length - 1) * GAP_X + PAD_X * 2;
+  const box = {};
+  columns.forEach((col, i) => (col || []).forEach((p, j) => {
+    const top = (height - (col.length * H + (col.length - 1) * GAP_Y)) / 2;
+    box[p.id] = {x: PAD_X + i * (W + GAP_X), y: top + j * (H + GAP_Y), col: i};
+  }));
+
+  const between = {};
+  let edges = '', markers = '';
+  view.claims.forEach(c => {
+    markers += `<marker id="arrow-${c.sequence}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+      orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${colour(c)}"/></marker>`;
+    c.claimants.forEach(a => c.defendants.forEach(d => {
+      const s = box[a.id], t = box[d.id];
+      const pair = [a.id, d.id].sort().join();
+      const n = between[pair] = (between[pair] ?? -1) + 1;
+      const forward = t.col > s.col, level = t.col === s.col;
+      let x1, y1, x2, y2, cx, cy;
+      if (level) {
+        x1 = s.x + W; y1 = s.y + H / 2; x2 = t.x + W; y2 = t.y + H / 2;
+        cx = s.x + W + 60 + n * 26; cy = (y1 + y2) / 2;
+      } else {
+        const bend = (44 + n * 30 + (Math.abs(t.col - s.col) - 1) * 46) * (forward ? -1 : 1);
+        x1 = forward ? s.x + W : s.x; x2 = forward ? t.x : t.x + W;
+        y1 = s.y + H / 2 + (forward ? -12 : 12); y2 = t.y + H / 2 + (forward ? -12 : 12);
+        cx = (x1 + x2) / 2; cy = (y1 + y2) / 2 + bend;
+      }
+      const mx = .25 * x1 + .5 * cx + .25 * x2, my = .25 * y1 + .5 * cy + .25 * y2;
+      edges += `<g class="edge ${claimOn(c) ? '' : 'dim'}" data-claim="${c.id}" tabindex="0" role="button"
+        aria-label="Claim ${c.sequence}: ${esc(a.name)} against ${esc(d.name)}">
+        <title>Claim ${c.sequence}: ${esc(c.summary)}. ${esc(a.name)} against ${esc(d.name)}</title>
+        <path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" stroke="${colour(c)}" marker-end="url(#arrow-${c.sequence})"/>
+        <circle cx="${mx}" cy="${my}" r="13" fill="${colour(c)}"/><text x="${mx}" y="${my}">${c.sequence}</text></g>`;
+    }));
+  });
+
+  const boxes = view.parties.map(p => {
+    const b = box[p.id];
+    const firms = [...new Set(p.standings.flatMap(s => s.representedBy))];
+    const sub = `${word(p.kind)} · ${firms.length ? firms.join(', ') : 'no solicitor'}`;
+    return `<g class="party ${partyOn(p) ? '' : 'dim'} ${focus && focus.party === p.id ? 'on' : ''}" data-party="${p.id}"
+      tabindex="0" role="button" aria-label="${esc(p.name)}">
+      <rect x="${b.x}" y="${b.y}" width="${W}" height="${H}" rx="4"/>
+      <text class="name" x="${b.x + 12}" y="${b.y + 24}">${esc(clip(p.name, 22))}</text>
+      <text class="sub" x="${b.x + 12}" y="${b.y + 43}">${esc(clip(sub, 31))}</text></g>`;
+  }).join('');
+  return `<div class="map"><svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="group"
+    aria-labelledby="map-title"><defs>${markers}</defs>${edges}${boxes}</svg></div>`;
+}
+
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+function key() {
+  return `<ul class="key">${view.claims.map(c => `<li class="${claimOn(c) ? '' : 'dim'}" data-claim="${c.id}" tabindex="0" role="button">
+    ${chip(c)} <strong>${word(c.kind)} ${c.sequence}: ${esc(c.summary)}</strong>
+    <span class="v">${names(c.claimants)} against ${names(c.defendants)}${c.originSequence ? `, arising from claim ${c.originSequence}` : ''}</span>
+    ${stateTag(c)}</li>`).join('')}</ul>`;
+}
+
+const stateTag = c => `<span class="tag ${c.state === 'CLOSED' ? 'ended' : ''}">${word(c.state)}</span>`
+  + (c.hold ? ` <span class="tag hold">${word(c.hold)}</span>` : '');
+
+function matrix() {
+  const head = view.claims.map(c => `<th class="c ${claimOn(c) ? '' : 'dim'}" scope="col">${chip(c)} ${esc(c.summary)}</th>`).join('');
+  const rows = view.parties.map(p => {
+    const cells = view.claims.map(c => {
+      const mine = p.standings.filter(s => s.claimId === c.id);
+      if (!mine.length) { return `<td class="c ${claimOn(c) ? '' : 'dim'}"><span class="meta">Not a party</span></td>`; }
+      return `<td class="c ${claimOn(c) ? '' : 'dim'}">` + mine.map(s => {
+        const line = s.capacity === 'DEFENDANT' && c.lines.find(l => l.defendant.id === p.id);
+        return `<span class="tag ${s.capacity.toLowerCase()}">${s.capacity === 'CLAIMANT' ? 'Claimant' : 'Defendant'}</span>
+          ${line ? `<span class="rep">${lineStep(line)}</span>` : ''}
+          <span class="rep">${s.representedBy.length ? esc(s.representedBy.join(', ')) : 'No solicitor'}</span>`;
+      }).join('') + '</td>';
+    }).join('');
+    return `<tr class="pick ${partyOn(p) ? '' : 'dim'}" data-party="${p.id}" tabindex="0">
+      <th scope="row">${esc(p.name)}<span class="rep" style="font-weight:normal">${word(p.kind)}</span></th>${cells}</tr>`;
+  }).join('');
+  return `<table><thead><tr><th scope="col">Party</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Who the next step on a line is for. Settling or discontinuing is always open to the claimant and is left out. */
+const NEXT = {AWAITING_SERVICE: 'The claimant, to serve', AWAITING_PARTICULARS: 'The claimant, to send the details',
+  AWAITING_RESPONSE: 'The defendant', AWAITING_CLAIMANT: 'The claimant', SETTLING: 'The defendant, to pay',
+  IN_CASE_MANAGEMENT: 'The court'};
+const lineStep = l => (l.state === 'ENDED' ? word(l.outcome) : word(l.state))
+  + (l.responseType ? `: ${word(l.responseType).toLowerCase()}` : '');
+
+function tree(c, level) {
+  const children = view.claims.filter(x => x.originSequence === c.sequence);
+  return claim(c, level) + children.map(x => tree(x, level + 1)).join('');
+}
+
+function claim(c, level) {
+  const rows = c.lines.map(l => {
+    const step = l.state === 'ENDED' ? `<span class="tag ended">${word(l.outcome)}</span>` : `<span class="tag">${word(l.state)}</span>`;
+    const response = l.responseType ? word(l.responseType) + (l.amountAdmitted != null ? ` (${money(l.amountAdmitted)})` : '') : '';
+    return `<tr><td><strong>${esc(l.defendant.name)}</strong></td>
+      <td>${l.claimants ? names(l.claimants) : `${l.claimantCount} claimants`}</td>
+      <td>${step}${l.hold ? ` <span class="tag hold">${word(l.hold)}</span>` : ''}</td><td>${response}</td>
+      <td>${day(l.deadline)}${passed(l) ? ' <span class="tag late">Passed</span>' : ''}</td>
+      <td>${NEXT[l.state] || ''}</td></tr>`;
+  }).join('');
+  return `<section class="claim ${level ? 'child' : ''} ${level > 1 ? 'deep' : ''} ${claimOn(c) ? '' : 'dim'}" style="border-color:${colour(c)}">
+    <h4>${chip(c)} ${word(c.kind)} ${c.sequence}: ${esc(c.summary)}</h4>
+    <p class="meta">${c.originSequence ? `Arises from claim ${c.originSequence} · ` : ''}${c.category === 'SPEC' ? 'Specified' : 'Unspecified'} · ${money(c.amount)}</p>
+    <p class="versus"><strong>${names(c.claimants)}</strong> against <strong>${names(c.defendants)}</strong> ${stateTag(c)}</p>
+    <table><thead><tr><th>Defendant</th><th>Claimants</th><th>Step</th><th>Response</th><th>Deadline</th><th>Waiting for</th></tr></thead>
+    <tbody>${rows}</tbody></table></section>`;
+}
+
+load();
+</script>
+</body>
+</html>

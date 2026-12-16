@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Multiparty proof of concept</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; color: #0b0c0c; background: #fff; line-height: 1.4; }
+  header { background: #0b0c0c; color: #fff; padding: 12px 24px; }
+  header h1 { font-size: 20px; margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 60px; }
+  .bar { display: flex; gap: 24px; flex-wrap: wrap; align-items: end; border-bottom: 1px solid #b1b4b6; padding-bottom: 16px; }
+  label { display: block; font-weight: bold; margin-bottom: 4px; }
+  select, input[type=number], input[type=text] { font-size: 16px; padding: 6px; border: 2px solid #0b0c0c; }
+  button { font-size: 16px; padding: 7px 12px; border: 0; background: #00703c; color: #fff; cursor: pointer; margin: 2px 4px 2px 0; }
+  button.secondary { background: #f3f2f1; color: #0b0c0c; box-shadow: 0 2px 0 #929191; }
+  button.warning { background: #d4351c; }
+  h2 { font-size: 24px; margin: 28px 0 8px; }
+  h3 { font-size: 19px; margin: 0 0 4px; }
+  .claim { border-left: 6px solid #1d70b8; padding: 4px 0 4px 16px; margin: 24px 0; }
+  .meta { color: #505a5f; margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid #b1b4b6; vertical-align: top; }
+  tr.summary td { color: #505a5f; }
+  .tag { display: inline-block; padding: 2px 8px; font-size: 14px; font-weight: bold; background: #bbd4ea; color: #0c2d4a; }
+  .tag.ended { background: #e5e6e7; color: #282d30; } .tag.you { background: #cce2d8; color: #005a30; }
+  .tag.hold { background: #f4cdc6; color: #2a0b06; } .tag.late { background: #fff7bf; color: #594d00; }
+  .panel { background: #f3f2f1; padding: 14px 16px; margin: 16px 0; }
+  .todo { border-left: 10px solid #00703c; }
+  .error { border-left: 10px solid #d4351c; background: #fdf2f0; padding: 12px 16px; margin: 16px 0; font-weight: bold; }
+  .form { background: #f3f2f1; padding: 12px; margin-top: 8px; }
+  .checks { max-height: 150px; overflow: auto; background: #fff; padding: 6px; border: 1px solid #b1b4b6; }
+  .checks label { font-weight: normal; display: block; }
+  details { margin: 16px 0; } summary { cursor: pointer; color: #1d70b8; }
+</style>
+</head>
+<body>
+<header><h1>Civil multiparty proof of concept</h1></header>
+<main>
+  <div class="bar" id="bar">
+    <div><label for="persona">Signed in as</label><select id="persona"></select></div>
+    <div><label for="case">Case</label><select id="case"></select></div>
+    <div><button class="secondary" id="reset">Reset the seed cases</button></div>
+  </div>
+  <div id="message"></div>
+  <div id="content"></div>
+</main>
+<script>
+const base = location.pathname.replace(/\/$/, '');
+// Opened from Manage Cases for an event: the case and the user are fixed, and every read and write is that event.
+const opened = location.pathname.match(/^(.*\/web)\/cases\/(\d+)\/event\/([^/]+)$/);
+const eventApi = opened && `${opened[1]}/api/cases/${opened[2]}/event/${opened[3]}`;
+let started;
+const $ = id => document.getElementById(id);
+let setup, view;
+
+const WORDS = {
+  AWAITING_SERVICE: 'Waiting to be served', AWAITING_PARTICULARS: 'Claim notified, waiting for its details',
+  PREPARATION: 'Preparing for the hearing', AWAITING_RESPONSE: 'Waiting for the response',
+  AWAITING_CLAIMANT: 'Waiting for the claimant to decide', SETTLING: 'Payment agreed, waiting to be paid',
+  IN_CASE_MANAGEMENT: 'Going to a judge', ENDED: 'Ended',
+  PENDING_ISSUE: 'Not yet issued', PLEADINGS: 'Parties are responding', MEDIATION: 'In mediation',
+  DIRECTIONS: 'With a judge for directions', LISTED: 'Hearing listed', DECISION: 'Waiting for the decision',
+  CLOSED: 'Closed',
+  FULL_DEFENCE: 'Defends all of the claim', FULL_ADMISSION: 'Admits all of the claim',
+  PART_ADMISSION: 'Admits part of the claim',
+  DEFAULT_JUDGMENT: 'Judgment in default', JUDGMENT_ON_ADMISSION: 'Judgment on the admission',
+  JUDGMENT_AFTER_HEARING: 'Judgment after a hearing', SETTLED: 'Settled', DISCONTINUED: 'Discontinued',
+  NOT_PROCEEDED: 'Claimant did not proceed', DISMISSED: 'Dismissed', STRUCK_OUT: 'Struck out',
+  ORIGINAL: 'Claim', COUNTERCLAIM: 'Counterclaim', ADDITIONAL: 'Additional claim',
+  STAYED: 'Stayed', BREATHING_SPACE: 'Breathing space', OFFLINE: 'Proceeding offline'
+};
+const ACTIONS = {
+  NOTIFY_CLAIM: 'Confirm the claim was notified', DISMISS_NO_RESPONSE: 'Dismiss: no response in six months',
+  SERVE: 'Confirm service', ACKNOWLEDGE_SERVICE: 'Acknowledge service', EXTEND_TIME: 'Record an agreed extension',
+  RESPOND: 'Respond to the claim', REQUEST_DEFAULT_JUDGMENT: 'Request default judgment',
+  PROCEED: 'Proceed with the claim', ACCEPT: 'Accept the admission and payment terms',
+  DO_NOT_PROCEED: 'Do not proceed', REQUEST_JUDGMENT_ON_ADMISSION: 'Request judgment on the admission',
+  RECORD_PAID: 'Record as paid', SETTLE: 'Record a settlement', DISCONTINUE: 'Discontinue',
+  SET_ASIDE_JUDGMENT: 'Set judgment aside', CONCLUDE: 'Record the outcome', DISMISS_NOT_SERVED: 'Dismiss: not served'
+};
+const word = k => WORDS[k] || k;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const day = d => d ? new Date(d).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+const natural = (a, b) => a.localeCompare(b, 'en', {numeric: true});
+const persona = () => opened ? {kind: started.kind} : setup.personas.find(p => p.id === $('persona').value);
+
+async function api(path, options) {
+  const response = await fetch(opened ? path : base + path, options);
+  const body = await response.json();
+  if (!response.ok) { throw new Error(body.error || response.statusText); }
+  return body;
+}
+
+async function load() {
+  $('message').innerHTML = '';
+  try {
+    if (opened) {
+      // Starting the event returns the case as this user may see it, and the token its submission needs.
+      started = await api(eventApi);
+      view = started.view;
+    } else {
+      view = await api(`/cases/${$('case').value}?as=${$('persona').value}`);
+    }
+    render();
+  } catch (e) {
+    view = null;
+    $('content').innerHTML = `<div class="panel"><h3>You cannot see this case</h3>
+      <p>${esc(e.message)} The answer is the same as for a case that does not exist.</p></div>`;
+  }
+}
+
+function render() {
+  const who = persona();
+  const sides = view.actingFor.length > 6 ? `${view.actingFor.length} parties` : view.actingFor.join(', ');
+  let html = (opened ? `<p><a href="${esc(started.manageCasesUrl)}">Back to the case in Manage Cases</a></p>` : '')
+    + `<h2>Case ${view.caseReference}</h2>
+    <p class="meta">State shown in Manage Cases: <strong>${esc(view.caseState)}</strong></p>`;
+  if (who.kind !== 'court') { html += `<p><span class="tag you">You act for</span> ${esc(sides || 'nobody')}</p>`; }
+  html += todo(who);
+  html += view.claims.map(claim).join('');
+  if (who.kind === 'solicitor') {
+    html += `<details><summary>How this compares with the service today</summary><div class="panel">
+      <p>Today a case holds at most two claimants or two defendants in numbered fields, and one state for the
+      whole case. When two defendants answer differently the case is taken offline.</p>
+      <p>Here each defendant has their own row with their own step and deadline, a solicitor sees every party they
+      act for on one page and acts on each separately, and differing answers stay online.</p></div></details>`;
+  }
+  $('content').innerHTML = html;
+  document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => start(b.dataset.line, b.dataset.action));
+}
+
+function todo(who) {
+  const items = [];
+  view.claims.forEach(c => c.lines.forEach(l => l.actions.forEach(a => {
+    if (a.actor === 'COURT' || ['SETTLE', 'DISCONTINUE'].includes(a.action)) { return; }
+    const about = a.actor === 'DEFENDANT' ? `for ${l.defendant.name}` : `against ${l.defendant.name}`;
+    items.push({text: `${ACTIONS[a.action]} ${about}`, deadline: l.deadline, claim: c.sequence});
+  })));
+  if (who.kind === 'court') { return ''; }
+  if (!items.length) { return `<div class="panel todo"><h3>Nothing for you to do now</h3></div>`; }
+  const shown = items.slice(0, 8).map(i =>
+    `<li>${esc(i.text)} (claim ${i.claim})${i.deadline ? (new Date(i.deadline) < new Date()
+      ? `. This was due on <strong>${day(i.deadline)}</strong>` : ` by <strong>${day(i.deadline)}</strong>`) : ''}</li>`);
+  const more = items.length > 8 ? `<li>and ${items.length - 8} more below</li>` : '';
+  return `<div class="panel todo"><h3>What you can do now</h3><ul>${shown.join('')}${more}</ul></div>`;
+}
+
+function claim(c) {
+  const origin = c.originSequence ? `, arising from claim ${c.originSequence}` : '';
+  const side = c.yourCapacities.length ? `<span class="tag you">Your side: ${c.yourCapacities.join(' and ').toLowerCase()}</span> ` : '';
+  const amount = c.amount != null ? `£${Number(c.amount).toLocaleString('en-GB')}` : 'Amount to be decided';
+  const names = (list, count) => list.map(p => esc(p.name)).join(', ')
+    + (count > list.length ? `${list.length ? ' and ' : ''}${count - list.length} other${count - list.length > 1 ? 's' : ''}` : '');
+  const order = (a, b) => (b.defendant.yours - a.defendant.yours) || natural(a.defendant.name, b.defendant.name);
+  const rows = [...c.lines].sort(order);
+  const citizen = persona().kind === 'citizen';
+  const own = citizen ? rows.filter(l => l.detail) : rows;
+  const others = citizen ? rows.filter(l => !l.detail) : [];
+  const head = '<thead><tr><th>Defendant</th><th>Claimants</th><th>Step</th><th>Response</th><th>Deadline</th><th>Actions</th></tr></thead>';
+  const rest = others.length ? `<details><summary>${others.length} other defendant${others.length > 1 ? 's' : ''} on this claim</summary>
+    <p class="meta">You can see what step each is at. You cannot see their responses or act for them.</p>
+    <table>${head}<tbody>${others.map(line).join('')}</tbody></table></details>` : '';
+  const hold = c.hold ? ` <span class="tag hold">${word(c.hold)}</span>` : '';
+  return `<section class="claim">
+    <h3>Claim ${c.sequence}: ${esc(c.summary || '')}</h3>
+    <p class="meta">${word(c.kind)}${origin} · ${c.category === 'SPEC' ? 'Specified' : 'Unspecified'} · ${amount}</p>
+    <p>${side}<span class="tag">${word(c.state)}</span>${hold}</p>
+    <p class="meta">Claimants: ${names(c.claimants, c.claimantCount)} · Defendants: ${names(c.defendants, c.defendantCount)}</p>
+    <table>${head}<tbody>${own.map(line).join('')}</tbody></table>${rest}</section>`;
+}
+
+function line(l) {
+  const who = l.claimants ? l.claimants.map(p => esc(p.name)).join(', ') : `${l.claimantCount} claimants`;
+  const late = l.deadline && new Date(l.deadline) < new Date() ? ' <span class="tag late">Passed</span>' : '';
+  const step = l.state === 'ENDED' ? `<span class="tag ended">${word(l.outcome)}</span>`
+    : `<span class="tag">${word(l.state)}</span>` + (l.liabilityDecided ? '<br>Liability decided, amount to be assessed' : '');
+  const hold = l.hold ? `<br><span class="tag hold">${word(l.hold)}</span>` : '';
+  const response = l.responseType ? word(l.responseType) + (l.amountAdmitted != null ? ` (£${l.amountAdmitted})` : '') : '';
+  const reps = l.defendant.representedBy.length ? l.defendant.representedBy.join(', ') : 'Unrepresented';
+  const actions = l.actions.map(a =>
+    `<button class="${['DISCONTINUE', 'DO_NOT_PROCEED'].includes(a.action) ? 'warning' : ''}" data-line="${l.id}"
+      data-action="${a.action}">${ACTIONS[a.action]}</button>`).join('');
+  return `<tr class="${l.detail ? '' : 'summary'}" id="row-${l.id}">
+    <td><strong>${esc(l.defendant.name)}</strong>${l.defendant.yours ? ' <span class="tag you">Yours</span>' : ''}
+      <br><span class="meta">${esc(reps)}</span></td>
+    <td>${who}</td><td>${step}${hold}</td>
+    <td>${response}${l.detail ? '' : '<br><span class="meta">Summary only</span>'}</td>
+    <td>${day(l.deadline)}${late}</td>
+    <td>${actions || (l.waitingFor ? `<span class="meta">Waiting for the ${l.waitingFor.toLowerCase().replace(', ', ' or the ')}</span>` : '')}<div id="form-${l.id}"></div></td></tr>`;
+}
+
+function start(lineId, action) {
+  const l = view.claims.flatMap(c => c.lines).find(x => x.id === lineId);
+  const a = l.actions.find(x => x.action === action);
+  let fields = '';
+  if (action === 'RESPOND') {
+    fields += `<label>Response</label><select id="f-type"><option value="FULL_DEFENCE">Defend all of the claim</option>
+      <option value="PART_ADMISSION">Admit part of the claim</option><option value="FULL_ADMISSION">Admit all of the claim</option></select>
+      <label style="margin-top:8px">Amount admitted (£), if any</label><input type="number" id="f-amount" min="0">`;
+  }
+  if (action === 'EXTEND_TIME') { fields += `<label>Days agreed (1 to 28)</label><input type="number" id="f-days" value="14" min="1" max="28">`; }
+  if (action === 'DISCONTINUE' && l.claimantCount > 1) {
+    fields += `<label><input type="checkbox" id="f-consent"> The other claimants consent in writing, or the court has given permission</label>`;
+  }
+  if (a.canSplitByClaimant && l.claimants) {
+    fields += `<label style="margin-top:8px">For which claimants? Leave all ticked to act for everyone.</label><div class="checks">` +
+      l.claimants.map(p => `<label><input type="checkbox" class="f-claimant" value="${p.id}" checked> ${esc(p.name)}</label>`).join('') + `</div>`;
+  }
+  $(`form-${lineId}`).innerHTML = `<div class="form">${fields}<div style="margin-top:8px">
+    <button id="f-go">Confirm: ${ACTIONS[action]}</button><button class="secondary" id="f-cancel">Cancel</button></div></div>`;
+  $('f-cancel').onclick = () => $(`form-${lineId}`).innerHTML = '';
+  $('f-go').onclick = async () => {
+    const body = {action};
+    if ($('f-type')) { body.responseType = $('f-type').value; if ($('f-amount').value) { body.amountAdmitted = Number($('f-amount').value); } }
+    if ($('f-days')) { body.extensionDays = Number($('f-days').value); }
+    if ($('f-consent')) { body.otherClaimantsConsent = $('f-consent').checked; }
+    const ticks = [...document.querySelectorAll('.f-claimant')];
+    if (ticks.length && ticks.some(t => !t.checked)) { body.claimantPartyIds = ticks.filter(t => t.checked).map(t => t.value); }
+    try {
+      if (opened) {
+        await api(eventApi, {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({token: started.token, payload: {lineId, ...body}})});
+        await load();
+        $('message').innerHTML = `<div class="panel todo">Saved as an event on the case: ${esc(ACTIONS[action])}.
+          <a href="${esc(started.manageCasesUrl)}">Back to the case in Manage Cases</a></div>`;
+        return;
+      }
+      view = await api(`/cases/${$('case').value}/lines/${lineId}/actions?as=${$('persona').value}`,
+        {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      $('message').innerHTML = '';
+      render();
+    } catch (e) { $('message').innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+  };
+}
+
+(async () => {
+  if (opened) { $('bar').style.display = 'none'; load(); return; }
+  setup = await api('/setup');
+  $('persona').innerHTML = setup.personas.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
+  $('case').innerHTML = setup.cases.map(c => `<option value="${c.reference}">${esc(c.label)}</option>`).join('');
+  $('case').value = setup.cases[1].reference;
+  $('persona').onchange = load; $('case').onchange = load;
+  $('reset').onclick = async () => { await api('/seed', {method: 'POST'}); load(); };
+  load();
+})();
+</script>
+</body>
+</html>
