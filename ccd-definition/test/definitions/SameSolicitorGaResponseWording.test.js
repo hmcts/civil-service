@@ -41,7 +41,7 @@ describe('1V2 same solicitor GA response wording', () => {
       PageID: 'GARespondentRespScreen',
       PageDisplayOrder: 1,
       PageFieldDisplayOrder: 3,
-      PageShowCondition: 'respondent2SameLegalRepresentative = "DO_NOT_SHOW_IN_UI"'
+      PageShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
     expect(getEventField('generalAppVaryJudgementType')).to.have.property('PageShowCondition', 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"');
   });
