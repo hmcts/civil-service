@@ -14,7 +14,7 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseEventID": "RESPOND_TO_APPLICATION",
-    "CaseFieldID": "respondent2SameLegalRepresentativeForResponse",
+    "CaseFieldID": "useSameSolicitorResponseWording",
     "DisplayContext": "READONLY",
     "PageID": "GARespondentRespScreen",
     "PageDisplayOrder": 1,
@@ -81,7 +81,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -93,7 +93,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -105,7 +105,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse != \"Yes\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording != \"Yes\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -165,7 +165,7 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -177,7 +177,7 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -189,7 +189,7 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "respondent2SameLegalRepresentativeForResponse != \"Yes\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording != \"Yes\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
