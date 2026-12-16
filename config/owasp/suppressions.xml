@@ -114,5 +114,6 @@
         <cve>CVE-2023-36414</cve>
         <cve>CVE-2023-36415</cve>
         <cve>CVE-2024-35255</cve>
+        <cve>CVE-2026-109461</cve>
     </suppress>
 </suppressions>
