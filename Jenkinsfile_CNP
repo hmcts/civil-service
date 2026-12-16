@@ -1,6 +1,6 @@
 #!groovy
 
-@Library("Infrastructure@2.18.0")
+@Library("Infrastructure@2.19.0")
 
 import uk.gov.hmcts.contino.AppPipelineConfig
 import uk.gov.hmcts.contino.AppPipelineDsl
@@ -327,6 +327,12 @@ withPipeline(type, product, component) {
         }
       }
     }
+  }
+
+  // The decentralised runtime reads the CCD definition snapshots the image ships, as et-ccd-callbacks' does. cftlib
+  // starts CCD, imports ccd-definition and writes them to build/cftlib/definition-snapshots, which the Dockerfile copies.
+  afterSuccess('build') {
+    sh './gradlew --no-daemon dumpCCDDefinitions'
   }
 
   afterAlways('build') {
