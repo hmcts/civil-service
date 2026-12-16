@@ -157,8 +157,9 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
     @Test
     void shouldOmitJudgeReviewFromDefendantVaryApplicationConfirmation() {
-        var params = callbackParamsOf(getVaryCase().copy().parentClaimantIsApplicant(NO).build(), CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        CallbackParams params = callbackParamsOf(
+            getVaryCase().copy().parentClaimantIsApplicant(NO).build(), CallbackType.SUBMITTED);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
 
         assertThat(response.getConfirmationBody())
             .contains(VARY_PAYMENT_TERMS_OF_JUDGMENT.getDisplayedValue())
@@ -170,7 +171,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         when(gaForLipService.isGaForLip(any())).thenReturn(true);
         CallbackParams params = callbackParamsOf(getCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
                                                  CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
         verify(dashboardNotificationService).createResponseDashboardNotification(any(), eq("RESPONDENT"), anyString());
         verify(dashboardNotificationService).createResponseDashboardNotification(any(), eq("APPLICANT"), anyString());
         assertThat(response).isNotNull();
@@ -180,10 +181,11 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
     @Test
     void shouldDeferVaryApplicationDashboardNoticesUntilTheApplicationGoesOffline() {
         when(gaForLipService.isGaForLip(any())).thenReturn(true);
-        var params = callbackParamsOf(getVaryCase().copy().isGaApplicantLip(YES).isGaRespondentOneLip(YES)
+        CallbackParams params = callbackParamsOf(
+            getVaryCase().copy().isGaApplicantLip(YES).isGaRespondentOneLip(YES)
             .applicantBilingualLanguagePreference(NO).build(), CallbackType.SUBMITTED);
 
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
 
         verify(dashboardNotificationService).clearVaryResponsePrompt(any(), anyString());
         verifyNoMoreInteractions(dashboardNotificationService);
@@ -195,7 +197,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         when(gaForLipService.isGaForLip(any())).thenReturn(false);
         CallbackParams params = callbackParamsOf(getVaryCase(),
                                                  CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
         verifyNoInteractions(dashboardNotificationService);
 
         assertThat(response).isNotNull();
@@ -208,7 +210,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
             .isGaApplicantLip(YES).applicantBilingualLanguagePreference(YES).build();
 
         CallbackParams params = callbackParamsOf(casedata, CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
         verifyNoInteractions(dashboardNotificationService);
 
         assertThat(response).isNotNull();
@@ -220,7 +222,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         when(gaForLipService.isGaForLip(any())).thenReturn(false);
         CallbackParams params = callbackParamsOf(getCase(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION),
                                                  CallbackType.SUBMITTED);
-        var response = (SubmittedCallbackResponse) handler.handle(params);
+        SubmittedCallbackResponse response = (SubmittedCallbackResponse) handler.handle(params);
         verifyNoInteractions(dashboardNotificationService);
         assertThat(response).isNotNull();
         assertThat(response.getConfirmationBody()).isEqualTo(CONFIRMATION_MESSAGE);
@@ -245,7 +247,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
                                                  CallbackType.ABOUT_TO_START);
         List<String> errors = new ArrayList<>();
         errors.add(ERROR);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -270,7 +273,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
             CallbackType.ABOUT_TO_START
         );
         List<String> errors = new ArrayList<>();
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -294,7 +298,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(updateCaseData.build(), CallbackType.ABOUT_TO_START);
         List<String> errors = new ArrayList<>();
         errors.add(RESPONDENT_ERROR);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
 
@@ -321,7 +326,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(updateCaseData.build(), CallbackType.ABOUT_TO_START);
         List<String> errors = new ArrayList<>();
         errors.add(RESPONDENT_ERROR);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
 
@@ -340,7 +346,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(getCase(AWAITING_RESPONDENT_RESPONSE),
                                                  CallbackType.ABOUT_TO_START);
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         GeneralApplicationCaseData data = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
 
         assertThat(response.getErrors()).isEmpty();
@@ -367,7 +374,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(updateCaseData.build(),
                                                  CallbackType.MID, "validate-debtor-offer");
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
         assertThat(response.getErrors()).isNotNull();
         assertThat(response.getErrors().getFirst()).isEqualTo(PAYMENT_DATE_CANNOT_BE_IN_PAST);
@@ -388,7 +396,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(updateCaseData.build(),
                                                  CallbackType.MID, "validate-debtor-offer");
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
         assertThat(response.getErrors()).isEmpty();
     }
@@ -398,7 +407,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(0);
         List<String> errors = new ArrayList<>();
         errors.add(INVALID_TRIAL_DATE_RANGE);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -408,7 +418,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(1);
         List<String> errors = new ArrayList<>();
         errors.add(INVALID_TRAIL_DATE_FROM_BEFORE_TODAY);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -418,7 +429,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(2);
         List<String> errors = new ArrayList<>();
         errors.add(TRIAL_DATE_FROM_REQUIRED);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -428,7 +440,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(3);
         List<String> errors = new ArrayList<>();
         errors.add(INVALID_UNAVAILABILITY_RANGE);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -438,7 +451,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(4);
         List<String> errors = new ArrayList<>();
         errors.add(INVALID_UNAVAILABLE_DATE_FROM_BEFORE_TODAY);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -448,7 +462,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(5);
         List<String> errors = new ArrayList<>();
         errors.add(UNAVAILABLE_FROM_MUST_BE_PROVIDED);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -458,7 +473,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = getParams(6);
         List<String> errors = new ArrayList<>();
         errors.add(UNAVAILABLE_DATE_RANGE_MISSING);
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         assertThat(response).isNotNull();
         assertThat(response.getErrors()).isEqualTo(errors);
     }
@@ -558,7 +574,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseData, CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         assertThat(response).isNotNull();
         GeneralApplicationCaseData responseCaseData = getResponseCaseData(response);
@@ -607,7 +624,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseData, CallbackType.ABOUT_TO_SUBMIT);
 
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         assertThat(response).isNotNull();
 
@@ -648,7 +666,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseData, CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         assertThat(response).isNotNull();
     }
 
@@ -688,7 +707,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(updatedCaseData, CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         assertThat(response).isNotNull();
     }
 
@@ -725,7 +745,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         GeneralApplicationCaseData responseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
 
         assertThat(response).isNotNull();
@@ -770,7 +791,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseData, CallbackType.ABOUT_TO_SUBMIT);
 
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         assertThat(response).isNotNull();
         GeneralApplicationCaseData responseCaseData = getResponseCaseData(response);
         assertThat(responseCaseData.getGeneralAppRespondent1Representative()
@@ -798,7 +820,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseData, CallbackType.ABOUT_TO_SUBMIT);
 
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         assertThat(response).isNotNull();
     }
 
@@ -825,7 +848,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(response).isNotNull();
@@ -861,7 +885,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(response).isNotNull();
@@ -904,7 +929,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
 
         assertThat(response).isNotNull();
@@ -954,7 +980,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
 
         assertThat(response).isNotNull();
@@ -1000,7 +1027,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
             .thenReturn(getCivilCaseData(DUMMY_EMAIL, DUMMY_EMAIL, DUMMY_EMAIL));
 
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(response).isNotNull();
@@ -1046,7 +1074,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         String expectedReason = "Proposed payment plan is I will accept payment in full by a set date. " +
                 "Proposed set date is 29 November 2023. " +
@@ -1101,7 +1130,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
                 " Proposed instalments per month is 12.34 pounds." +
                 " Objections to the debtor's proposals is I have no money";
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(responseCaseData.getRespondentsResponses().getFirst().getValue()
                 .getGaRespondentResponseReason()).isEqualTo(expectedReason);
@@ -1134,7 +1164,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         CallbackParams params = callbackParamsOf(caseDataBuilder.build(), CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
 
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
         assertThat(response).isNotNull();
@@ -1178,7 +1209,8 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
 
         CallbackParams params = callbackParamsOf(updatedCaseData, CallbackType.ABOUT_TO_SUBMIT);
         CallbackParams callbackParamsWithRequest = paramsWithRequest(params, CallbackRequest.builder().caseDetails(ga).build());
-        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
+        AboutToStartOrSubmitCallbackResponse response =
+            (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsWithRequest);
 
         assertThat(response).isNotNull();
         GeneralApplicationCaseData responseCaseData = getResponseCaseData(response);

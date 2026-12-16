@@ -73,7 +73,7 @@ public class GaRespondentResponseDeadlineCallbackHandlerTest extends GeneralAppl
 
         @Test
         void shouldNotPromiseJudicialReviewWhenDeadlineJobRunsAfterFinalVaryResponse() {
-            var data = new GeneralApplicationCaseData()
+            GeneralApplicationCaseData data = new GeneralApplicationCaseData()
                 .ccdCaseReference(123456L)
                 .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION)
                 .parentClaimantIsApplicant(NO)
@@ -82,11 +82,12 @@ public class GaRespondentResponseDeadlineCallbackHandlerTest extends GeneralAppl
                 .respondentsResponses(List.of(element(new GARespondentResponse().setGaRespondentDetails("claimant"))))
                 .respondentResponseDeadlineChecked(NO)
                 .build();
-            var params = callbackParamsOf(data, ABOUT_TO_SUBMIT).copy()
+            CallbackParams params = callbackParamsOf(data, ABOUT_TO_SUBMIT).copy()
                 .request(CallbackRequest.builder().caseDetails(CaseDetails.builder().id(123456L).build())
                     .eventId(RESPONDENT_RESPONSE_DEADLINE_CHECK.name()).build());
 
-            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
             assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "Yes");
             verifyNoInteractions(dashboardNotificationService);
@@ -103,7 +104,8 @@ public class GaRespondentResponseDeadlineCallbackHandlerTest extends GeneralAppl
                         .build()
                 );
 
-            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
             assertThat(response.getData()).extracting("respondentResponseDeadlineChecked")
                 .isEqualTo("Yes");
             verify(dashboardNotificationService).createResponseDashboardNotification(

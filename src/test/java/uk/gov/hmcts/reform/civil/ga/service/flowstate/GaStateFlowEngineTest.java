@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeRequestMoreInfoOption;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GARespondentResponse;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GeneralApplicationPbaDetails;
+import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
@@ -63,9 +64,9 @@ public class GaStateFlowEngineTest {
     void shouldTriggerMainClaimOnlyAfterBothSeparatelyRepresentedRespondentsReplyOnOneVTwo(
         String first, String second
     ) {
-        var firstResponse = element(new GARespondentResponse().setGaRespondentDetails(first));
-        var secondResponse = element(new GARespondentResponse().setGaRespondentDetails(second));
-        var partial = GeneralApplicationCaseDataBuilder.builder().withNoticeCaseData().copy()
+        Element<GARespondentResponse> firstResponse = element(new GARespondentResponse().setGaRespondentDetails(first));
+        Element<GARespondentResponse> secondResponse = element(new GARespondentResponse().setGaRespondentDetails(second));
+        GeneralApplicationCaseData partial = GeneralApplicationCaseDataBuilder.builder().withNoticeCaseData().copy()
             .parentClaimantIsApplicant(NO)
             .generalAppType(new GAApplicationType().setTypes(List.of(VARY_PAYMENT_TERMS_OF_JUDGMENT)))
             .isMultiParty(YES)
@@ -78,7 +79,8 @@ public class GaStateFlowEngineTest {
 
         assertThat(stateFlowEngine.evaluate(partial).isFlagSet(VARY_JUDGE_GA_BY_RESP)).isFalse();
 
-        var complete = partial.copy().respondentsResponses(List.of(firstResponse, secondResponse)).build();
+        GeneralApplicationCaseData complete = partial.copy()
+            .respondentsResponses(List.of(firstResponse, secondResponse)).build();
         assertThat(stateFlowEngine.evaluate(complete).isFlagSet(VARY_JUDGE_GA_BY_RESP)).isTrue();
     }
 
