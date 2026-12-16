@@ -414,9 +414,7 @@ static def dataSetupEnvironment(List<String> requestedArgs) {
   value?.trim()?.tokenize()?.find()
 }
 
-// The CCD definition stores this repo shares with civil-ccd-definition. Exactly one of the two imports into
-// each, picked by the toggle file: civil-service while ccd-definition/SOURCE_OF_TRUTH is in its checkout,
-// civil-ccd-definition while it isn't (see ccd-definition/README.md).
+// The shared CCD definition stores this repo imports its ccd-definition/ into, one per High Level Data Setup stage.
 static def isSharedCcdEnvironment(String environment) {
   environment in ['aat', 'demo', 'perftest', 'ithc', 'prod']
 }
@@ -443,18 +441,14 @@ static def isNightlyRun() {
 // Decided while the build is configured, so that a stage with nothing to import doesn't compile the app:
 // highLevelDataSetup's classpath would pull in compileJava even with the task skipped. That matters on prod,
 // whose stage runs on a separate agent without this build's output.
-// The same path is checked in bin/shared/pull-ccd-definitions.sh, bin/pull-latest-civil-ccd-files.sh and
-// bin/dev-setup/start-devuser-preview-environment.sh. Change them together.
 def ccdDataSetupEnvironment = dataSetupEnvironment(gradle.startParameter.taskRequests.collectMany { it.args })
 def importsIntoOwnStack = ccdDataSetupEnvironment == 'preview' ||
   (ccdDataSetupEnvironment == 'aat' && isStagingImport())
-def civilServiceIsSourceOfTruth = file('ccd-definition/SOURCE_OF_TRUTH').exists()
-def importsCcdDefinitions = importsIntoOwnStack ||
-  (isSharedCcdEnvironment(ccdDataSetupEnvironment) && civilServiceIsSourceOfTruth)
+def importsCcdDefinitions = importsIntoOwnStack || isSharedCcdEnvironment(ccdDataSetupEnvironment)
 
 def pullLatestCivilCcdDefinitions = tasks.register('pullLatestCivilCcdDefinitions', Exec) {
-  description = 'Pulls the civil CCD definition repository branch needed for data setup.'
-  // A shared environment is only ever imported into from this checkout's own ccd-definition/.
+  description = "Copies civil-ccd-definition's test code, which the preview and staging test stages run."
+  // The test stages run only against preview and staging stacks.
   onlyIf('the import is into a preview or staging stack') { importsIntoOwnStack }
   doFirst {
     commandLine './bin/pull-latest-civil-ccd-files.sh', dataSetupBranch('CCD_DEFINITION_BRANCH')
@@ -504,7 +498,7 @@ def buildCcdDefinitionsXls = tasks.register('buildCcdDefinitionsXls', Exec) {
       civilServiceUrl = System.getenv('CCD_DEF_CASE_SERVICE_BASE_URL') ?:
         'http://civil-service-aat.service.core-compute-aat.internal'
     } else {
-      // The callback URLs civil-ccd-definition's bin/variables/load-<environment>-environment-variables.sh set.
+      // Each shared environment's own civil-service.
       civilServiceUrl =
         "http://civil-service-${ccdDataSetupEnvironment}.service.core-compute-${ccdDataSetupEnvironment}.internal"
     }
@@ -536,13 +530,7 @@ def loadCivilWiremockMappings = tasks.register('loadCivilWiremockMappings', Exec
 
 tasks.register('highLevelDataSetup', JavaExec) {
   description = 'Loads roles, CCD definitions, Camunda BPMNs, WA DMNs and preview WireMock mappings using the high-level data setup flow.'
-  onlyIf('this build imports CCD definitions') {
-    if (!importsCcdDefinitions && isSharedCcdEnvironment(ccdDataSetupEnvironment)) {
-      logger.lifecycle("Not importing into ${ccdDataSetupEnvironment}: civil-ccd-definition is the source of " +
-        'truth for the CCD definitions and imports them, until ccd-definition/SOURCE_OF_TRUTH is added here.')
-    }
-    importsCcdDefinitions
-  }
+  onlyIf('this build imports CCD definitions') { importsCcdDefinitions }
   if (importsCcdDefinitions) {
     dependsOn buildCcdDefinitionsXls, camundaHighLevelDataSetup, loadCivilWiremockMappings
     classpath += sourceSets.main.runtimeClasspath
@@ -1142,31 +1130,6 @@ tasks.named('check') {
 // See docs/cftlib.md.
 def cftlibDir = layout.buildDirectory.dir('cftlib')
 
-def fetchCftlibCcdDefinitions = tasks.register('fetchCftlibCcdDefinitions') {
-  description = 'Fetches the civil-ccd-definition JSON that bootWithCCD imports, unless CIVIL_CCD_DEFINITIONS_DIR is set ' +
-    'or ccd-definition/SOURCE_OF_TRUTH makes this repo the source of truth.'
-  def output = cftlibDir.map { it.dir('ccd-definition') }
-  outputs.dir output
-  outputs.upToDateWhen { false }
-  onlyIf { !System.getenv('CIVIL_CCD_DEFINITIONS_DIR') && !civilServiceIsSourceOfTruth }
-  doLast {
-    def dir = output.get().asFile
-    project.delete(dir)
-    def branch = dataSetupBranch('CCD_DEFINITION_BRANCH')
-    def archive = new File(temporaryDir, 'civil-ccd-definition.tar.gz')
-    new URL("https://codeload.github.com/hmcts/civil-ccd-definition/tar.gz/refs/heads/${branch}")
-      .withInputStream { input -> archive.withOutputStream { it << input } }
-    project.copy {
-      from(project.tarTree(project.resources.gzip(archive))) {
-        include '*/ccd-definition/**'
-        eachFile { it.relativePath = new RelativePath(true, it.relativePath.segments.drop(2) as String[]) }
-        includeEmptyDirs = false
-      }
-      into dir
-    }
-  }
-}
-
 // ccd-definition-processor's template, which the JSON import uses as preview's xlsx build does: it decides the
 // columns each sheet keeps.
 def fetchCftlibCcdTemplate = tasks.register('fetchCftlibCcdTemplate') {
@@ -1248,15 +1211,14 @@ tasks.withType(CftlibExec).configureEach {
   javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
   // dumpCCDDefinitions only imports the definitions and writes their snapshots, so it needs CCD alone.
   def dumpOnly = name == 'dumpCCDDefinitions'
-  dependsOn fetchCftlibCcdDefinitions, fetchCftlibCcdTemplate
+  dependsOn fetchCftlibCcdTemplate
   if (!dumpOnly) {
     dependsOn fetchCftlibWaDmns, startCftlibWiremock
   }
   authMode = AuthMode.Local
 
-  // This repo's own ccd-definition/ once it is the source of truth, otherwise civil-ccd-definition's.
-  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?:
-    (civilServiceIsSourceOfTruth ? file('ccd-definition') : cftlibDir.get().dir('ccd-definition').asFile).path
+  // This repo's own ccd-definition/, or another checkout of the definitions named by CIVIL_CCD_DEFINITIONS_DIR.
+  def definitions = System.getenv('CIVIL_CCD_DEFINITIONS_DIR') ?: file('ccd-definition').path
   def wiremock = 'http://localhost:8765'
   // Work allocation, which brings Camunda, and hearings, which bring the Service Bus emulator.
   if (!dumpOnly) {
