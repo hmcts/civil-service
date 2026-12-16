@@ -77,9 +77,6 @@ public class CaseEventServiceTest {
     @Mock
     private CoreCaseDataService coreCaseDataService;
 
-    @Mock
-    private FeatureToggleService featureToggleService;
-
     @Spy
     private CaseDataDateNormaliser dateNormaliser =
         new CaseDataDateNormaliser(new ObjectMapper().registerModule(new JavaTimeModule()), true);
