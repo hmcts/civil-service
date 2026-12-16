@@ -1835,5 +1835,11 @@
     "CaseFieldID": "useSameSolicitorResponseWording",
     "UserRoles": ["wlu-admin"],
     "CRUD": "R"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "varyPaymentTermsResponseWording",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "R"
   }
 ]

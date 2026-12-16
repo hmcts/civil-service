@@ -43,6 +43,17 @@ describe('1V2 same solicitor GA response wording', () => {
       PageFieldDisplayOrder: 3,
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
+    expect(getField('varyPaymentTermsResponseWording')).to.include({
+      CaseTypeID: 'GENERALAPPLICATION',
+      Label: ' ',
+      FieldType: 'YesOrNo',
+      SecurityClassification: 'Public'
+    });
+    expect(getEventField('varyPaymentTermsResponseWording')).to.include({
+      DisplayContext: 'READONLY',
+      PageID: 'GARespondentRespScreen',
+      FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
+    });
     expect(getField('respondent2SameLegalRepresentative')).to.equal(undefined);
     expect(getEventField('generalAppVaryJudgementType')).to.have.property('PageShowCondition', 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"');
   });
@@ -62,8 +73,8 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('gaRespondentConsent').Label).to.equal(' ');
 
     const expected = [
-      ['gaRespondentConsentLabel1v2SS', 'useSameSolicitorResponseWording = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
-      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'useSameSolicitorResponseWording = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['gaRespondentConsentLabel1v2SS', 'useSameSolicitorResponseWording = "Yes" AND varyPaymentTermsResponseWording = "No"', 'Y'],
+      ['gaRespondentConsentLabel1v2SSVaryJudgement', 'useSameSolicitorResponseWording = "Yes" AND varyPaymentTermsResponseWording = "Yes"', 'Y'],
       ['gaRespondentConsentLabelDefault', 'useSameSolicitorResponseWording != "Yes"', 'Y']
     ];
 
@@ -84,8 +95,8 @@ describe('1V2 same solicitor GA response wording', () => {
     expect(getField('generalAppRespondent1Representative').Label).to.equal(' ');
 
     const expected = [
-      ['generalAppRespondent1RepresentativeLabel1v2SS', 'useSameSolicitorResponseWording = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
-      ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'useSameSolicitorResponseWording = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
+      ['generalAppRespondent1RepresentativeLabel1v2SS', 'useSameSolicitorResponseWording = "Yes" AND varyPaymentTermsResponseWording = "No"', 'Y'],
+      ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'useSameSolicitorResponseWording = "Yes" AND varyPaymentTermsResponseWording = "Yes"', 'Y'],
       ['generalAppRespondent1RepresentativeLabelDefault', 'useSameSolicitorResponseWording != "Yes"', 'Y']
     ];
 
@@ -116,7 +127,7 @@ describe('1V2 same solicitor GA response wording', () => {
   });
 
   it('authorizes each conditional prompt for every GA definition variant', () => {
-    const ids = [...Object.keys(labels), 'useSameSolicitorResponseWording'];
+    const ids = [...Object.keys(labels), 'useSameSolicitorResponseWording', 'varyPaymentTermsResponseWording'];
     authorizationFiles.forEach(relativePath => {
       const authorization = JSON.parse(fs.readFileSync(path.join(definitions, relativePath), 'utf8'));
       ids.forEach(id => {

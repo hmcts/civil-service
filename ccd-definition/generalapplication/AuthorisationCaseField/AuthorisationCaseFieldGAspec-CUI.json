@@ -2107,5 +2107,11 @@
     "CaseFieldID": "useSameSolicitorResponseWording",
     "UserRoles": ["citizen-profile", "cui-admin-profile"],
     "CRUD": "R"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "varyPaymentTermsResponseWording",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "R"
   }
 ]

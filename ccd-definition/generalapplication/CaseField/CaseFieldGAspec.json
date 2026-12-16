@@ -456,6 +456,13 @@
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
+    "ID": "varyPaymentTermsResponseWording",
+    "Label": " ",
+    "FieldType": "YesOrNo",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
     "ID": "gaRespondentDetails",
     "Label": " ",
     "FieldType": "Text",
