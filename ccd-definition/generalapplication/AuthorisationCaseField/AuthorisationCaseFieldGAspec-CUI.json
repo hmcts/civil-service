@@ -2104,7 +2104,7 @@
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
-    "CaseFieldID": "respondent2SameLegalRepresentative",
+    "CaseFieldID": "respondent2SameLegalRepresentativeForResponse",
     "UserRoles": ["citizen-profile", "cui-admin-profile"],
     "CRUD": "R"
   }

@@ -115,7 +115,7 @@ public class CreateApplicationTaskHandler extends BaseExternalTaskHandler {
         boolean defendantBilingual = caseData.getRespondent1LiPResponse() != null
             && BILINGUAL_TYPES.contains(caseData.getRespondent1LiPResponse().getRespondent1ResponseLanguage());
         generalAppCaseData = createGeneralApplicationCase(
-            caseId, generalApplication, caseData, claimantBilingual, defendantBilingual);
+            caseId, generalApplication, claimantBilingual, defendantBilingual);
         updateParentCaseGeneralApplication(variables, generalApplication, generalAppCaseData);
         caseData = withoutNoticeNoConsent(generalApplication, caseData, generalAppCaseData);
 
@@ -278,16 +278,12 @@ public class CreateApplicationTaskHandler extends BaseExternalTaskHandler {
     }
 
     private GeneralApplicationCaseData createGeneralApplicationCase(String caseId, GeneralApplication generalApplication,
-                                                                    GeneralApplicationCaseData parentCaseData,
                                                                     boolean claimantBilingual, boolean defendantBilingual) {
         Map<String, Object> map = generalApplication.toMap(mapper);
         map.put("isDocumentVisible", checkVisibility(generalApplication));
         map.put("generalAppNotificationDeadlineDate", generalApplication.getGeneralAppDateDeadline());
         map.put("applicationTypes", String.join(", ", getTypesString(generalApplication)));
         map.put("parentCaseReference", caseId);
-        if (parentCaseData.getRespondent2SameLegalRepresentative() != null) {
-            map.put("respondent2SameLegalRepresentative", parentCaseData.getRespondent2SameLegalRepresentative());
-        }
         List<Element<CaseDocument>> addlDoc =
             DocUploadUtils.prepareDocuments(
                 generalApplication.getGeneralAppEvidenceDocument(),

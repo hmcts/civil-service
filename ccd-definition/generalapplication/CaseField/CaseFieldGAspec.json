@@ -449,7 +449,7 @@
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
-    "ID": "respondent2SameLegalRepresentative",
+    "ID": "respondent2SameLegalRepresentativeForResponse",
     "Label": " ",
     "FieldType": "YesOrNo",
     "SecurityClassification": "Public"
