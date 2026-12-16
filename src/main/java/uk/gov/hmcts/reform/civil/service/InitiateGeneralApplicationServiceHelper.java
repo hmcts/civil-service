@@ -68,8 +68,11 @@ public class InitiateGeneralApplicationServiceHelper {
         String applicant1OrgCaseRole = caseData.getApplicant1OrganisationPolicy().getOrgPolicyCaseAssignedRole();
         String respondent1OrgCaseRole = caseData.getRespondent1OrganisationPolicy().getOrgPolicyCaseAssignedRole();
         CaseAssignmentUserRolesResource userRoles = getUserRoles(parentCaseId);
-        List<CaseAssignmentUserRole> caseAssignments = Optional.ofNullable(userRoles.getCaseAssignmentUserRoles())
-            .orElse(Collections.emptyList());
+        List<CaseAssignmentUserRole> caseAssignments = withoutReplacedCitizenAssignments(
+            Optional.ofNullable(userRoles.getCaseAssignmentUserRoles()).orElse(Collections.emptyList()),
+            userDetails.getId(),
+            parentCaseId
+        );
         GASolicitorDetailsGAspec applicantBuilder = buildApplicantSolicitorDetails(userDetails);
         List<CaseAssignmentUserRole> applicantSolicitorList = getApplicantSolicitorAssignments(caseAssignments, userDetails.getId());
 
@@ -108,6 +111,38 @@ public class InitiateGeneralApplicationServiceHelper {
         }
 
         return applicationBuilder;
+    }
+
+    /**
+     * Drops citizen assignments ([CLAIMANT] or [DEFENDANT]) for a party that now has a solicitor on the main case.
+     * These are left behind when a notice of change does not remove the citizen. Keeping them would put a user who
+     * no longer acts for the party into the application, and mark the respondent as unrepresented when they are not.
+     * The applying user's own assignments are always kept.
+     */
+    private List<CaseAssignmentUserRole> withoutReplacedCitizenAssignments(List<CaseAssignmentUserRole> caseAssignments,
+                                                                           String applyingUserId,
+                                                                           String parentCaseId) {
+        boolean claimantRepresented = hasCaseRole(caseAssignments, CaseRole.APPLICANTSOLICITORONE);
+        boolean defendantRepresented = hasCaseRole(caseAssignments, CaseRole.RESPONDENTSOLICITORONE);
+        return caseAssignments.stream()
+            .filter(assignment -> Objects.equals(assignment.getUserId(), applyingUserId)
+                || !isReplacedCitizen(assignment.getCaseRole(), claimantRepresented, defendantRepresented, parentCaseId))
+            .toList();
+    }
+
+    private boolean isReplacedCitizen(String caseRole, boolean claimantRepresented, boolean defendantRepresented,
+                                      String parentCaseId) {
+        if ((claimantRepresented && CaseRole.CLAIMANT.getFormattedName().equals(caseRole))
+            || (defendantRepresented && CaseRole.DEFENDANT.getFormattedName().equals(caseRole))) {
+            log.warn("Ignoring {} assignment on main case {} because that party has a solicitor", caseRole, parentCaseId);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean hasCaseRole(List<CaseAssignmentUserRole> caseAssignments, CaseRole caseRole) {
+        return caseAssignments.stream()
+            .anyMatch(assignment -> caseRole.getFormattedName().equals(assignment.getCaseRole()));
     }
 
     private void validateOrganisationPolicies(CaseData caseData) {
