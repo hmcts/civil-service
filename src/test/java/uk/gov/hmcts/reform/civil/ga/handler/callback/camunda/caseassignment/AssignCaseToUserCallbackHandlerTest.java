@@ -32,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRole;
+import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResource;
 import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CallbackType;
@@ -254,6 +255,14 @@ public class AssignCaseToUserCallbackHandlerTest extends GeneralApplicationBaseC
         @BeforeEach
         void setup() {
             when(gaForLipService.isLipResp(any())).thenReturn(true);
+            when(coreCaseUserService.getUserRoles("12342341")).thenReturn(
+                    CaseAssignmentUserRolesResource.builder()
+                            .caseAssignmentUserRoles(List.of(
+                                    CaseAssignmentUserRole.builder()
+                                            .userId("id")
+                                            .caseRole(CaseRole.DEFENDANT.getFormattedName())
+                                            .build()))
+                            .build());
             List<Element<GASolicitorDetailsGAspec>> respondentSols = new ArrayList<>();
 
             GASolicitorDetailsGAspec respondent1 =
