@@ -26,6 +26,18 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseEventID": "RESPOND_TO_APPLICATION",
+    "CaseFieldID": "varyPaymentTermsResponseWording",
+    "DisplayContext": "READONLY",
+    "PageID": "GARespondentRespScreen",
+    "PageDisplayOrder": 1,
+    "PageFieldDisplayOrder": 4,
+    "PageColumnNumber": 1,
+    "FieldShowCondition": "generalAppVaryJudgementType = \"DO_NOT_SHOW_IN_UI\"",
+    "ShowSummaryChangeOption": "N"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseEventID": "RESPOND_TO_APPLICATION",
     "CaseFieldID": "generalAppConsentOrder",
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondentRespScreen",
@@ -81,7 +93,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"No\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -93,7 +105,7 @@
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"Yes\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -165,7 +177,7 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types != \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"No\"",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -177,7 +189,7 @@
     "PageDisplayOrder": 4,
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
-    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND generalAppType.types CONTAINS \"VARY_PAYMENT_TERMS_OF_JUDGMENT\"",
+    "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"Yes\"",
     "ShowSummaryChangeOption": "Y"
   },
   {

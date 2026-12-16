@@ -141,6 +141,10 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
             getSameSolicitorFlagFromParent(caseData) == YES
                 && caseData.getParentClaimantIsApplicant() == YES ? YES : NO
         );
+        caseDataBuilder.varyPaymentTermsResponseWording(
+            caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
+                ? YES : NO
+        );
 
         final String serviceId = CaseServiceUtil.getCaseServiceId(caseData);
         caseDataBuilder
