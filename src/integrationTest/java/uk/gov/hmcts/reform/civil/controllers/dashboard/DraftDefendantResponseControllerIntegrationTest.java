@@ -254,7 +254,7 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
     }
 
     @Test
-    void shouldReturnConflictWhenCreatingDraftForCaseThatHasExpiredResponse() throws Exception {
+    void shouldReplaceExpiredDraftWhenCreatingDraftForCaseThatHasExpiredResponse() throws Exception {
         draftStoreRepository.deleteAll();
         OffsetDateTime expiredDate = OffsetDateTime.now().minusDays(RETENTION_DAYS + 1);
         draftStoreRepository.save(draftResponse(
@@ -264,10 +264,15 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
             "expired-test"
         ));
 
-        doPost(BEARER_TOKEN, new DraftDefendantResponseRequest(CASE_ID, PAYLOAD), DRAFT_RESPONSES_URL)
-            .andExpect(status().isConflict());
+        MvcResult result = doPost(BEARER_TOKEN, new DraftDefendantResponseRequest(CASE_ID, PAYLOAD), DRAFT_RESPONSES_URL)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.caseId").value(CASE_ID))
+            .andReturn();
 
-        assertThat(draftStoreRepository.findById(draftId)).isPresent();
+        UUID createdDraftId = UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.draftId"));
+        assertThat(createdDraftId).isNotEqualTo(draftId);
+        assertThat(draftStoreRepository.findById(draftId)).isEmpty();
+        assertThat(draftStoreRepository.findById(createdDraftId)).isPresent();
         assertThat(draftStoreRepository.count()).isOne();
     }
 
@@ -376,6 +381,25 @@ public class DraftDefendantResponseControllerIntegrationTest extends BaseIntegra
             .orElseThrow(() -> new AssertionError("Draft defendant response should exist in DB"));
         assertThat(updatedEntity.getPayload()).extracting("step").isEqualTo("updated-step");
         assertThat(updatedEntity.getUpdatedAt()).isAfter(initialUpdatedAt);
+    }
+
+    @Test
+    void shouldIgnoreCaseIdOnUpdateAndLeaveDraftOnOriginalCase() throws Exception {
+        doDraftPut(
+            BEARER_TOKEN,
+            new DraftDefendantResponseRequest(OTHER_CASE_ID, Map.of("step", "updated-step")),
+            draftId
+        ).andExpectAll(
+            status().isOk(),
+            jsonPath("$.draftId").value(draftId.toString()),
+            jsonPath("$.caseId").value(CASE_ID),
+            jsonPath("$.payload.step").value("updated-step")
+        );
+
+        DraftStoreEntity updatedEntity = draftStoreRepository.findById(draftId)
+            .orElseThrow(() -> new AssertionError("Draft defendant response should exist in DB"));
+        assertThat(updatedEntity.getCaseId()).isEqualTo(CASE_ID);
+        assertThat(updatedEntity.getPayload()).containsEntry("step", "updated-step");
     }
 
     @Test

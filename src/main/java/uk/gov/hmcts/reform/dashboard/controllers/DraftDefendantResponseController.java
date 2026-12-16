@@ -83,7 +83,6 @@ public class DraftDefendantResponseController {
         DraftStoreEntity draftResponse = draftResponseService.updateResponseDraft(
             draftId,
             getUserId(authorisation),
-            request.getCaseId(),
             request.getPayload()
         );
         return ResponseEntity.ok(DraftDefendantResponseResponse.from(draftResponse));
@@ -102,7 +101,7 @@ public class DraftDefendantResponseController {
     @SuppressWarnings("unused") // invoked by Spring when a duplicate draft response is created
     public ResponseEntity<String> draftDefendantResponseAlreadyExists(DraftDefendantResponseAlreadyExistsException exception) {
         log.info(exception.getMessage());
-        return new ResponseEntity<>("An active draft response already exists", HttpStatus.CONFLICT);
+        return new ResponseEntity<>("A draft response already exists for this case", HttpStatus.CONFLICT);
     }
 
     private String getUserId(String authorisation) {

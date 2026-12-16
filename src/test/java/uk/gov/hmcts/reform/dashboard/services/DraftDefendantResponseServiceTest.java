@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +48,7 @@ class DraftDefendantResponseServiceTest {
         void shouldCreateDraftForCase() {
             Map<String, Object> payload = Map.of("step", "response-details");
             DraftStoreEntity created = draft();
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
             when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenReturn(created);
 
             DraftStoreEntity result = draftDefendantResponseService.createDraftResponse(USER_ID, " " + CASE_ID + " ", payload);
@@ -56,16 +58,59 @@ class DraftDefendantResponseServiceTest {
         }
 
         @Test
-        void shouldRejectCreationWhenResponseAlreadyExistsForCase() {
+        void shouldRejectCreationWhenActiveResponseAlreadyExistsForCase() {
+            Map<String, Object> payload = Map.of("step", "response-details");
+            DraftStoreEntity existing = draft();
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.of(existing));
+
+            assertThatThrownBy(() -> draftDefendantResponseService.createDraftResponse(USER_ID, CASE_ID, payload))
+                .isInstanceOf(DraftDefendantResponseAlreadyExistsException.class)
+                .hasMessage("A draft defendant response already exists for this case");
+
+            verify(draftStoreService).getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE);
+            verifyNoMoreInteractions(draftStoreService);
+        }
+
+        @Test
+        void shouldReplaceExpiredResponseWithNewDraft() {
+            OffsetDateTime createdAt = OffsetDateTime.now().minusDays(181);
+            DraftStoreEntity expired = draft(createdAt, createdAt.plusDays(180));
+            Map<String, Object> payload = Map.of("step", "new-payload");
+            DraftStoreEntity created = draft();
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.of(expired));
+            when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenReturn(created);
+
+            DraftStoreEntity result = draftDefendantResponseService.createDraftResponse(USER_ID, CASE_ID, payload);
+
+            assertThat(result).isSameAs(created);
+            verify(draftStoreService).deleteDraftAndFlush(expired);
+            verify(draftStoreService).createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE);
+        }
+
+        @Test
+        void shouldRejectCreationWhenConcurrentRequestCreatesDraftFirst() {
             Map<String, Object> payload = Map.of("step", "response-details");
             DataIntegrityViolationException uniqueViolation =
                 new DataIntegrityViolationException("uq_draft_store_response_user_case");
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
             when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenThrow(uniqueViolation);
 
             assertThatThrownBy(() -> draftDefendantResponseService.createDraftResponse(USER_ID, CASE_ID, payload))
                 .isInstanceOf(DraftDefendantResponseAlreadyExistsException.class)
                 .hasCause(uniqueViolation)
-                .hasMessage("An active draft defendant response already exists for this user");
+                .hasMessage("A draft defendant response already exists for this case");
+        }
+
+        @Test
+        void shouldRethrowIntegrityFailureThatIsNotResponseUserCaseConflict() {
+            Map<String, Object> payload = Map.of("step", "response-details");
+            DataIntegrityViolationException otherViolation =
+                new DataIntegrityViolationException("some_other_constraint");
+            when(draftStoreService.getDraftForCase(USER_ID, CASE_ID, DRAFT_TYPE)).thenReturn(Optional.empty());
+            when(draftStoreService.createDraft(USER_ID, CASE_ID, payload, DRAFT_TYPE)).thenThrow(otherViolation);
+
+            assertThatThrownBy(() -> draftDefendantResponseService.createDraftResponse(USER_ID, CASE_ID, payload))
+                .isSameAs(otherViolation);
         }
 
         @Test
@@ -144,39 +189,26 @@ class DraftDefendantResponseServiceTest {
         void shouldReturnUpdatedDraftWhenDraftExists() {
             Map<String, Object> payload = Map.of("step", "updated");
             DraftStoreEntity updated = draft();
-            when(draftStoreService.updateDraft(DRAFT_ID, USER_ID, CASE_ID, payload, DRAFT_TYPE))
+            when(draftStoreService.updateDraft(DRAFT_ID, USER_ID, null, payload, DRAFT_TYPE))
                 .thenReturn(Optional.of(updated));
 
             DraftStoreEntity result = draftDefendantResponseService.updateResponseDraft(
                 DRAFT_ID,
                 USER_ID,
-                " " + CASE_ID + " ",
                 payload
             );
 
             assertThat(result).isSameAs(updated);
-            verify(draftStoreService).updateDraft(DRAFT_ID, USER_ID, CASE_ID, payload, DRAFT_TYPE);
-        }
-
-        @Test
-        void shouldPassNullCaseIdWhenUpdateCaseIdIsBlank() {
-            Map<String, Object> payload = Map.of("step", "updated");
-            DraftStoreEntity updated = draft();
-            when(draftStoreService.updateDraft(DRAFT_ID, USER_ID, null, payload, DRAFT_TYPE))
-                .thenReturn(Optional.of(updated));
-
-            draftDefendantResponseService.updateResponseDraft(DRAFT_ID, USER_ID, "", payload);
-
             verify(draftStoreService).updateDraft(DRAFT_ID, USER_ID, null, payload, DRAFT_TYPE);
         }
 
         @Test
         void shouldThrowNotFoundWhenUpdatingMissingDraft() {
             Map<String, Object> payload = Map.of("step", "updated");
-            when(draftStoreService.updateDraft(DRAFT_ID, USER_ID, CASE_ID, payload, DRAFT_TYPE))
+            when(draftStoreService.updateDraft(DRAFT_ID, USER_ID, null, payload, DRAFT_TYPE))
                 .thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> draftDefendantResponseService.updateResponseDraft(DRAFT_ID, USER_ID, CASE_ID, payload))
+            assertThatThrownBy(() -> draftDefendantResponseService.updateResponseDraft(DRAFT_ID, USER_ID, payload))
                 .isInstanceOf(DraftDefendantResponseNotFoundException.class)
                 .hasMessage("No active draft defendant response found for draftId " + DRAFT_ID);
         }
@@ -206,6 +238,10 @@ class DraftDefendantResponseServiceTest {
 
     private DraftStoreEntity draft() {
         OffsetDateTime createdAt = OffsetDateTime.parse("2026-11-06T10:00:00Z");
+        return draft(createdAt, createdAt.plusDays(180));
+    }
+
+    private DraftStoreEntity draft(OffsetDateTime createdAt, OffsetDateTime expiresAt) {
         return new DraftStoreEntity(
             DRAFT_ID,
             USER_ID,
@@ -214,7 +250,7 @@ class DraftDefendantResponseServiceTest {
             new HashMap<>(Map.of("step", "existing")),
             createdAt,
             createdAt,
-            createdAt.plusDays(180),
+            expiresAt,
             null
         );
     }

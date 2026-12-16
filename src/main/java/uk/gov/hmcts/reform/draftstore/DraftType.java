@@ -5,7 +5,7 @@ import lombok.Getter;
 @Getter
 public enum DraftType {
     DRAFT_CLAIM(30, 7),
-    DRAFT_DEFENDANT_RESPONSE(180, 0);
+    DRAFT_DEFENDANT_RESPONSE(180, 180);
 
     private final long retentionDays;
     private final long paymentRetentionDays;

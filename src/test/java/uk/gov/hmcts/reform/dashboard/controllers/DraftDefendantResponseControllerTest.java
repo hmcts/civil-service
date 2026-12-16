@@ -88,7 +88,7 @@ class DraftDefendantResponseControllerTest {
         );
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).isEqualTo("An active draft response already exists");
+        assertThat(response.getBody()).isEqualTo("A draft response already exists for this case");
     }
 
     @Test
@@ -136,14 +136,14 @@ class DraftDefendantResponseControllerTest {
     @Test
     void shouldReturnUpdatedDraftWhenDraftExists() {
         DraftDefendantResponseRequest request = new DraftDefendantResponseRequest(CASE_ID, payload);
-        when(draftResponseService.updateResponseDraft(DRAFT_ID, USER_ID, CASE_ID, payload)).thenReturn(draftStoreEntity);
+        when(draftResponseService.updateResponseDraft(DRAFT_ID, USER_ID, payload)).thenReturn(draftStoreEntity);
 
         ResponseEntity<DraftDefendantResponseResponse> response =
             controller.updateDraftResponse(DRAFT_ID, AUTH, request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
-        verify(draftResponseService).updateResponseDraft(DRAFT_ID, USER_ID, CASE_ID, payload);
+        verify(draftResponseService).updateResponseDraft(DRAFT_ID, USER_ID, payload);
     }
 
     @Test
