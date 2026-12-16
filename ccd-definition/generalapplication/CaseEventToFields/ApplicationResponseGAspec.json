@@ -26,17 +26,6 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseEventID": "RESPOND_TO_APPLICATION",
-    "CaseFieldID": "respondent2SameLegalRepresentative",
-    "DisplayContext": "READONLY",
-    "PageID": "GARespondentRespScreen",
-    "PageDisplayOrder": 1,
-    "PageFieldDisplayOrder": 3,
-    "PageColumnNumber": 1,
-    "ShowSummaryChangeOption": "N"
-  },
-  {
-    "CaseTypeID": "GENERALAPPLICATION",
-    "CaseEventID": "RESPOND_TO_APPLICATION",
     "CaseFieldID": "gaRespondentDebtorOffer",
     "DisplayContext": "COMPLEX",
     "PageID": "GARespondentDebtorOffer",
