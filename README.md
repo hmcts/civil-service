@@ -58,36 +58,22 @@ there is a freshness gap until it is merged. Civil maintainers should monitor th
 <details>
 <summary>Regeneration, verification, and automation setup</summary>
 
-Use Python 3.12. The generator and its tests use only the standard library. Place a local checkout of
-`civil-ccd-definition` alongside this repository. It holds both the Civil and the General Application
-definitions (`ccd-definition/generalapplication`). For reproducible results, use the exact revision
-recorded in `.github/email-docs-sources.json` (which can be inspected with
-`python3 -B scripts/email_docs.py refs`). Do not change a checkout containing unrelated work; a separate
-local snapshot of the recorded definition revision can also be supplied.
+Use Python 3.12. The generator and its tests use only the standard library. The CCD event labels come from
+this repository's `ccd-definition/civil` and `ccd-definition/generalapplication`, so no other checkout is
+needed, and changes to those folders count as documentation inputs.
 
-Once `ccd-definition/SOURCE_OF_TRUTH` is in this repository, the definitions are read from the in-repo
-`ccd-definition/civil` and `ccd-definition/generalapplication` instead: no checkout is needed, the
-manifest is no longer read or recorded, and changes to those folders count as documentation inputs.
-
-Regenerate both committed documents with explicit local roots:
+Regenerate both committed documents:
 
 ```bash
-python3 -B scripts/email_docs.py generate --mode write \
-  --civil-root ../civil-ccd-definition/ccd-definition \
-  --ga-root ../civil-ccd-definition/ccd-definition/generalapplication
+python3 -B scripts/email_docs.py generate --mode write
 ```
 
-Use `--mode sync` with the same arguments to check the files without modifying them. `--mode report`
-reports drift without treating it as a failure and is used for source-only changes awaiting a follow-up
+`--civil-root` and `--ga-root` point it at other copies of the definitions. Use `--mode sync` to check the
+files without modifying them. `--mode report` reports drift without treating it as a failure and is used for source-only changes awaiting a follow-up
 documentation PR. Both modes leave the repository documents unchanged. Invalid inputs and generation errors
 still fail in every mode.
-The helper always uses `src/main/resources/camunda`, explicit CCD roots, and the catalogue's Notify service ID.
-It does not fetch inputs: ensure the supplied directories contain the recorded revisions and no local definition edits.
-
-To intentionally refresh the CCD revisions, first prepare the desired local checkout, then run
-`python3 -B scripts/email_docs.py record --civil-checkout ../civil-ccd-definition`
-and regenerate. Include the manifest and both documents together in the PR. This command deliberately records
-the selected revisions; the automated updater retains existing pins when unchanged documents still reproduce.
+The helper always uses `src/main/resources/camunda`, the CCD roots, and the catalogue's Notify service ID.
+It does not fetch inputs. Include both documents together in the PR.
 
 Need to focus on a single CCD event (or a handful)? Pass one or more `--ccd-event` filters to keep only rows whose
 CCD event column contains the provided substring, e.g.
@@ -95,8 +81,8 @@ CCD event column contains the provided substring, e.g.
 ```bash
 python3 -B scripts/generate_email_notifications_table.py \
   --bpmn-root src/main/resources/camunda \
-  --ccd-definition-root ../civil-ccd-definition/ccd-definition \
-  --ga-ccd-definition-root ../civil-ccd-definition/ccd-definition/generalapplication \
+  --ccd-definition-root ccd-definition/civil \
+  --ga-ccd-definition-root ccd-definition/generalapplication \
   --ccd-event DEFENDANT_RESPONSE_SPEC \
   --output /tmp/email-notifications-filtered.md \
   --html-output /tmp/email-notifications-filtered.html
@@ -109,8 +95,8 @@ to change the destination, as in the filtered example above, or `--html-output "
 An explicitly supplied CCD root must exist, be a directory, and contain usable CaseEvent ID/Name definitions.
 IDs and names must be non-blank strings; surrounding whitespace is removed and unusable entries are ignored.
 An explicit root with no usable definitions fails before either output is changed. When CCD arguments are
-omitted, the standalone generator tries sibling checkouts and warns if optional labels are unavailable,
-including when a sibling directory exists but contains no usable definitions. CI always supplies both roots.
+omitted, the standalone generator reads `ccd-definition/civil` and `ccd-definition/generalapplication` and warns
+if optional labels are unavailable, including when a folder exists but contains no usable definitions. CI always supplies both roots.
 BPMN inputs accept a repository root, resources directory, or a directory containing BPMN files. Each file
 must contain BPMN 2.0 definitions. Collaboration-only diagrams, annotations and non-executable placeholders
 without flow nodes are skipped with a warning. At least one usable process must remain across the input directory;
@@ -131,21 +117,16 @@ node --test .github/scripts/*email-docs*.test.cjs
 
 The PR-lifecycle and publication tests use simulated Git and GitHub clients; they do not create commits or contact GitHub.
 
-Updating and verification share `.github/actions/email-docs`, including Python 3.12, the CCD checkout layout,
-regression tests, and generation settings. Publication consumes the verified artefact. Their responsibilities are:
+Updating and verification share `.github/actions/email-docs`, including Python 3.12, the in-repo CCD
+definitions, regression tests, and generation settings. Publication consumes the verified artefact. Their responsibilities are:
 
 - **Update email notification docs:** runs after master pushes, daily at 06:23 UTC, and on manual dispatch
-  against master. It checks current default-branch CCD revisions and maintains one documentation PR.
-  Unrelated CCD commits do not change the manifest or refresh an unchanged pending PR. Master pins are retained
-  only when generation proves they still reproduce the documents; a pending PR retains its pins when its
-  source baseline and both generated files are unchanged. New pins are committed for changed output or when
-  the previous pins no longer reproduce master, preserving reproducible verification.
-  Only the two generated files and source manifest are committed to the automation branch. Repeated runs
-  create no new commit when the generated files, recorded CCD revisions and civil-service source baseline
-  are unchanged. If master advances while a documentation PR is pending, the updater refreshes that PR's
+  against master. It regenerates from master and maintains one documentation PR.
+  Only the two generated files are committed to the automation branch. Repeated runs create no new commit
+  when the generated files and civil-service source baseline are unchanged. If master advances while a documentation PR is pending, the updater refreshes that PR's
   source baseline even when the generated files are identical.
 - **Verify email notification documentation:** runs on PRs and master pushes. Source-only changes validate
-  generation and report pending drift. Changes to generated documents, the manifest, generator, tests,
+  generation and report pending drift. Changes to generated documents, generator, tests,
   or email workflows require exact synchronisation of both outputs. Unrelated changes return a successful
   no-work result, so the check can be required without leaving unrelated PRs pending. An unavailable comparison
   base after a force push falls back to strict synchronisation. Manual runs are strict. Successful strict runs
@@ -186,9 +167,8 @@ both creation and subsequent updates of its PR start the required checks before 
 
 To recover a missed refresh, manually dispatch **Update email notification docs** on master, review the
 resulting PR, and merge it. Publication then runs automatically. If necessary, manually dispatch
-**Publish email notification docs** on master to reuse a retained verification artefact, without requiring CCD
-availability. If that artefact has expired or the docs tree has changed, first run **Verify email notification
-documentation** on master; creating a fresh verified artefact requires the recorded CCD inputs to be reachable.
+**Publish email notification docs** on master to reuse a retained verification artefact. If that artefact has
+expired or the docs tree has changed, first run **Verify email notification documentation** on master.
 Generation summaries and PR descriptions include source revisions, data-row counts, and the generated HTML
 SHA-256; compare the published
 HTML with the merged artefact during rollout. No deployment timestamp is inserted into generated documents.

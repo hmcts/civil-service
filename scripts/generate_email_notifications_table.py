@@ -1964,15 +1964,16 @@ def validated_ccd_event_names(value: Optional[str], default_root: Path, option: 
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    default_ccd_root = (REPO_ROOT / '..' / 'civil-ccd-definition' / 'ccd-definition').resolve()
-    default_ga_root = (REPO_ROOT / '..' / 'civil-general-apps-ccd-definition' / 'ga-ccd-definition').resolve()
+    default_ccd_root = (REPO_ROOT / 'ccd-definition' / 'civil').resolve()
+    default_ga_root = (REPO_ROOT / 'ccd-definition' / 'generalapplication').resolve()
     parser = argparse.ArgumentParser(description="Generate docs/email-notifications.md")
     parser.add_argument('--bpmn-root', default=str(RESOURCE_ROOT / 'camunda'),
                         help='Repository root, resources directory, or BPMN directory (default: src/main/resources/camunda).')
     parser.add_argument('--ccd-definition-root',
-                        help='Path to civil-ccd-definition/ccd-definition (default: sibling directory if present).')
+                        help='Path to the Civil CCD definitions (default: ccd-definition/civil).')
     parser.add_argument('--ga-ccd-definition-root',
-                        help='Path to civil-general-apps-ccd-definition/ga-ccd-definition (default: sibling directory if present).')
+                        help='Path to the General Application CCD definitions '
+                             '(default: ccd-definition/generalapplication).')
     parser.add_argument('--output', default=str(REPO_ROOT / 'docs' / 'email-notifications.md'),
                         help='Output markdown file path.')
     parser.add_argument('--notify-service-id', default=os.environ.get('NOTIFY_SERVICE_ID')
