@@ -63,7 +63,7 @@ describe('1V2 same solicitor GA response wording', () => {
     const expected = [
       ['gaRespondentConsentLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
       ['gaRespondentConsentLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
-      ['gaRespondentConsentLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'N']
+      ['gaRespondentConsentLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'Y']
     ];
 
     expected.forEach(([id, condition, summaryOption]) => {
@@ -85,7 +85,7 @@ describe('1V2 same solicitor GA response wording', () => {
     const expected = [
       ['generalAppRespondent1RepresentativeLabel1v2SS', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types != "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
       ['generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement', 'respondent2SameLegalRepresentative = "Yes" AND generalAppType.types CONTAINS "VARY_PAYMENT_TERMS_OF_JUDGMENT"', 'Y'],
-      ['generalAppRespondent1RepresentativeLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'N']
+      ['generalAppRespondent1RepresentativeLabelDefault', 'respondent2SameLegalRepresentative != "Yes"', 'Y']
     ];
 
     expected.forEach(([id, condition, summaryOption]) => {

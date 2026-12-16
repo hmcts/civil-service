@@ -106,7 +106,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative != \"Yes\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
@@ -190,7 +190,7 @@
     "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "respondent2SameLegalRepresentative != \"Yes\"",
-    "ShowSummaryChangeOption": "N"
+    "ShowSummaryChangeOption": "Y"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
