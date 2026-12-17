@@ -6,3 +6,4 @@
 !lib/applicationinsights.json
 !lib/appinsights-connection-string
 !build/libs/civil-service.jar
+!build/cftlib/definition-snapshots/*.json
