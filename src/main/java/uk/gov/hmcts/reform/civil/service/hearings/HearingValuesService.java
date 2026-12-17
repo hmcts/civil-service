@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.enums.hearing.PartyType;
 import uk.gov.hmcts.reform.civil.model.common.Element;
+import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
@@ -92,6 +93,8 @@ public class HearingValuesService {
     private final CaseFlagsInitialiser caseFlagInitialiser;
     private final EarlyAdoptersService earlyAdoptersService;
     private final FeatureToggleService featuretoggleService;
+
+    private static final String GENERAL_APPLICATION_FALLBACK_NAME = "General application";
 
     public ServiceHearingValuesModel getValues(Long caseId, String authToken) throws Exception {
         log.info("Getting hearing values for case id: {}", caseId);
@@ -245,7 +248,7 @@ public class HearingValuesService {
         // for the PoC; the unspec site id is used so HMC accepts the payload.
         model.setHmctsServiceID(paymentsConfiguration.getSiteId());
         model.setHmctsInternalCaseName(getGeneralApplicationCaseName(caseData));
-        model.setPublicCaseName(getGeneralApplicationCaseName(caseData));
+        model.setPublicCaseName(getGeneralApplicationPartyNames(caseData));
         model.setCaseDeepLink(caseIdForDeepLink != null ? getCaseDeepLink(caseIdForDeepLink, baseUrl) : null);
         // The main case path never populates this. Carrying the parent claim reference here lets HMC
         // see which claim a GA hearing belongs to. See DTSCCI-7333.
@@ -302,15 +305,50 @@ public class HearingValuesService {
     }
 
     /**
-     * A GA has no applicant1/respondent1, so the application types and parent claim reference
-     * are used to give listing staff something recognisable.
+     * The case name for a general application, in the same "X v Y" shape the main case uses,
+     * with the application types appended so listing staff can see what the hearing is for.
+     *
+     * <p>A GA has no applicant1/respondent1, but it does carry the party names from the parent
+     * claim, so those are used. Falls back to the application types alone if they are absent.</p>
      */
     private String getGeneralApplicationCaseName(GeneralApplicationCaseData caseData) {
-        String types = caseData.getGeneralAppType() != null && caseData.getGeneralAppType().getTypes() != null
-            ? caseData.getGeneralAppType().getTypes().stream().map(Enum::name).collect(Collectors.joining(", "))
-            : "General application";
-        String parent = caseData.getParentCaseReference();
-        return parent == null ? types : types + " (" + parent + ")";
+        String parties = getGeneralApplicationPartyNames(caseData);
+        String types = getGeneralApplicationTypeLabels(caseData);
+        if (parties == null) {
+            return types == null ? GENERAL_APPLICATION_FALLBACK_NAME : types;
+        }
+        return types == null ? parties : parties + " (" + types + ")";
+    }
+
+    /**
+     * The parties on a general application, taken from the parent claim's party names
+     * carried on the GA. Returns null when neither side is known.
+     */
+    private String getGeneralApplicationPartyNames(GeneralApplicationCaseData caseData) {
+        String claimant = caseData.getClaimant1PartyName();
+        String defendant = caseData.getDefendant1PartyName();
+        if (caseData.getDefendant2PartyName() != null) {
+            defendant = defendant == null ? caseData.getDefendant2PartyName()
+                : defendant + ", " + caseData.getDefendant2PartyName();
+        }
+        if (claimant == null && defendant == null) {
+            return null;
+        }
+        return (claimant == null ? "" : claimant) + " v " + (defendant == null ? "" : defendant);
+    }
+
+    /**
+     * The application types as readable labels rather than raw enum constants, so
+     * "STRIKE_OUT" reads as "Strike out" on the hearing screens.
+     */
+    private String getGeneralApplicationTypeLabels(GeneralApplicationCaseData caseData) {
+        if (caseData.getGeneralAppType() == null || caseData.getGeneralAppType().getTypes() == null
+            || caseData.getGeneralAppType().getTypes().isEmpty()) {
+            return null;
+        }
+        return caseData.getGeneralAppType().getTypes().stream()
+            .map(GeneralApplicationTypes::getDisplayedValue)
+            .collect(Collectors.joining(", "));
     }
 
     private String getGeneralApplicationLocationCode(GeneralApplicationCaseData caseData) {

@@ -853,6 +853,8 @@ public class HearingValuesServiceTest {
                                                       List<Element<GASolicitorDetailsGAspec>> respondents) {
             GeneralApplicationCaseData caseData = new GeneralApplicationCaseData();
             caseData.setParentCaseReference(PARENT_CASE_REFERENCE);
+            caseData.setClaimant1PartyName("Test Inc");
+            caseData.setDefendant1PartyName("Sir John Doe");
             caseData.setGeneralAppType(new GAApplicationType()
                 .setTypes(List.of(GeneralApplicationTypes.STRIKE_OUT, GeneralApplicationTypes.EXTEND_TIME)));
             caseData.setGeneralAppApplnSolicitor(applicant);
@@ -896,7 +898,8 @@ public class HearingValuesServiceTest {
             assertThat(result.getExternalCaseReference()).isEqualTo(PARENT_CASE_REFERENCE);
             assertThat(result.getCaseManagementLocationCode()).isEqualTo(BASE_LOCATION_ID);
             assertThat(result.getHmctsInternalCaseName())
-                .isEqualTo("STRIKE_OUT, EXTEND_TIME (" + PARENT_CASE_REFERENCE + ")");
+                .isEqualTo("Test Inc v Sir John Doe (Strike out, Extend time)");
+            assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe");
             assertThat(result.getParties()).hasSize(2);
         }
 
@@ -960,8 +963,7 @@ public class HearingValuesServiceTest {
 
             assertThat(result.getParties()).isEmpty();
             assertThat(result.getCaseManagementLocationCode()).isNull();
-            assertThat(result.getHmctsInternalCaseName())
-                .isEqualTo("General application (" + PARENT_CASE_REFERENCE + ")");
+            assertThat(result.getHmctsInternalCaseName()).isEqualTo("General application");
         }
 
         @Test
@@ -1012,6 +1014,36 @@ public class HearingValuesServiceTest {
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
             assertThat(result.getCaseCategories()).isNotNull().isEmpty();
+        }
+
+        @Test
+        void shouldFallBackToApplicationTypes_whenPartyNamesAreMissing() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "A", "B", "a@b.com", APPLICANT_ORG_ID), List.of());
+            caseData.setClaimant1PartyName(null);
+            caseData.setDefendant1PartyName(null);
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getHmctsInternalCaseName()).isEqualTo("Strike out, Extend time");
+            assertThat(result.getPublicCaseName()).isNull();
+        }
+
+        @Test
+        void shouldIncludeSecondDefendant_whenThereIsOne() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "A", "B", "a@b.com", APPLICANT_ORG_ID), List.of());
+            caseData.setDefendant2PartyName("Jane Roe");
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe, Jane Roe");
         }
 
     }
