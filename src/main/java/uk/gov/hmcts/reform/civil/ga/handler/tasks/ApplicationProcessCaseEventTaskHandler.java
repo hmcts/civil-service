@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.Event;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
-import uk.gov.hmcts.reform.civil.exceptions.NotRetryableException;
 import uk.gov.hmcts.reform.civil.ga.service.GaCoreCaseDataService;
 import uk.gov.hmcts.reform.civil.handler.tasks.BaseExternalTaskHandler;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
@@ -55,26 +54,6 @@ public class ApplicationProcessCaseEventTaskHandler extends BaseExternalTaskHand
     @Override
     public ExternalTaskData handleTask(ExternalTask externalTask) {
         log.info("Starting handleTask for ExternalTask ID: {}", externalTask.getId());
-
-        // --- TEST RIG START ---
-        if ("GenerateDraftDocumentId".equals(externalTask.getActivityId())) {
-            Object alreadyStopped = externalTask.getVariable("TEST_RIG_DRAFT_STOPPED");
-            boolean isAlreadyStopped = alreadyStopped instanceof Boolean
-                ? (Boolean) alreadyStopped
-                : Boolean.parseBoolean(String.valueOf(alreadyStopped));
-            if (!isAlreadyStopped) {
-                camundaRuntimeClient.setProcessVariable(
-                    externalTask.getProcessInstanceId(),
-                    "TEST_RIG_DRAFT_STOPPED",
-                    true
-                );
-                log.warn("TEST RIG: Intentionally halting at GenerateDraftDocumentId for processInstanceId: {}",
-                         externalTask.getProcessInstanceId());
-                throw new NotRetryableException("TEST RIG: Halting at GenerateDraftDocumentId to freeze CCD state.");
-            }
-        }
-        // --- TEST RIG END ---
-
         ExternalTaskInput variables = mapper.convertValue(externalTask.getAllVariables(), ExternalTaskInput.class);
         String generalApplicationCaseId = variables.getCaseId();
         StartEventResponse startEventResponse = coreCaseDataService.startGaUpdate(generalApplicationCaseId,
