@@ -2106,12 +2106,12 @@
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseFieldID": "useSameSolicitorResponseWording",
     "UserRoles": ["citizen-profile", "cui-admin-profile"],
-    "CRUD": "R"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseFieldID": "varyPaymentTermsResponseWording",
     "UserRoles": ["citizen-profile", "cui-admin-profile"],
-    "CRUD": "R"
+    "CRUD": "CRU"
   }
 ]
