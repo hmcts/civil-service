@@ -185,19 +185,6 @@ public class DashboardNotificationService {
         log.info("{} notifications removed for claim = {}", notifications.size(), reference);
     }
 
-    public void deleteClaimantNotificationsExceptOutstandingHearingFee(String reference) {
-        List<UUID> ids = dashboardNotificationsRepository.findByReferenceAndCitizenRole(reference, "CLAIMANT").stream()
-            .filter(notification -> {
-                String name = notification.getName();
-                return !"Notice.AAA6.CP.HearingFee.Required.Claimant".equals(name)
-                    && (name == null || !name.startsWith("Notice.AAA6.CP.HearingFee.HWF."));
-            })
-            .map(DashboardNotificationsEntity::getId)
-            .toList();
-        performBulkDelete(ids);
-        log.info("{} notifications removed for claim = {}", ids.size(), reference);
-    }
-
     private void performBulkDelete(List<UUID> ids) {
         if (ids.isEmpty()) {
             return;

@@ -8,6 +8,8 @@ import uk.gov.hmcts.reform.civil.workflow.WorkflowIntegrationTest;
 import uk.gov.hmcts.reform.civil.workflow.ccd.fixture.ConfirmOrderReviewFixtures;
 import uk.gov.hmcts.reform.idam.client.models.UserDetails;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -17,6 +19,8 @@ import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_PROGRESSION;
 
 @SuppressWarnings({"java:S5960", "java:S6813"})
 class ConfirmOrderReviewWorkflowTest extends WorkflowIntegrationTest {
+
+    private static final LocalDate HEARING_FEE_DEADLINE = LocalDate.of(2027, 1, 15);
 
     @BeforeEach
     void setUp() {
@@ -31,6 +35,7 @@ class ConfirmOrderReviewWorkflowTest extends WorkflowIntegrationTest {
     @Test
     void shouldTransitionToAllFinalOrdersIssuedWhenFinalOrder() throws Exception {
         CaseData fixture = ConfirmOrderReviewFixtures.finalOrderFromDecisionOutcome();
+        fixture.setHearingDueDate(HEARING_FEE_DEADLINE);
 
         startWorkflow(fixture)
             .eventId(CONFIRM_ORDER_REVIEW)
@@ -41,12 +46,14 @@ class ConfirmOrderReviewWorkflowTest extends WorkflowIntegrationTest {
 
                 CaseData updated = result.caseData();
                 assertThat(updated.getIsFinalOrder()).isEqualTo(YesOrNo.YES);
+                assertThat(updated.getHearingDueDate()).isNull();
             });
     }
 
     @Test
     void shouldTransitionToCaseProgressionWhenNotFinalOrderFromDecisionOutcome() throws Exception {
         CaseData fixture = ConfirmOrderReviewFixtures.nonFinalOrderFromDecisionOutcome();
+        fixture.setHearingDueDate(HEARING_FEE_DEADLINE);
 
         startWorkflow(fixture)
             .eventId(CONFIRM_ORDER_REVIEW)
@@ -57,6 +64,7 @@ class ConfirmOrderReviewWorkflowTest extends WorkflowIntegrationTest {
 
                 CaseData updated = result.caseData();
                 assertThat(updated.getIsFinalOrder()).isEqualTo(YesOrNo.NO);
+                assertThat(updated.getHearingDueDate()).isEqualTo(HEARING_FEE_DEADLINE);
             });
     }
 }

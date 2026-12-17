@@ -20,8 +20,9 @@ import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardNotific
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.sdo.SdoCaseClassificationService;
 import uk.gov.hmcts.reform.dashboard.data.ScenarioRequestParams;
-import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardTasksHelper;
+import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
+import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
 import java.util.HashMap;
 
@@ -45,7 +46,9 @@ class ConfirmOrderReviewDefendantNotificationHandlerTest extends BaseCallbackHan
     @Mock
     private DashboardScenariosService dashboardScenariosService;
     @Mock
-    private DashboardTasksHelper dashboardTasksHelper;
+    private DashboardNotificationService dashboardNotificationService;
+    @Mock
+    private TaskListService taskListService;
 
     @Mock
     private FeatureToggleService featureToggleService;
@@ -93,7 +96,16 @@ class ConfirmOrderReviewDefendantNotificationHandlerTest extends BaseCallbackHan
 
         handler.handle(callbackParams);
 
-        verify(dashboardTasksHelper).cleanUpAfterOrderReview(caseData, "DEFENDANT");
+        verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory(
+            caseData.getCcdCaseReference().toString(),
+            "DEFENDANT",
+            "Applications"
+        );
+
+        verify(dashboardNotificationService).deleteByReferenceAndCitizenRole(
+            caseData.getCcdCaseReference().toString(),
+            "DEFENDANT"
+        );
     }
 
     @Test
@@ -107,7 +119,8 @@ class ConfirmOrderReviewDefendantNotificationHandlerTest extends BaseCallbackHan
                 CallbackRequest.builder().eventId(UPDATE_TASK_LIST_CONFIRM_ORDER_REVIEW_DEFENDANT.name()).build()).build();
 
         handler.configureDashboardScenario(callbackParams);
-        verifyNoInteractions(dashboardTasksHelper);
+        verifyNoInteractions(taskListService);
+        verifyNoInteractions(dashboardNotificationService);
     }
 
     @Test
@@ -161,7 +174,16 @@ class ConfirmOrderReviewDefendantNotificationHandlerTest extends BaseCallbackHan
     }
 
     private void verifyDeleteNotificationsAndTaskListUpdates(CaseData caseData) {
-        verify(dashboardTasksHelper).cleanUpAfterOrderReview(caseData, "DEFENDANT");
+        verify(taskListService).makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory(
+            caseData.getCcdCaseReference().toString(),
+            "DEFENDANT",
+            "Applications"
+        );
+
+        verify(dashboardNotificationService).deleteByReferenceAndCitizenRole(
+            caseData.getCcdCaseReference().toString(),
+            "DEFENDANT"
+        );
     }
 
 }

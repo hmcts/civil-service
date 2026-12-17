@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.NullNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -165,8 +166,13 @@ public class ConfirmOrderReviewCallbackHandler extends CallbackHandler {
         }
 
         if (YesOrNo.YES.equals(caseData.getIsFinalOrder())) {
+            Map<String, Object> data = caseData.toMap(objectMapper);
+            if (caseData.getHearingDueDate() != null && !caseData.isHearingFeePaid()) {
+                // A Java null is omitted from the callback JSON, leaving the old deadline in CCD.
+                data.put("hearingDueDate", NullNode.getInstance());
+            }
             return AboutToStartOrSubmitCallbackResponse.builder()
-                .data(caseData.toMap(objectMapper))
+                .data(data)
                 .state(CaseState.All_FINAL_ORDERS_ISSUED.toString())
                 .build();
         }

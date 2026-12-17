@@ -404,26 +404,6 @@ class TaskListServiceTest {
     }
 
     @Test
-    void shouldKeepHearingFeeLinkWhenDeactivatingTasksOutsideApplications() {
-        TaskListEntity fee = getTaskListEntityWithAnchorNames(UUID.randomUUID(), TaskStatus.ACTION_NEEDED.getPlaceValue());
-        fee.getTaskItemTemplate().setTemplateName("Hearing.Fee.Pay");
-        TaskListEntity other = getTaskListEntityWithAnchorNames(UUID.randomUUID(), TaskStatus.ACTION_NEEDED.getPlaceValue());
-        TaskItemTemplateEntity application = new TaskItemTemplateEntity();
-        application.setId(321L);
-        when(taskItemTemplateRepository.findByCategoryEnAndRole("Applications", "CLAIMANT")).thenReturn(List.of(application));
-        when(taskListRepository.findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplate_IdNotIn(
-            "123", "CLAIMANT", List.of(TaskStatus.AVAILABLE.getPlaceValue(), TaskStatus.DONE.getPlaceValue(),
-                                      TaskStatus.NOT_AVAILABLE_YET.getPlaceValue()), List.of(321L)))
-            .thenReturn(List.of(fee, other));
-
-        taskListService.makeProgressAbleTasksInactiveForCaseIdentifierAndRole("123", "CLAIMANT", "Applications", "Hearing.Fee.Pay");
-
-        verify(taskListRepository).save(ArgumentMatchers.argThat(task -> task.getId().equals(other.getId())
-            && task.getCurrentStatus() == TaskStatus.INACTIVE.getPlaceValue()));
-        verify(taskListRepository, never()).save(ArgumentMatchers.argThat(task -> task.getId().equals(fee.getId())));
-    }
-
-    @Test
     void shouldMakeProgressAbleTaskListInactive_Except_Ga_whenTaskListIsPresent() {
 
         //given

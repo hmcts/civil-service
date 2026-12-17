@@ -171,7 +171,7 @@ public class TaskListService {
         }).orElseThrow(() -> new IllegalArgumentException("Invalid task item identifier " + taskItemIdentifier));
     }
 
-    private void deactivateProgressableTasks(String caseIdentifier, String role, String excludedCategory, String excludedTemplate) {
+    private void makeProgressAbleTasksInactiveForCaseIdentifierAndRole(String caseIdentifier, String role, String excludedCategory, String excludedTemplate) {
         log.info(
             "makeProgressAbleTasksInactiveForCaseIdentifierAndRole caseIdentifier:{} role: {} excludedCategory: {} excludedTemplate: {}",
             caseIdentifier,
@@ -190,11 +190,6 @@ public class TaskListService {
                 tasks = taskListRepository.findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplate_IdNotIn(
                     caseIdentifier, role, NON_PROGRESSABLE_STATUSES, catIds
                 );
-                if (excludedTemplate != null) {
-                    tasks = tasks.stream()
-                        .filter(task -> !excludedTemplate.equals(task.getTaskItemTemplate().getTemplateName()))
-                        .toList();
-                }
             }
         } else if (Objects.nonNull(excludedTemplate)) {
             tasks = taskListRepository.findByReferenceAndTaskItemTemplateRoleAndCurrentStatusNotInAndTaskItemTemplateTemplateNameNot(
@@ -209,18 +204,13 @@ public class TaskListService {
     }
 
     @Transactional
-    public void makeProgressAbleTasksInactiveForCaseIdentifierAndRole(String caseIdentifier, String role, String excludedCategory, String excludedTemplate) {
-        deactivateProgressableTasks(caseIdentifier, role, excludedCategory, excludedTemplate);
-    }
-
-    @Transactional
     public void makeProgressAbleTasksInactiveForCaseIdentifierAndRole(String caseIdentifier, String role) {
         log.info(
             "makeProgressAbleTasksInactiveForCaseIdentifierAndRole caseIdentifier: {} role: {}",
             caseIdentifier,
             role
         );
-        deactivateProgressableTasks(caseIdentifier, role, null, null);
+        makeProgressAbleTasksInactiveForCaseIdentifierAndRole(caseIdentifier, role, null, null);
     }
 
     @Transactional
@@ -229,7 +219,7 @@ public class TaskListService {
             "makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingCategory caseIdentifier:{} role: {} excludedCategory: {}",
             caseIdentifier, role, excludedCategory
         );
-        deactivateProgressableTasks(caseIdentifier, role, excludedCategory, null);
+        makeProgressAbleTasksInactiveForCaseIdentifierAndRole(caseIdentifier, role, excludedCategory, null);
     }
 
     @Transactional
@@ -238,7 +228,7 @@ public class TaskListService {
             "makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate caseIdentifier:{} role: {} excludedTemplate: {}",
             caseIdentifier, role, excludedTemplate
         );
-        deactivateProgressableTasks(caseIdentifier, role, null, excludedTemplate);
+        makeProgressAbleTasksInactiveForCaseIdentifierAndRole(caseIdentifier, role, null, excludedTemplate);
     }
 
     @Transactional
