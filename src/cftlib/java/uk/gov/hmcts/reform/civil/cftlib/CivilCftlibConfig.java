@@ -140,6 +140,13 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
             lib.importJsonDefinition(new File(definitions, caseType), template, substitutions,
                 "*-prod.json", "AuthorisationCaseType-shuttered.json");
         }
+        if (Boolean.parseBoolean(System.getenv("RSE_LIB_DUMP_DEFINITIONS"))) {
+            // dumpCCDDefinitions writes the snapshots once this returns, and runs without Camunda or hearings.
+            return;
+        }
+        // The decentralised runtime reads these to find which of a case type's events it publishes for work
+        // allocation. Without them it publishes none.
+        lib.dumpDefinitionSnapshots();
 
         deployBusinessProcesses();
         deployWorkAllocation(lib);
