@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.multiparty.controller;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -35,6 +36,7 @@ import java.util.UUID;
  */
 @RestController
 @Profile("!contract-test")
+@ConditionalOnProperty(name = "multiparty.enabled", havingValue = "true")
 @RequestMapping("/multiparty/cases/{caseReference}")
 @RequiredArgsConstructor
 public class MultipartyController {

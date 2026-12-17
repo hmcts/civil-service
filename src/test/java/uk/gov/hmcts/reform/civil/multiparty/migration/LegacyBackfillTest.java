@@ -115,9 +115,37 @@ class LegacyBackfillTest {
         assertThat(graph.lines()).hasSize(1);
         assertThat(graph.claimantPartyIds(graph.lines().getFirst())).hasSize(2);
         assertThat(graph.lines().getFirst().getState()).isEqualTo(LineState.AWAITING_SERVICE);
-        assertThat(graph.agents()).hasSize(2);
         assertThat(graph.engagements()).hasSize(3);
+        assertThat(graph.engagements()).extracting(e -> e.getOrganisationId())
+            .containsExactlyInAnyOrder("ORG-C", "ORG-C", "ORG-A");
+        assertThat(graph.claims().getFirst().isJointlyHeld()).isTrue();
         assertThat(LegacyProjection.project(graph)).containsEntry("addApplicant2", "Yes").containsKey("applicant2");
+    }
+
+    @Test
+    void defendantWhoAnsweredTheTwoClaimantsDifferentlyIsOnALineForEach() {
+        Map<String, Object> data = data(TWO_V_ONE_SAME_FIRM);
+        data.put("claimDetailsNotificationDate", "2026-01-10T10:00:00");
+        data.put("respondent1ResponseDate", "2026-01-20T10:00:00");
+        data.put("respondent1ClaimResponseType", "FULL_DEFENCE");
+        data.put("respondent1ClaimResponseTypeToApplicant2", "FULL_ADMISSION");
+
+        LegacyBackfill.Result result = LegacyBackfill.convert(5L, "AWAITING_APPLICANT_INTENTION", data);
+        CaseGraph graph = result.graph();
+
+        assertThat(graph.claims()).hasSize(1);
+        assertThat(graph.claims().getFirst().isJointlyHeld()).isFalse();
+        assertThat(graph.lines()).hasSize(2);
+        ClaimLineEntity defended = line(graph, ResponseType.FULL_DEFENCE);
+        ClaimLineEntity admitted = line(graph, ResponseType.FULL_ADMISSION);
+        assertThat(name(graph, defended)).containsExactly("Asha Patel");
+        assertThat(name(graph, admitted)).containsExactly("Tom Reid");
+        assertThat(admitted.getState()).isEqualTo(LineState.AWAITING_CLAIMANT);
+        assertThat(result.notes()).anyMatch(note -> note.contains("answered the two claimants differently"));
+    }
+
+    private static java.util.List<String> name(CaseGraph graph, ClaimLineEntity line) {
+        return graph.claimantPartyIds(line).stream().map(id -> graph.party(id).orElseThrow().getName()).toList();
     }
 
     @Test

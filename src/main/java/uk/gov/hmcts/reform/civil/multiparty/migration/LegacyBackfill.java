@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.multiparty.migration;
 
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
+import java.util.Set;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimCategory;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimKind;
@@ -20,7 +21,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -89,6 +89,7 @@ public final class LegacyBackfill {
             String prefix = field(graph.party(graph.defendantPartyId(line)).orElseThrow().getLegacySlot());
             line(line, prefix, category, ccdState, issued, data, notes);
         }
+        answeredDifferently(build, claim, category, data, claimants, notes);
         representatives(build, data, claimants, defendants, issued);
         return new Result(graph, notes);
     }
@@ -138,6 +139,49 @@ public final class LegacyBackfill {
         }
     }
 
+    /**
+     * A defendant who answered two claimants differently was already treating them apart, which the numbered model
+     * records in pair-level fields. Each claimant gets a line of their own with the answer given to them.
+     */
+    private static void answeredDifferently(SeedCase build, ClaimEntity claim, ClaimCategory category,
+                                            Map<String, Object> data, List<UUID> claimants, List<String> notes) {
+        List<ClaimLineEntity> lines = build.graph().lines(claim.getId());
+        if (claimants.size() != 2 || lines.size() != 1) {
+            return;
+        }
+        boolean spec = category == ClaimCategory.SPEC;
+        String toFirst = text(data.get(spec ? "claimant1ClaimResponseTypeForSpec" : "respondent1ClaimResponseType"));
+        String toSecond = text(data.get(spec
+            ? "claimant2ClaimResponseTypeForSpec" : "respondent1ClaimResponseTypeToApplicant2"));
+        boolean differs = toFirst != null && toSecond != null && !toFirst.equals(toSecond)
+            && (!spec || "No".equals(data.get("defendantSingleResponseToBothClaimants")));
+        if (!differs) {
+            return;
+        }
+        claim.setJointlyHeld(false);
+        ClaimLineEntity first = lines.get(0);
+        ClaimLineEntity second = build.ledger().separate(first.getId(), Set.of(claimants.get(1)));
+        first.setResponseType(responseType(toFirst));
+        second.setResponseType(responseType(toSecond));
+        notes.add("The defendant answered the two claimants differently (" + toFirst + ", " + toSecond
+                      + "): each claimant has a line of their own");
+    }
+
+    private static ResponseType responseType(String response) {
+        return "COUNTER_CLAIM".equals(response) ? ResponseType.FULL_DEFENCE : ResponseType.valueOf(response);
+    }
+
+    /** The organisation acting for the party in a numbered slot, as the organisation policies have it. */
+    public static String organisationFor(Map<String, Object> data, LegacySlot slot) {
+        return switch (slot) {
+            case APPLICANT1, APPLICANT2 -> organisation(data, "applicant1OrganisationPolicy");
+            case RESPONDENT1 -> organisation(data, "respondent1OrganisationPolicy");
+            case RESPONDENT2 -> "Yes".equals(data.get("respondent2SameLegalRepresentative"))
+                ? organisation(data, "respondent1OrganisationPolicy")
+                : organisation(data, "respondent2OrganisationPolicy");
+        };
+    }
+
     private static ClaimState claimState(String ccdState, LocalDate issued) {
         return switch (ccdState == null ? "" : ccdState) {
             case "PENDING_CASE_ISSUED" -> ClaimState.PENDING_ISSUE;
@@ -151,29 +195,24 @@ public final class LegacyBackfill {
         };
     }
 
-    /** One representative per organisation; a firm acting for both defendants is one agent engaged twice. */
+    /** Each represented party gets an engagement naming the organisation in its slot's organisation policy. */
     private static void representatives(SeedCase build, Map<String, Object> data, List<UUID> claimants,
                                         List<UUID> defendants, LocalDate issued) {
-        Map<String, UUID> firms = new LinkedHashMap<>();
         String claimantFirm = organisation(data, "applicant1OrganisationPolicy");
-        claimants.forEach(id -> engage(build, firms, claimantFirm, id, issued));
+        claimants.forEach(id -> engage(build, claimantFirm, id, issued));
         String firstFirm = organisation(data, "respondent1OrganisationPolicy");
         String secondFirm = "Yes".equals(data.get("respondent2SameLegalRepresentative"))
             ? firstFirm : organisation(data, "respondent2OrganisationPolicy");
-        engage(build, firms, firstFirm, defendants.get(0), issued);
+        engage(build, firstFirm, defendants.get(0), issued);
         if (defendants.size() > 1) {
-            engage(build, firms, secondFirm, defendants.get(1), issued);
+            engage(build, secondFirm, defendants.get(1), issued);
         }
     }
 
-    private static void engage(SeedCase build, Map<String, UUID> firms, String organisationId, UUID partyId,
-                               LocalDate from) {
-        if (organisationId == null) {
-            return;
+    private static void engage(SeedCase build, String organisationId, UUID partyId, LocalDate from) {
+        if (organisationId != null) {
+            build.engage(EngagementKind.REPRESENTATIVE, null, organisationId, null, partyId, null, from, null);
         }
-        UUID agent = firms.computeIfAbsent(
-            organisationId, id -> build.agent(AgentKind.REPRESENTATIVE, id, id, null));
-        build.engageForParty(agent, partyId, null, from, null);
     }
 
     private static UUID party(CaseGraph graph, LegacySlot slot, Map<String, Object> details) {

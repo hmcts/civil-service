@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * The multiparty tables against a real database: a case is stored and loaded, its numbered fields are rebuilt for CCD,
  * and two solicitors on the same case get different views and can only act on their own line.
  */
-@TestPropertySource(properties = "civil.decentralised.enabled=true")
+@TestPropertySource(properties = {"civil.decentralised.enabled=true", "multiparty.enabled=true"})
 public class MultipartyCaseIntegrationTest extends BaseIntegrationTest {
 
     private static final long ONE_V_TWO = 1700000000000101L;

@@ -122,7 +122,7 @@ The local judge is made by the seed script in the IDAM simulator, which keeps us
 ### Running it
 
 ```bash
-CIVIL_DECENTRALISED_ENABLED=true TESTING_SUPPORT_ENABLED=true MULTIPARTY_DEMO_ENABLED=true \
+CIVIL_DECENTRALISED_ENABLED=true MULTIPARTY_ENABLED=true TESTING_SUPPORT_ENABLED=true MULTIPARTY_DEMO_ENABLED=true \
 RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG='{"CIVIL":{"webUrl":"http://localhost:4000/testing-support/multiparty/web"}}' \
   ./gradlew bootWithCCD
 
@@ -130,7 +130,7 @@ RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG='{"CIVIL":{"webUrl":"http://local
 REF=$(bash docs/multiparty/handoff/seed-ccd-case.sh)
 # Sign in to http://localhost:3000/cases/case-details/$REF as hmcts.civil+organisation.1.solicitor.1@gmail.com,
 # or drive it headless (needs Playwright on NODE_PATH):
-node docs/multiparty/handoff/drive.js "$REF"
+node docs/multiparty/handoff/drive.cjs "$REF"
 
 # The court's view: the four linked claims, opened as judge.multiparty@example.com (any password).
 REF=$(bash docs/multiparty/handoff/seed-ccd-case.sh AWAITING_RESPONDENT_ACKNOWLEDGEMENT ORG-CLAIMANT chain)

@@ -1,5 +1,10 @@
 package uk.gov.hmcts.reform.civil.multiparty.bridge;
 
+import uk.gov.hmcts.reform.civil.multiparty.state.Actor;
+import uk.gov.hmcts.reform.civil.multiparty.access.CaseUser;
+import uk.gov.hmcts.reform.civil.multiparty.access.AccessPolicy;
+import java.util.Set;
+import java.time.LocalDate;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class LegacyEventReplayTest {
 
@@ -114,12 +120,41 @@ class LegacyEventReplayTest {
         assertThat(LegacySlotSync.differences(graph, stored))
             .containsExactlyInAnyOrder("respondent1", "respondent2ResponseDeadline");
 
-        LegacySlotSync.copy(graph, stored);
+        LegacySlotSync.copy(graph, stored, LocalDate.of(2026, 1, 21));
 
         assertThat(LegacySlotSync.differences(graph, stored)).isEmpty();
         assertThat(line(graph, LegacySlot.RESPONDENT2).getResponseDeadline())
             .isEqualTo(LocalDateTime.of(2026, 2, 7, 16, 0));
         assertThat(LegacyProjection.project(graph).get("respondent1")).isEqualTo(stored.get("respondent1"));
+    }
+
+    @Test
+    void changeOfSolicitorEndsOneEngagementAndStartsAnother() {
+        Map<String, Object> stored = data(ONE_V_TWO_SERVED);
+        CaseGraph graph = LegacyBackfill.convert(1L, "AWAITING_RESPONDENT_ACKNOWLEDGEMENT", stored).graph();
+        final LocalDate changed = LocalDate.of(2026, 2, 1);
+        final ClaimLineEntity first = line(graph, LegacySlot.RESPONDENT1);
+        final ClaimLineEntity second = line(graph, LegacySlot.RESPONDENT2);
+
+        // Notice of Change: a new firm for the first defendant; the second defendant loses its solicitor.
+        stored.put("respondent1OrganisationPolicy", Map.of("Organisation", Map.of("OrganisationID", "ORG-NEW")));
+        stored.put("respondent2OrganisationPolicy", Map.of("OrgPolicyCaseAssignedRole", "[RESPONDENTSOLICITORTWO]"));
+        LegacySlotSync.copy(graph, stored, changed);
+
+        assertThat(graph.engagements())
+            .filteredOn(e -> e.getPartyId().equals(graph.defendantPartyId(first)))
+            .extracting(e -> e.getOrganisationId(), e -> e.getEndsOn())
+            .containsExactlyInAnyOrder(tuple("ORG-A", changed), tuple("ORG-NEW", null));
+        assertThat(new AccessPolicy(graph, CaseUser.professional("u", "ORG-A"), changed).hasAccess()).isFalse();
+        assertThat(new AccessPolicy(graph, CaseUser.professional("u", "ORG-NEW"), changed)
+                       .mayAct(first, Actor.DEFENDANT, Set.of())).isTrue();
+        assertThat(new AccessPolicy(graph, CaseUser.professional("u", "ORG-B"), changed).hasAccess()).isFalse();
+        assertThat(graph.representativesOf(graph.defendantPartyId(second), second.getClaimId(), changed)).isEmpty();
+
+        // nothing more changes when the same case is copied again
+        int rows = graph.engagements().size();
+        LegacySlotSync.copy(graph, stored, changed.plusDays(1));
+        assertThat(graph.engagements()).hasSize(rows);
     }
 
     private static ClaimLineEntity line(CaseGraph graph, LegacySlot slot) {

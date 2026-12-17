@@ -1,6 +1,6 @@
 package uk.gov.hmcts.reform.civil.multiparty.seed;
 
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimCategory;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimKind;
@@ -63,26 +63,23 @@ public final class SeedCases {
         UUID first = seed.individual("Asha", "Patel", null, LegacySlot.APPLICANT1);
         UUID second = seed.individual("Tom", "Reid", null, LegacySlot.APPLICANT2);
         UUID defendant = seed.company("Dale Joinery Ltd", LegacySlot.RESPONDENT1);
-        seed.claim(ClaimKind.ORIGINAL, ClaimCategory.SPEC, null, "Deposit not returned", "3000",
-                   List.of(first, second), List.of(defendant), issuedAt);
-        UUID firm = seed.agent(AgentKind.REPRESENTATIVE, "Claimant LLP", CLAIMANT_FIRM, null);
-        seed.engageForParty(firm, first, null, issuedAt.toLocalDate(), null);
-        seed.engageForParty(firm, second, null, issuedAt.toLocalDate(), null);
+        // each paid their own deposit, so each has their own claim and they need not move together
+        seed.claim(ClaimKind.ORIGINAL, ClaimCategory.SPEC, null, "Deposits not returned", "3000",
+                   List.of(first, second), List.of(defendant), issuedAt).setJointlyHeld(false);
+        seed.engageFirm("Claimant LLP", CLAIMANT_FIRM, List.of(first, second), null, issuedAt.toLocalDate());
         represent(seed, "Defence A LLP", DEFENDANT_FIRM_A, defendant, issuedAt);
         return seed;
     }
 
-    /** Fifty leaseholders, represented as one group, against one defendant. */
+    /** Fifty leaseholders with one firm, each with their own claim, against one defendant. */
     public static SeedCase manyClaimants(long caseReference, int claimants, LocalDateTime issuedAt) {
         SeedCase seed = new SeedCase(caseReference);
         List<UUID> leaseholders = IntStream.rangeClosed(1, claimants)
             .mapToObj(i -> seed.individual("Leaseholder", String.valueOf(i), null, null)).toList();
         UUID defendant = seed.company("Harbour Freeholds Ltd", null);
         seed.claim(ClaimKind.ORIGINAL, ClaimCategory.UNSPEC, null, "Cladding remediation costs", null,
-                   leaseholders, List.of(defendant), issuedAt);
-        UUID group = seed.group("Harbour Point leaseholders", leaseholders);
-        UUID firm = seed.agent(AgentKind.REPRESENTATIVE, "Group Action LLP", GROUP_FIRM, null);
-        seed.engageForGroup(firm, group, null, issuedAt.toLocalDate());
+                   leaseholders, List.of(defendant), issuedAt).setJointlyHeld(false);
+        seed.engageFirm("Group Action LLP", GROUP_FIRM, leaseholders, null, issuedAt.toLocalDate());
         represent(seed, "Defence A LLP", DEFENDANT_FIRM_A, defendant, issuedAt);
         return seed;
     }
@@ -98,9 +95,8 @@ public final class SeedCases {
         seed.claim(ClaimKind.ORIGINAL, ClaimCategory.SPEC, null, "Rent arrears, shared house", "40000",
                    List.of(claimant), tenants, issuedAt);
         represent(seed, "Claimant LLP", CLAIMANT_FIRM, claimant, issuedAt);
-        UUID firm = seed.agent(AgentKind.REPRESENTATIVE, "Defence A LLP", DEFENDANT_FIRM_A, null);
         for (int i = 0; i < tenants.size(); i += 2) {
-            seed.engageForParty(firm, tenants.get(i), null, issuedAt.toLocalDate(), null);
+            represent(seed, "Defence A LLP", DEFENDANT_FIRM_A, tenants.get(i), issuedAt);
         }
         return seed;
     }
@@ -108,7 +104,7 @@ public final class SeedCases {
     /**
      * A homeowner sues an architect, who counterclaims for fees and brings in the builder, who brings in the brick
      * supplier. The architect is a defendant on one claim and a claimant on two. One firm acts for the architect and
-     * the builder as a group on the main claim and the counterclaim, but not on the claim between them.
+     * the builder on the main claim and the counterclaim, but not on the claim between them.
      */
     public static SeedCase constructionChain(long caseReference, LocalDateTime issuedAt) {
         SeedCase seed = new SeedCase(caseReference);
@@ -129,13 +125,11 @@ public final class SeedCases {
                    List.of(builder), List.of(supplier), issuedAt.plusDays(40));
 
         LocalDate from = issuedAt.toLocalDate();
-        UUID group = seed.group("Design and build team", List.of(architect, builder));
-        UUID groupFirm = seed.agent(AgentKind.REPRESENTATIVE, "Group Action LLP", GROUP_FIRM, null);
-        seed.engageForGroup(groupFirm, group, main.getId(), from);
-        seed.engageForGroup(groupFirm, group, counterclaim.getId(), from);
+        seed.engageFirm("Group Action LLP", GROUP_FIRM, List.of(architect, builder), main.getId(), from);
+        seed.engageFirm("Group Action LLP", GROUP_FIRM, List.of(architect, builder), counterclaim.getId(), from);
         represent(seed, "Defence B LLP", DEFENDANT_FIRM_B, supplier, issuedAt);
-        UUID expert = seed.agent(AgentKind.EXPERT, "Dr Lee, structural engineer", null, "idam-expert");
-        seed.engageForParty(expert, homeowner, main.getId(), from, null);
+        seed.engage(EngagementKind.EXPERT, "Dr Lee, structural engineer", null, "idam-expert", homeowner,
+                    main.getId(), from, null);
         return seed;
     }
 
@@ -162,7 +156,7 @@ public final class SeedCases {
 
     private static void represent(SeedCase seed, String firmName, String organisationId, UUID partyId,
                                   LocalDateTime from) {
-        UUID firm = seed.agent(AgentKind.REPRESENTATIVE, firmName, organisationId, null);
-        seed.engageForParty(firm, partyId, null, from.toLocalDate(), null);
+        seed.engage(EngagementKind.REPRESENTATIVE, firmName, organisationId, null, partyId, null,
+                    from.toLocalDate(), null);
     }
 }

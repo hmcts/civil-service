@@ -1,8 +1,7 @@
 package uk.gov.hmcts.reform.civil.multiparty.access;
 
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEngagementEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.Capacity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimPartyEntity;
@@ -12,7 +11,6 @@ import uk.gov.hmcts.reform.civil.multiparty.state.Actor;
 
 import java.time.LocalDate;
 import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,8 +27,8 @@ public final class AccessPolicy {
     private record Standing(UUID partyId, UUID claimId) {
     }
 
-    private static final Set<AgentKind> KINDS_WITH_ACCESS = Set.of(
-        AgentKind.REPRESENTATIVE, AgentKind.LITIGATION_FRIEND);
+    private static final Set<EngagementKind> KINDS_WITH_ACCESS = Set.of(
+        EngagementKind.REPRESENTATIVE, EngagementKind.LITIGATION_FRIEND);
 
     private final CaseGraph graph;
     private final CaseUser user;
@@ -44,13 +42,11 @@ public final class AccessPolicy {
                 .filter(p -> user.idamId().equals(p.getIdamId()))
                 .forEach(p -> standings.add(new Standing(p.getId(), null)));
         }
-        graph.agents().stream()
-            .filter(a -> KINDS_WITH_ACCESS.contains(a.getKind()))
+        graph.engagements().stream()
+            .filter(e -> KINDS_WITH_ACCESS.contains(e.getKind()))
             .filter(this::isUser)
-            .forEach(agent -> graph.engagements().stream()
-                .filter(e -> e.getAgentId().equals(agent.getId()))
-                .filter(e -> current(e, today))
-                .forEach(this::addStandings));
+            .filter(e -> e.currentOn(today))
+            .forEach(e -> standings.add(new Standing(e.getPartyId(), e.getClaimId())));
     }
 
     /** Whether the user has any business on the case. CCD admits them; this is the service's own check. */
@@ -152,20 +148,9 @@ public final class AccessPolicy {
         return user.court() || user.system();
     }
 
-    private boolean isUser(AgentEntity agent) {
-        return user.idamId() != null && user.idamId().equals(agent.getIdamId())
-            || user.organisationId() != null && user.organisationId().equals(agent.getOrganisationId());
-    }
-
-    private static boolean current(AgentEngagementEntity engagement, LocalDate today) {
-        return (engagement.getStartsOn() == null || !engagement.getStartsOn().isAfter(today))
-            && (engagement.getEndsOn() == null || engagement.getEndsOn().isAfter(today));
-    }
-
-    private void addStandings(AgentEngagementEntity engagement) {
-        Set<UUID> partyIds = engagement.getPartyGroupId() != null
-            ? graph.membersOf(engagement.getPartyGroupId())
-            : Set.of(Objects.requireNonNull(engagement.getPartyId()));
-        partyIds.forEach(id -> standings.add(new Standing(id, engagement.getClaimId())));
+    /** The user is the person engaged, or belongs to the organisation engaged. */
+    private boolean isUser(EngagementEntity engagement) {
+        return user.idamId() != null && user.idamId().equals(engagement.getIdamId())
+            || user.organisationId() != null && user.organisationId().equals(engagement.getOrganisationId());
     }
 }

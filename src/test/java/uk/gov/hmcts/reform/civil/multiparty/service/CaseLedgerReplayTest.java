@@ -41,7 +41,7 @@ class CaseLedgerReplayTest {
 
     private final CaseGraph graph = new CaseGraph(
         1234_5678_9012_3456L, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
-        new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        new ArrayList<>(), new ArrayList<>());
     private final CaseLedger ledger = new CaseLedger(graph);
 
     // --- the whole journey, from the Civil Procedure Rules and the pilot practice directions ---
@@ -313,8 +313,28 @@ class CaseLedgerReplayTest {
     }
 
     @Test
+    void claimantsWhoHoldAClaimJointlyCannotBeDealtWithApart() {
+        ClaimEntity claim = claim(ClaimCategory.SPEC, 2, 1);
+        ledger.issue(claim.getId(), DAY_0);
+        ClaimLineEntity line = onlyLine(claim);
+        UUID first = graph.claimParties(claim.getId(), Capacity.CLAIMANT).getFirst().getPartyId();
+        act(line, LineRequest.of(LineAction.RESPOND, day(5)).responding(ResponseType.FULL_DEFENCE, null));
+
+        assertThat(claim.isJointlyHeld()).isTrue();
+        assertThatThrownBy(() -> act(line, LineRequest.of(LineAction.PROCEED, day(8)).forClaimants(Set.of(first))))
+            .isInstanceOf(ActionNotAllowedException.class)
+            .hasMessageContaining("jointly");
+        assertThat(graph.lines(claim.getId())).hasSize(1);
+
+        // together they can still decide
+        act(line, LineRequest.of(LineAction.PROCEED, day(8)));
+        assertThat(line.getState()).isEqualTo(LineState.IN_CASE_MANAGEMENT);
+    }
+
+    @Test
     void twoClaimantsDivergeAgainstOneDefendant() {
         ClaimEntity claim = claim(ClaimCategory.SPEC, 2, 1);
+        claim.setJointlyHeld(false);
         ledger.issue(claim.getId(), DAY_0);
         ClaimLineEntity line = onlyLine(claim);
         List<UUID> claimants = graph.claimParties(claim.getId(), Capacity.CLAIMANT).stream()

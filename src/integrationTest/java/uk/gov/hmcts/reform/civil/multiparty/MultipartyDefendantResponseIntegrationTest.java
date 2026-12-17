@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
  * defendants have a firm each and only the first responds: the existing journey leaves the case where it was until
  * the second responds, while the first defendant's line moves on and the claimant can already answer it.
  */
-@TestPropertySource(properties = {"civil.decentralised.enabled=true", "multiparty.record-events.enabled=true"})
+@TestPropertySource(properties = {"civil.decentralised.enabled=true", "multiparty.enabled=true", "multiparty.record-events.enabled=true"})
 public class MultipartyDefendantResponseIntegrationTest extends BaseIntegrationTest {
 
     private static final long CASE = 1700000000000201L;

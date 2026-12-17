@@ -1,5 +1,5 @@
 // Drives the hand-off in a browser: Manage Cases -> the service's own page -> an action saved as a CCD event.
-const { chromium } = require('playwright');
+const { chromium } = require(process.env.PW || 'playwright');
 
 const [ref, user = 'hmcts.civil+organisation.1.solicitor.1@gmail.com', out = '.'] = process.argv.slice(2);
 

@@ -181,6 +181,16 @@ public class CaseLedger {
         return target;
     }
 
+    /**
+     * Puts some of a line's claimants on a line of their own without moving it, for a conversion that finds they
+     * were already being treated differently.
+     */
+    public ClaimLineEntity separate(UUID lineId, Set<UUID> claimantPartyIds) {
+        ClaimLineEntity line = graph.line(lineId)
+            .orElseThrow(() -> new IllegalArgumentException("No line " + lineId));
+        return splitIfOnlySome(line, claimantPartyIds);
+    }
+
     /** Moves a claim as a whole. Deciding the claim concludes each line that was still contested. */
     public void actOnClaim(UUID claimId, ClaimAction action, boolean mediationApplies, LocalDateTime now) {
         ClaimEntity claim = claim(claimId);
@@ -350,7 +360,8 @@ public class CaseLedger {
 
     /**
      * A line stands for claimants who are treated alike. When something is done for only some of them, they move to
-     * a line of their own that starts as a copy of this one, and the rest stay here.
+     * a line of their own that starts as a copy of this one, and the rest stay here. That is open only where each
+     * claimant has their own claim; claimants who hold the claim jointly move together.
      */
     private ClaimLineEntity splitIfOnlySome(ClaimLineEntity line, Set<UUID> claimantPartyIds) {
         Set<UUID> onLine = graph.claimantPartyIds(line);
@@ -359,6 +370,10 @@ public class CaseLedger {
         }
         if (!onLine.containsAll(claimantPartyIds)) {
             throw new ActionNotAllowedException("Not every named claimant is on this line");
+        }
+        if (claim(line.getClaimId()).isJointlyHeld()) {
+            throw new ActionNotAllowedException(
+                "The claimants hold this claim jointly, so this cannot be done for only some of them");
         }
         ClaimLineEntity split = ClaimLineEntity.builder()
             .id(UUID.randomUUID())

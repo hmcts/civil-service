@@ -1,15 +1,12 @@
 package uk.gov.hmcts.reform.civil.multiparty.seed;
 
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEngagementEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimCategory;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LegacySlot;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.PartyGroupEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.PartyGroupMemberEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyKind;
 import uk.gov.hmcts.reform.civil.multiparty.graph.CaseGraph;
 import uk.gov.hmcts.reform.civil.multiparty.service.CaseLedger;
@@ -24,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Builds the parties, claims, groups and representatives of one case in memory, for the seed cases and for tests.
+ * Builds the parties, claims and representatives of one case in memory, for the seed cases and for tests.
  */
 public class SeedCase {
 
@@ -34,7 +31,7 @@ public class SeedCase {
     public SeedCase(long caseReference) {
         this.graph = new CaseGraph(
             caseReference, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
-            new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            new ArrayList<>(), new ArrayList<>());
         this.ledger = new CaseLedger(graph);
     }
 
@@ -80,36 +77,24 @@ public class SeedCase {
         return claim;
     }
 
-    public UUID group(String label, List<UUID> partyIds) {
-        PartyGroupEntity group = PartyGroupEntity.builder()
-            .id(UUID.randomUUID()).caseReference(graph.caseReference()).label(label).build();
-        graph.groups().add(group);
-        partyIds.forEach(partyId -> graph.groupMembers().add(
-            PartyGroupMemberEntity.builder()
-                .id(UUID.randomUUID()).caseReference(graph.caseReference())
-                .groupId(group.getId()).partyId(partyId).build()));
-        return group.getId();
+    /**
+     * Engages a firm for each of these parties, on one claim or, when the claim is null, on every claim each party
+     * is on. The firm is its organisation id; the name is only what the screens show.
+     */
+    public void engageFirm(String name, String organisationId, List<UUID> partyIds, UUID claimId, LocalDate from) {
+        partyIds.forEach(partyId -> engage(EngagementKind.REPRESENTATIVE, name, organisationId, null, partyId,
+                                           claimId, from, null));
     }
 
-    public UUID agent(AgentKind kind, String name, String organisationId, String idamId) {
-        AgentEntity agent = AgentEntity.builder()
+    /** Engages one person or firm for one party. */
+    public EngagementEntity engage(EngagementKind kind, String name, String organisationId, String idamId,
+                                   UUID partyId, UUID claimId, LocalDate from, LocalDate until) {
+        EngagementEntity engagement = EngagementEntity.builder()
             .id(UUID.randomUUID()).caseReference(graph.caseReference())
-            .kind(kind).name(name).organisationId(organisationId).idamId(idamId).build();
-        graph.agents().add(agent);
-        return agent.getId();
-    }
-
-    /** Engages an agent for one party, on one claim or, when the claim is null, on every claim the party is on. */
-    public void engageForParty(UUID agentId, UUID partyId, UUID claimId, LocalDate from, LocalDate until) {
-        graph.engagements().add(AgentEngagementEntity.builder()
-            .id(UUID.randomUUID()).caseReference(graph.caseReference())
-            .agentId(agentId).partyId(partyId).claimId(claimId).startsOn(from).endsOn(until).build());
-    }
-
-    public void engageForGroup(UUID agentId, UUID groupId, UUID claimId, LocalDate from) {
-        graph.engagements().add(AgentEngagementEntity.builder()
-            .id(UUID.randomUUID()).caseReference(graph.caseReference())
-            .agentId(agentId).partyGroupId(groupId).claimId(claimId).startsOn(from).build());
+            .kind(kind).name(name).organisationId(organisationId).idamId(idamId)
+            .partyId(partyId).claimId(claimId).startsOn(from).endsOn(until).build();
+        graph.engagements().add(engagement);
+        return engagement;
     }
 
     private UUID party(PartyKind kind, String name, String idamId, LegacySlot slot, Map<String, Object> details) {

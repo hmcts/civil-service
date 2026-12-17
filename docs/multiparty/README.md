@@ -15,11 +15,19 @@ The code is in `src/main/java/uk/gov/hmcts/reform/civil/multiparty`.
 | CFTD-113 Citizen slice | The same page for an unrepresented defendant among twenty | [screens.md](screens.md) |
 | CFTD-116 Divergent 1v2 response | Two defendants answer differently and the case stays online; the existing defendant response event moves the lines | [screens.md](screens.md), below |
 
+[claimant-divergence.md](claimant-divergence.md) compares this PoC with the other CFTD-109 branch on the one
+point where they differ, what happens when claimants on a claim diverge, and sets out what the rules say.
+
 ## Running it
 
 Unit tests need nothing: `./gradlew test --tests '*multiparty*'`.
 
 Integration tests start their own database: `./gradlew integration --tests '*Multiparty*'`.
+
+The PoC's own events (`ext:actOnClaim`, `ext:reviewClaims`) and its JSON endpoints under `/multiparty` exist only
+with `multiparty.enabled=true`. `POST /multiparty/cases/{ref}/lines/{id}/actions` writes the tables directly, outside
+a CCD event (no case lock, no history entry, no CCD state change); it is there for the demo page and the tests.
+Anything a user does from Manage Cases goes through an `ext:` event.
 
 The screens are served at `/testing-support/multiparty` when the service runs with `testing.support.enabled=true`
 and `multiparty.demo.enabled=true`. Press "Reset the seed cases" first. The page lets you choose who to be, so it

@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A litigant on a case. Solicitors, witnesses and experts are not parties; see {@link AgentEntity}.
+ * A litigant on a case. Solicitors, witnesses and experts are not parties; see {@link EngagementEntity}.
  */
 @Data
 @Builder

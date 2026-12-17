@@ -1,15 +1,14 @@
 package uk.gov.hmcts.reform.civil.multiparty.graph;
 
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEngagementEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEntity;
+import java.time.LocalDate;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.Capacity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineClaimantEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimPartyEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.PartyGroupEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.PartyGroupMemberEntity;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -32,10 +31,7 @@ public record CaseGraph(
     List<ClaimPartyEntity> claimParties,
     List<ClaimLineEntity> lines,
     List<ClaimLineClaimantEntity> lineClaimants,
-    List<PartyGroupEntity> groups,
-    List<PartyGroupMemberEntity> groupMembers,
-    List<AgentEntity> agents,
-    List<AgentEngagementEntity> engagements
+    List<EngagementEntity> engagements
 ) {
 
     public boolean isEmpty() {
@@ -95,27 +91,17 @@ public record CaseGraph(
         return ids;
     }
 
-    /** The parties in a group, including those in the groups inside it. */
-    public Set<UUID> membersOf(UUID groupId) {
-        Set<UUID> members = new HashSet<>();
-        collectMembers(groupId, members, new HashSet<>());
-        return members;
+    /** The names of those representing a party on a claim on this day. */
+    public List<String> representativesOf(UUID partyId, UUID claimId, LocalDate day) {
+        return engagements.stream()
+            .filter(e -> e.getKind() == EngagementKind.REPRESENTATIVE)
+            .filter(e -> e.currentOn(day) && e.covers(partyId, claimId))
+            .map(e -> e.getName() == null ? e.getOrganisationId() : e.getName())
+            .distinct().sorted().toList();
     }
 
     public Map<UUID, PartyEntity> partiesById() {
         return parties.stream().collect(Collectors.toMap(PartyEntity::getId, Function.identity()));
-    }
-
-    private void collectMembers(UUID groupId, Set<UUID> members, Set<UUID> seen) {
-        if (!seen.add(groupId)) {
-            return;
-        }
-        groupMembers.stream()
-            .filter(m -> m.getGroupId().equals(groupId))
-            .forEach(m -> members.add(m.getPartyId()));
-        groups.stream()
-            .filter(g -> groupId.equals(g.getParentGroupId()))
-            .forEach(g -> collectMembers(g.getId(), members, seen));
     }
 
     private UUID partyIdOf(UUID claimPartyId) {

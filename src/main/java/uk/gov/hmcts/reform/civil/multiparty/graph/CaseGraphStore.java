@@ -1,18 +1,15 @@
 package uk.gov.hmcts.reform.civil.multiparty.graph;
 
+import uk.gov.hmcts.reform.civil.multiparty.repository.EngagementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import uk.gov.hmcts.reform.civil.multiparty.repository.AgentEngagementRepository;
-import uk.gov.hmcts.reform.civil.multiparty.repository.AgentRepository;
 import uk.gov.hmcts.reform.civil.multiparty.repository.ClaimLineClaimantRepository;
 import uk.gov.hmcts.reform.civil.multiparty.repository.ClaimLineRepository;
 import uk.gov.hmcts.reform.civil.multiparty.repository.ClaimPartyRepository;
 import uk.gov.hmcts.reform.civil.multiparty.repository.ClaimRepository;
-import uk.gov.hmcts.reform.civil.multiparty.repository.PartyGroupMemberRepository;
-import uk.gov.hmcts.reform.civil.multiparty.repository.PartyGroupRepository;
 import uk.gov.hmcts.reform.civil.multiparty.repository.PartyRepository;
 
 import java.util.List;
@@ -32,10 +29,7 @@ public class CaseGraphStore {
     private final ClaimPartyRepository claimParties;
     private final ClaimLineRepository lines;
     private final ClaimLineClaimantRepository lineClaimants;
-    private final PartyGroupRepository groups;
-    private final PartyGroupMemberRepository groupMembers;
-    private final AgentRepository agents;
-    private final AgentEngagementRepository engagements;
+    private final EngagementRepository engagements;
     private final JdbcTemplate jdbc;
 
     @Transactional
@@ -45,9 +39,6 @@ public class CaseGraphStore {
         claimParties.saveAllAndFlush(graph.claimParties());
         lines.saveAllAndFlush(graph.lines());
         lineClaimants.saveAllAndFlush(graph.lineClaimants());
-        groups.saveAllAndFlush(graph.groups());
-        groupMembers.saveAllAndFlush(graph.groupMembers());
-        agents.saveAllAndFlush(graph.agents());
         engagements.saveAllAndFlush(graph.engagements());
     }
 
@@ -55,8 +46,7 @@ public class CaseGraphStore {
      * other go together. */
     @Transactional
     public void delete(long caseReference) {
-        for (String table : List.of("agent_engagement", "agent", "party_group_member", "party_group",
-                                    "claim_line_claimant", "claim_line", "claim_party", "claim", "party")) {
+        for (String table : List.of("engagement", "claim_line_claimant", "claim_line", "claim_party", "claim", "party")) {
             jdbc.update("delete from multiparty." + table + " where case_reference = ?", caseReference);
         }
     }

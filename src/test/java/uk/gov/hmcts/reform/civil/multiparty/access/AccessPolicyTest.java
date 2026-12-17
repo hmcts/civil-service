@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.civil.multiparty.access;
 
 import org.junit.jupiter.api.Test;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.Capacity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
@@ -89,7 +89,7 @@ class AccessPolicyTest {
     }
 
     @Test
-    void oneFirmActsForFiftyClaimantsThroughAGroup() {
+    void oneFirmActsForFiftyClaimantsWithAnEngagementEach() {
         CaseGraph graph = SeedCases.manyClaimants(1L, 50, ISSUED).graph();
         AccessPolicy groupFirm = policy(graph, CaseUser.professional("u-g", SeedCases.GROUP_FIRM));
         ClaimLineEntity line = graph.lines().getFirst();
@@ -136,7 +136,7 @@ class AccessPolicyTest {
     @Test
     void witnessesAndExpertsHaveNoAccess() {
         CaseGraph graph = SeedCases.constructionChain(1L, ISSUED).graph();
-        assertThat(graph.agents()).anyMatch(a -> a.getKind() == AgentKind.EXPERT);
+        assertThat(graph.engagements()).anyMatch(e -> e.getKind() == EngagementKind.EXPERT);
 
         assertThat(policy(graph, CaseUser.person("idam-expert")).hasAccess()).isFalse();
     }
@@ -149,8 +149,8 @@ class AccessPolicyTest {
         graph.engagements().stream()
             .filter(e -> defendant.equals(e.getPartyId()))
             .forEach(e -> e.setEndsOn(LocalDate.of(2026, 2, 1)));
-        UUID newFirm = seed.agent(AgentKind.REPRESENTATIVE, "Defence B LLP", SeedCases.DEFENDANT_FIRM_B, null);
-        seed.engageForParty(newFirm, defendant, null, LocalDate.of(2026, 2, 1), null);
+        seed.engage(EngagementKind.REPRESENTATIVE, "Defence B LLP", SeedCases.DEFENDANT_FIRM_B, null, defendant,
+                    null, LocalDate.of(2026, 2, 1), null);
 
         assertThat(policy(graph, CaseUser.professional("u-a", SeedCases.DEFENDANT_FIRM_A)).hasAccess()).isFalse();
         assertThat(policy(graph, CaseUser.professional("u-b", SeedCases.DEFENDANT_FIRM_B))

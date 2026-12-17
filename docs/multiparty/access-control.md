@@ -12,7 +12,7 @@ no other path to the tables for a user.
 | The user is | Matched by | Acts for |
 |---|---|---|
 | A party in person | `party.idam_id` | That party, on every claim they are on |
-| A representative or litigation friend | `agent.organisation_id` or `agent.idam_id` | The parties, or group members, of each current engagement, on that engagement's claim or on all claims |
+| A representative or litigation friend | `engagement.organisation_id` (the user's organisation, from reference data) or `engagement.idam_id` | The party of each current engagement, on that engagement's claim or on all claims |
 | A witness or expert | — | Nobody. Recorded, no access |
 | Court staff or a judge | IDAM role | Sees everything; takes court steps only |
 
@@ -37,7 +37,7 @@ claims on the case, although CPR 20.12 gives a new additional-claim defendant th
 
 `AccessPolicyTest` (9) and `MultipartyCaseIntegrationTest`: two defence firms on one case see different detail and
 neither can respond for the other's client; the claimant firm acts on every line; an unrepresented defendant among
-twenty sees one line in full; one firm acts for fifty claimants through a group; an engagement limited to two
+twenty sees one line in full; one firm acts for fifty claimants with an engagement for each; an engagement limited to two
 claims gives nothing on the third; an expert has no access; an ended engagement gives none and the new firm takes
 over.
 

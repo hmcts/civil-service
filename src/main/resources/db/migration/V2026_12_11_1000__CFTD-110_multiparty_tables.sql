@@ -43,6 +43,11 @@ CREATE TABLE multiparty.claim
   summary         VARCHAR(500),
   amount          NUMERIC(14, 2),
   issued_on       DATE,
+  -- Whether the claimants hold the claim together (they decide together) or each has their own claim issued on the
+  -- same form (some may be dealt with apart from the rest, which splits a line). Has no meaning with one claimant.
+  jointly_held    BOOLEAN     NOT NULL DEFAULT TRUE,
+  -- The claim's state follows its lines, so two people acting on different lines both recompute it.
+  version         INT         NOT NULL DEFAULT 0,
   created_at      TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_claim_id_case UNIQUE (id, case_reference),
   CONSTRAINT uq_claim_sequence UNIQUE (case_reference, sequence),
@@ -113,50 +118,28 @@ CREATE TABLE multiparty.claim_line_claimant
 );
 CREATE INDEX idx_line_claimant_case ON multiparty.claim_line_claimant (case_reference);
 
--- A named set of parties, used to say who someone acts for. A group has no progress of its own.
-CREATE TABLE multiparty.party_group
+-- Someone who acts for or supports one party without being a party: a representative, a litigation friend, a
+-- witness or an expert. One row per party, so a firm acting for fifty parties has fifty rows. The firm is named by its
+-- organisation id, as in an OrganisationPolicy, and a person by their IDAM id; there is no table of agents or of
+-- groups. A null claim means every claim the party is on. Only representatives and litigation friends give access.
+CREATE TABLE multiparty.engagement
 (
-  id              UUID         NOT NULL PRIMARY KEY,
-  case_reference  BIGINT       NOT NULL,
-  label           VARCHAR(200) NOT NULL,
-  parent_group_id UUID REFERENCES multiparty.party_group (id)
-);
-CREATE INDEX idx_party_group_case ON multiparty.party_group (case_reference);
-
-CREATE TABLE multiparty.party_group_member
-(
-  id             UUID   NOT NULL PRIMARY KEY,
-  case_reference BIGINT NOT NULL,
-  group_id       UUID   NOT NULL REFERENCES multiparty.party_group (id) ON DELETE CASCADE,
-  party_id       UUID   NOT NULL REFERENCES multiparty.party (id),
-  CONSTRAINT uq_group_member UNIQUE (group_id, party_id)
-);
-CREATE INDEX idx_party_group_member_case ON multiparty.party_group_member (case_reference);
-
--- Someone who acts for or supports parties without being a party. Only representatives can use the service.
-CREATE TABLE multiparty.agent
-(
-  id              UUID         NOT NULL PRIMARY KEY,
-  case_reference  BIGINT       NOT NULL,
-  kind            VARCHAR(20)  NOT NULL,
-  name            VARCHAR(500) NOT NULL,
+  id              UUID        NOT NULL PRIMARY KEY,
+  case_reference  BIGINT      NOT NULL,
+  party_id        UUID        NOT NULL,
+  claim_id        UUID,
+  kind            VARCHAR(20) NOT NULL,
   organisation_id VARCHAR(64),
-  idam_id         VARCHAR(64)
+  idam_id         VARCHAR(64),
+  name            VARCHAR(500),
+  starts_on       DATE        NOT NULL,
+  ends_on         DATE,
+  CONSTRAINT fk_engagement_party FOREIGN KEY (party_id, case_reference)
+    REFERENCES multiparty.party (id, case_reference),
+  CONSTRAINT fk_engagement_claim FOREIGN KEY (claim_id, case_reference)
+    REFERENCES multiparty.claim (id, case_reference),
+  CONSTRAINT ck_engagement_who CHECK (organisation_id IS NOT NULL OR idam_id IS NOT NULL OR name IS NOT NULL)
 );
-CREATE INDEX idx_agent_case ON multiparty.agent (case_reference);
-CREATE INDEX idx_agent_organisation ON multiparty.agent (organisation_id) WHERE organisation_id IS NOT NULL;
-
--- Who an agent acts for, on which claim, and for how long. A null claim means every claim the party is on.
-CREATE TABLE multiparty.agent_engagement
-(
-  id             UUID   NOT NULL PRIMARY KEY,
-  case_reference BIGINT NOT NULL,
-  agent_id       UUID   NOT NULL REFERENCES multiparty.agent (id) ON DELETE CASCADE,
-  party_id       UUID REFERENCES multiparty.party (id),
-  party_group_id UUID REFERENCES multiparty.party_group (id),
-  claim_id       UUID REFERENCES multiparty.claim (id),
-  starts_on      DATE   NOT NULL,
-  ends_on        DATE,
-  CONSTRAINT ck_engagement_target CHECK ((party_id IS NULL) <> (party_group_id IS NULL))
-);
-CREATE INDEX idx_agent_engagement_case ON multiparty.agent_engagement (case_reference);
+CREATE INDEX idx_engagement_case ON multiparty.engagement (case_reference);
+CREATE INDEX idx_engagement_organisation ON multiparty.engagement (organisation_id) WHERE organisation_id IS NOT NULL;
+CREATE INDEX idx_engagement_idam ON multiparty.engagement (idam_id) WHERE idam_id IS NOT NULL;

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.civil.multiparty.bridge;
 
+import java.time.LocalDate;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,7 +66,7 @@ public class MultipartyCaseEventHook implements CaseEventHook {
             graph = LegacyBackfill.convert(event.caseReference(), (String) row.get("state"), unanswered(stored))
                 .graph();
         } else {
-            LegacySlotSync.copy(graph, stored);
+            LegacySlotSync.copy(graph, stored, LocalDate.now());
         }
         List<String> done = LegacyEventReplay.apply(graph, event.eventId(), stored);
         store.save(graph);

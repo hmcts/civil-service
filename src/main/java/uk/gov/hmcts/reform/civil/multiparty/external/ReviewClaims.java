@@ -33,7 +33,7 @@ import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.CASE_TYPE;
  */
 @Component
 @Profile("!contract-test")
-@ConditionalOnProperty(name = "civil.decentralised.enabled", havingValue = "true")
+@ConditionalOnProperty(name = {"civil.decentralised.enabled", "multiparty.enabled"}, havingValue = "true")
 @RequiredArgsConstructor
 public class ReviewClaims implements CCDConfig<Map<String, Object>, CaseState, PlaceholderRole> {
 

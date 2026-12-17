@@ -33,7 +33,7 @@ curl -sf -X POST "http://localhost:4000/testing-support/multiparty/seed/$REF?sha
 curl -sf -X POST http://localhost:5062/testing-support/accounts -H 'Content-Type: application/json' -d '{"email":"judge.multiparty@example.com","forename":"Jo","surname":"Judge","password":"password","roles":[{"code":"caseworker"},{"code":"caseworker-civil"},{"code":"caseworker-civil-judge"}]}' >/dev/null
 # Wiremock's PRD gives every user the same organisation, so that organisation stands for one seed firm per case.
 FIRM=${2:-ORG-CLAIMANT}
-$PG -d cmc -c "update multiparty.agent set organisation_id = 'Q1KOKP2' where organisation_id = '$FIRM' and id in (select agent_id from multiparty.agent_engagement where case_reference = $REF)"
+$PG -d cmc -c "update multiparty.engagement set organisation_id = 'Q1KOKP2' where organisation_id = '$FIRM' and case_reference = $REF"
 
 token() {
   curl -sf -X POST http://localhost:5062/o/token -d grant_type=password --data-urlencode "username=$1" -d password=password \

@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.civil.multiparty.bridge;
 
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
+import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementEntity;
+import java.util.UUID;
+import java.time.LocalDate;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LegacySlot;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyEntity;
@@ -24,9 +28,13 @@ public final class LegacySlotSync {
     private LegacySlotSync() {
     }
 
-    /** Copies each party's details, and each defendant's dates, from the stored case to the tables. */
+    /**
+     * Copies each party's details and representative, and each defendant's dates, from the stored case to the
+     * tables.
+     */
     @SuppressWarnings("unchecked")
-    public static void copy(CaseGraph graph, Map<String, Object> stored) {
+    public static void copy(CaseGraph graph, Map<String, Object> stored, LocalDate today) {
+        representatives(graph, stored, today);
         for (PartyEntity party : graph.parties()) {
             if (party.getLegacySlot() != null
                 && stored.get(LegacyBackfill.field(party.getLegacySlot())) instanceof Map<?, ?> details) {
@@ -47,6 +55,34 @@ public final class LegacySlotSync {
             LocalDateTime acknowledged = dateTime(stored.get(prefix + "AcknowledgeNotificationDate"));
             if (acknowledged != null) {
                 line.setAcknowledgedAt(acknowledged);
+            }
+        }
+    }
+
+    /**
+     * Makes each numbered party's representation match its organisation policy, which is what Notice of Change and
+     * the other existing events write. A change of firm ends the old engagement and starts a new one, so the tables
+     * keep who acted when; engagements for one claim only are not touched, as the numbered model cannot express them.
+     */
+    private static void representatives(CaseGraph graph, Map<String, Object> stored, LocalDate today) {
+        for (PartyEntity party : graph.parties()) {
+            if (party.getLegacySlot() == null) {
+                continue;
+            }
+            String organisation = LegacyBackfill.organisationFor(stored, party.getLegacySlot());
+            List<EngagementEntity> current = graph.engagements().stream()
+                .filter(e -> e.getKind() == EngagementKind.REPRESENTATIVE && e.getClaimId() == null)
+                .filter(e -> e.getPartyId().equals(party.getId()) && e.currentOn(today))
+                .toList();
+            if (current.stream().anyMatch(e -> Objects.equals(e.getOrganisationId(), organisation))) {
+                continue;
+            }
+            current.forEach(e -> e.setEndsOn(today));
+            if (organisation != null) {
+                graph.engagements().add(EngagementEntity.builder()
+                    .id(UUID.randomUUID()).caseReference(graph.caseReference())
+                    .kind(EngagementKind.REPRESENTATIVE).organisationId(organisation)
+                    .partyId(party.getId()).startsOn(today).build());
             }
         }
     }

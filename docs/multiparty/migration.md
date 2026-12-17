@@ -26,7 +26,7 @@ Steps 1 to 3 change nothing a user can see, and each can be undone by ignoring t
 | `CaseAccessCategory` | Claim category |
 | `issueDate`, `totalClaimAmount` | Claim |
 | `respondentNResponseDeadline`, `ResponseDate`, `AcknowledgeNotificationDate`, `ClaimResponseType[ForSpec]` | That defendant's line |
-| `applicant1OrganisationPolicy`, `respondentNOrganisationPolicy`, `respondent2SameLegalRepresentative` | One agent per firm, one engagement per party |
+| `applicant1OrganisationPolicy`, `respondentNOrganisationPolicy`, `respondent2SameLegalRepresentative` | One engagement per represented party, naming the organisation |
 | CCD state | Claim state, and a hold for stayed or offline |
 
 ## Existing events after a case is converted
@@ -36,9 +36,15 @@ tables on read, so without more a change an existing event made would be hidden 
 
 `MultipartyCaseEventHook` closes that gap when `multiparty.record-events.enabled` is on. It is an SDK
 `CaseEventHook`: the runtime runs it for every saved event, in the event's transaction, under the case lock and
-before the event's snapshot. For a case that has rows it copies each party's details and each defendant's response
-deadline and acknowledgement date from the stored case to the tables (`LegacySlotSync.copy`), then takes any new
-response on the defendant's own line.
+before the event's snapshot. For a case that has rows it copies each party's details and representative, and each
+defendant's response deadline and acknowledgement date, from the stored case to the tables (`LegacySlotSync.copy`),
+then takes any new response on the defendant's own line.
+
+A change of solicitor reaches the tables this way. Notice of Change writes the slot's organisation policy; the
+copy ends the party's engagement with the old firm and starts one with the new, so the old firm loses access to the
+service's screens in the same transaction and the tables keep who acted when
+(`LegacyEventReplayTest.changeOfSolicitorEndsOneEngagementAndStartsAnother`). The projection does not write
+organisation policies, so the stored case stays the only source for CCD's own access.
 
 It then compares the numbered fields rebuilt from the tables with the stored case (`LegacySlotSync.differences`) and
 logs any that differ. That comparison is the check to run in shadow, with reads still coming from the stored case,
@@ -52,11 +58,16 @@ before reads are switched to the tables. The PoC switches reads as soon as a cas
   flagged for the counterclaim to be added by hand.
 - **How each defendant's part ended.** A closed case has one state, so both lines get the same outcome.
 - **The step before a stay.** Taken from the response data, not from `preStayState`.
-- **Pair-level answers.** Fields such as `respondent1ClaimResponseTypeToApplicant2` and
-  `applicant1ProceedWithClaimAgainstRespondent1MultiParty1v2` record divergence between pairs. The backfill does
-  not read them yet; it should split lines where they differ.
+- **Pair-level answers, in part.** Where a defendant answered two claimants differently
+  (`respondent1ClaimResponseTypeToApplicant2`, or `claimant1ClaimResponseTypeForSpec` and
+  `claimant2ClaimResponseTypeForSpec` with `defendantSingleResponseToBothClaimants` No), each claimant gets a line of
+  their own with the answer given to them, and the claim is marked as not jointly held. The claimants' own
+  per-defendant choices (`applicant1ProceedWithClaimAgainstRespondent1MultiParty1v2` and the like) are not read:
+  in a 1v2 case each defendant already has a line, and its state comes from the case state.
+- **Whether a claim is jointly held.** Nothing in the case data says. A 2v1 claim is taken as jointly held unless
+  the defendant answered the claimants differently.
 - **Unrepresented parties.** No IDAM id is set, so a citizen would not be matched to their party.
-- **Engagement dates.** All start at issue. Past changes of representative are not reconstructed.
+- **Engagement dates.** All start at issue. Past changes of representative are not reconstructed; changes after conversion are kept.
 
 Not tested against real case data. The three test cases are hand-written, so field coverage across ~1,100 case
 fields is unknown.

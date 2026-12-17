@@ -60,4 +60,17 @@ public class ClaimEntity {
     private LocalDate hearingFeeDueOn;
     @Column(name = "hearing_fee_paid")
     private boolean hearingFeePaid;
+
+    /**
+     * Whether the claimants hold the claim together (one debt owed to them jointly) or each has their own claim that
+     * was issued on the same form (CPR 7.3, 19.1). Jointly held: the claimants move together and a line cannot be
+     * split. Not jointly held: something done for only some of them splits the line. Set at issue.
+     */
+    @Column(name = "jointly_held")
+    @Builder.Default
+    private boolean jointlyHeld = true;
+
+    /** The claim's state follows its lines, so two people acting on different lines of one claim both write it. */
+    @jakarta.persistence.Version
+    private int version;
 }

@@ -1,9 +1,6 @@
 package uk.gov.hmcts.reform.civil.multiparty.view;
 
 import uk.gov.hmcts.reform.civil.multiparty.access.AccessPolicy;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEngagementEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentEntity;
-import uk.gov.hmcts.reform.civil.multiparty.entity.AgentKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LineState;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyEntity;
@@ -64,20 +61,6 @@ public final class CourtOverviewBuilder {
     }
 
     private List<String> representatives(UUID partyId, UUID claimId) {
-        return graph.engagements().stream()
-            .filter(e -> e.getStartsOn() == null || !e.getStartsOn().isAfter(now.toLocalDate()))
-            .filter(e -> e.getEndsOn() == null || e.getEndsOn().isAfter(now.toLocalDate()))
-            .filter(e -> e.getClaimId() == null || e.getClaimId().equals(claimId))
-            .filter(e -> covers(e, partyId))
-            .map(e -> graph.agents().stream().filter(a -> a.getId().equals(e.getAgentId())).findFirst())
-            .flatMap(java.util.Optional::stream)
-            .filter(a -> a.getKind() == AgentKind.REPRESENTATIVE)
-            .map(AgentEntity::getName)
-            .distinct().sorted().toList();
-    }
-
-    private boolean covers(AgentEngagementEntity engagement, UUID partyId) {
-        return partyId.equals(engagement.getPartyId())
-            || engagement.getPartyGroupId() != null && graph.membersOf(engagement.getPartyGroupId()).contains(partyId);
+        return graph.representativesOf(partyId, claimId, now.toLocalDate());
     }
 }
