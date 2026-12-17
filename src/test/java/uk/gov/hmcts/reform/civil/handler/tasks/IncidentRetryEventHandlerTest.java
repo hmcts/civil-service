@@ -88,7 +88,8 @@ class IncidentRetryEventHandlerTest {
         List<Map<String, Object>> instructions;
         instructions = (List<Map<String, Object>>) req.get("instructions");
 
-        return instructions.size() == 1
+        return Boolean.FALSE.equals(req.get("skipIoMappings"))
+            && instructions.size() == 1
             && "startAfterActivity".equals(instructions.get(0).get("type"))
             && "activity1".equals(instructions.get(0).get("activityId"));
     }

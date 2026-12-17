@@ -662,7 +662,7 @@ public class IncidentRetryEventHandler extends BaseExternalTaskHandler {
 
             Map<String, Object> modificationRequest = new HashMap<>();
             modificationRequest.put("skipCustomListeners", true);
-            modificationRequest.put("skipIoMappings", true);
+            modificationRequest.put("skipIoMappings", false);
 
             List<Map<String, Object>> instructions = new ArrayList<>();
             Map<String, Object> startAfterInstruction = new HashMap<>();
