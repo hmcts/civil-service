@@ -135,4 +135,20 @@ describe('1V2 same solicitor GA response wording', () => {
       });
     });
   });
+
+  it('allows CUI respondents to create and update the response wording flags', () => {
+    const authorization = JSON.parse(fs.readFileSync(
+      path.join(definitions, 'AuthorisationCaseField/AuthorisationCaseFieldGAspec-CUI.json'),
+      'utf8'
+    ));
+
+    ['useSameSolicitorResponseWording', 'varyPaymentTermsResponseWording'].forEach(id => {
+      const entry = authorization.find(field => field.CaseFieldID === id);
+      expect(entry, id).to.include({
+        CaseTypeID: 'GENERALAPPLICATION',
+        CRUD: 'CRU'
+      });
+      expect(entry.UserRoles).to.have.members(['citizen-profile', 'cui-admin-profile']);
+    });
+  });
 });
