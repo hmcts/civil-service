@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.bankholidays.WorkingDayIndicator;
 
-import java.time.ZonedDateTime;
+import java.time.LocalDate;
 
 import static java.util.Objects.requireNonNull;
 
@@ -14,27 +14,23 @@ public class SearchDateTimeCalculator {
 
     private final WorkingDayIndicator workingDayIndicator;
 
-    private static final int HOURS_IN_DAY = 24;
-
     /**
-     * Returns a ZonedDateTime that is the given number of working hours before the provided time.
-     * Working hours are counted only on working days (full 24h per working day).
-     * Non-working days (weekends, holidays) are skipped entirely.
+     * Returns the latest request date R such that the {@code workingDays}-th working day after R
+     * is on or before the given run date. Weekends and bank holidays are not working days.
+     *
+     * <p>A request made on calendar day R (at any time of day) is released by the run on the
+     * {@code workingDays}-th working day after R, so every request dated on or before the returned
+     * date is releasable on {@code runDate}.</p>
      */
-    public ZonedDateTime minusWorkingHours(ZonedDateTime dateTime, long hours) {
-        requireNonNull(dateTime);
-        ZonedDateTime result = dateTime;
-        long remainingHours = hours;
+    public LocalDate latestRequestDateReleasableOn(LocalDate runDate, int workingDays) {
+        requireNonNull(runDate);
 
-        while (remainingHours > 0) {
-            if (workingDayIndicator.isWorkingDay(result.toLocalDate())) {
-                long hoursToSubtract = Math.min(remainingHours, HOURS_IN_DAY);
-                result = result.minusHours(hoursToSubtract);
-                remainingHours -= hoursToSubtract;
-            } else {
-                result = result.minusHours(HOURS_IN_DAY);
-            }
+        // 1st working day on or before the run date
+        LocalDate day = workingDayIndicator.getPreviousWorkingDay(runDate);
+        for (int i = 1; i < workingDays; i++) {
+            // next earlier working day
+            day = workingDayIndicator.getPreviousWorkingDay(day.minusDays(1));
         }
-        return result;
+        return day.minusDays(1);
     }
 }
