@@ -1,0 +1,10 @@
+[
+  {
+    "CaseTypeID": "CIVIL",
+    "CaseStateID": "PENDING_CASE_ISSUED",
+    "UserRoles": [
+      "caseworker-civil-solicitor"
+    ],
+    "CRUD": "R"
+  }
+]
