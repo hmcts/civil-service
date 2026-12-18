@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.common.MappableObject;
 import uk.gov.hmcts.reform.civil.model.docmosis.DocmosisDocument;
 import uk.gov.hmcts.reform.civil.model.docmosis.settleanddiscontinue.ClaimSettledDefendantLiPLetter;
+import uk.gov.hmcts.reform.civil.sampledata.AddressBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDocumentBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.PartyBuilder;
@@ -132,5 +133,22 @@ class ClaimSettledDefendantLiPLetterGeneratorTest {
         assertThat(templateData.getAddressLine3()).isEqualTo(address.getAddressLine3());
         assertThat(templateData.getPostTown()).isNotBlank().isEqualTo(address.getPostTown());
         assertThat(templateData.getPostCode()).isEqualTo(address.getPostCode());
+    }
+
+    @Test
+    void shouldNotFailWhenPostTownIsMissing() {
+        Party defendant = new PartyBuilder().soleTrader().build();
+        defendant.setPrimaryAddress(AddressBuilder.defaults().postTown(null).build());
+        CaseData caseData = CaseDataBuilder.builder()
+            .ccdCaseReference(1L)
+            .respondent1(defendant)
+            .legacyCaseReference("100DC001")
+            .build();
+
+        ClaimSettledDefendantLiPLetter templateData = claimSettledDefendantLiPLetterGenerator.getTemplateData(caseData);
+
+        assertThat(templateData.getPostTown()).isNull();
+        assertThat(templateData.getAddressLine1()).isEqualTo(defendant.getPrimaryAddress().getAddressLine1());
+        assertThat(templateData.getPostCode()).isEqualTo(defendant.getPrimaryAddress().getPostCode());
     }
 }
