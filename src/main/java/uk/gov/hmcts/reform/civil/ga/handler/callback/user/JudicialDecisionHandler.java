@@ -874,11 +874,20 @@ public class JudicialDecisionHandler extends CallbackHandler implements GeneralA
                                                      YesOrNo isApplicationUncloaked) {
         if (isApplicationUncloaked != null && isApplicationUncloaked.equals(NO)) {
             dataBuilder.applicationIsUncloakedOnce(YES);
-            assignCaseToResopondentSolHelper.assignCaseToRespondentSolicitor(caseData, caseId);
+            assignRespondents(caseData, dataBuilder, caseId);
             return;
         }
         if (caseData.getIsGaRespondentOneLip() == YES) {
-            assignCaseToResopondentSolHelper.assignCaseToRespondentSolicitor(caseData, caseId);
+            assignRespondents(caseData, dataBuilder, caseId);
+        }
+    }
+
+    private void assignRespondents(GeneralApplicationCaseData caseData,
+                                   GeneralApplicationCaseData dataBuilder,
+                                   String caseId) {
+        if (assignCaseToResopondentSolHelper.assignCaseToRespondentSolicitor(caseData, caseId)) {
+            log.info("GA case {}: respondents were assigned as solicitors, so the respondent is no longer a LiP", caseId);
+            dataBuilder.isGaRespondentOneLip(NO);
         }
     }
 

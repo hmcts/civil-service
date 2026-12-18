@@ -86,7 +86,11 @@ jobs:
                       author {
                         login
                       }
-                      labels(first: 20) {
+                      labels(first: 100) {
+                        pageInfo {
+                          hasNextPage
+                          endCursor
+                        }
                         nodes {
                           name
                         }
@@ -113,6 +117,7 @@ jobs:
               }`;
 
             const renovateLogins = new Set(['renovate', 'renovate[bot]', 'renovate-bot']);
+            const suppressedLabel = 'slack-renovate-alert-off';
             const cutoff = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000);
             const prs = [];
 
@@ -129,54 +134,97 @@ jobs:
                 const page = result.repository.pullRequests;
                 prs.push(...page.nodes.map(pr => ({
                   ...pr,
-                  repository: repository.fullName
+                  repository: repository.fullName,
+                  repositoryOwner: repository.owner,
+                  repositoryName: repository.name
                 })));
                 hasNextPage = page.pageInfo.hasNextPage;
                 cursor = page.pageInfo.endCursor;
               }
             }
 
-            const stalled = prs
+            const candidates = prs
               .filter(pr => renovateLogins.has(pr.author?.login))
-              .filter(pr => new Date(pr.createdAt) <= cutoff)
-              .map(pr => {
-                const failed = [];
-                const pending = [];
-                for (const check of pr.statusCheckRollup?.contexts?.nodes || []) {
-                  if (check.__typename === 'CheckRun') {
-                    if (['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED'].includes(check.conclusion)) {
-                      failed.push(check.name);
-                    } else if (check.status !== 'COMPLETED') {
-                      pending.push(check.name);
+              .filter(pr => new Date(pr.createdAt) <= cutoff);
+
+            const hasSuppressedLabel = async pr => {
+              const labelsQuery = `
+                query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                  repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                      labels(first: 100, after: $cursor) {
+                        pageInfo {
+                          hasNextPage
+                          endCursor
+                        }
+                        nodes {
+                          name
+                        }
+                      }
                     }
                   }
-                  if (check.__typename === 'StatusContext') {
-                    if (['FAILURE', 'ERROR'].includes(check.state)) {
-                      failed.push(check.context);
-                    } else if (check.state === 'PENDING') {
-                      pending.push(check.context);
-                    }
+                }`;
+              if (pr.labels.nodes.some(label => label.name === suppressedLabel)) return true;
+              let cursor = pr.labels.pageInfo.endCursor;
+              let hasNextPage = pr.labels.pageInfo.hasNextPage;
+
+              while (hasNextPage) {
+                const result = await github.graphql(labelsQuery, {
+                  owner: pr.repositoryOwner,
+                  repo: pr.repositoryName,
+                  number: pr.number,
+                  cursor
+                });
+                const pullRequest = result.repository?.pullRequest;
+                if (!pullRequest) return true;
+                if (pullRequest.labels.nodes.some(label => label.name === suppressedLabel)) return true;
+                hasNextPage = pullRequest.labels.pageInfo.hasNextPage;
+                cursor = pullRequest.labels.pageInfo.endCursor;
+              }
+              return false;
+            };
+
+            const stalled = [];
+            for (const pr of candidates) {
+              if (await hasSuppressedLabel(pr)) continue;
+
+              const failed = [];
+              const pending = [];
+              for (const check of pr.statusCheckRollup?.contexts?.nodes || []) {
+                if (check.__typename === 'CheckRun') {
+                  if (['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED'].includes(check.conclusion)) {
+                    failed.push(check.name);
+                  } else if (check.status !== 'COMPLETED') {
+                    pending.push(check.name);
                   }
                 }
+                if (check.__typename === 'StatusContext') {
+                  if (['FAILURE', 'ERROR'].includes(check.state)) {
+                    failed.push(check.context);
+                  } else if (check.state === 'PENDING') {
+                    pending.push(check.context);
+                  }
+                }
+              }
 
-                const ageDays = Math.floor((Date.now() - new Date(pr.createdAt).getTime()) / (24 * 60 * 60 * 1000));
-                const blockers = [];
-                if (pr.isDraft) blockers.push('draft');
-                if (pr.reviewDecision && pr.reviewDecision !== 'APPROVED') blockers.push(pr.reviewDecision.toLowerCase().replace(/_/g, ' '));
-                if (pr.mergeStateStatus) blockers.push(`merge state ${pr.mergeStateStatus.toLowerCase()}`);
-                if (failed.length) blockers.push(`failed: ${failed.slice(0, 3).join(', ')}`);
-                if (pending.length) blockers.push(`pending: ${pending.slice(0, 3).join(', ')}`);
+              const ageDays = Math.floor((Date.now() - new Date(pr.createdAt).getTime()) / (24 * 60 * 60 * 1000));
+              const blockers = [];
+              if (pr.isDraft) blockers.push('draft');
+              if (pr.reviewDecision && pr.reviewDecision !== 'APPROVED') blockers.push(pr.reviewDecision.toLowerCase().replace(/_/g, ' '));
+              if (pr.mergeStateStatus) blockers.push(`merge state ${pr.mergeStateStatus.toLowerCase()}`);
+              if (failed.length) blockers.push(`failed: ${failed.slice(0, 3).join(', ')}`);
+              if (pending.length) blockers.push(`pending: ${pending.slice(0, 3).join(', ')}`);
 
-                return {
-                  number: pr.number,
-                  repository: pr.repository,
-                  title: pr.title,
-                  url: pr.url,
-                  ageDays,
-                  updatedAt: pr.updatedAt,
-                  blockers: blockers.length ? blockers.join('; ') : 'no blocker reported by GitHub'
-                };
+              stalled.push({
+                number: pr.number,
+                repository: pr.repository,
+                title: pr.title,
+                url: pr.url,
+                ageDays,
+                updatedAt: pr.updatedAt,
+                blockers: blockers.length ? blockers.join('; ') : 'no blocker reported by GitHub'
               });
+            }
 
             const hasStalledQueue = stalled.length >= threshold;
             const summaryLines = [

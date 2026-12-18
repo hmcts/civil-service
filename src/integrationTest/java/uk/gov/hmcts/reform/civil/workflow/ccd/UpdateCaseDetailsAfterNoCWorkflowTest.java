@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.workflow.WorkflowIntegrationTest;
 import uk.gov.hmcts.reform.civil.workflow.ccd.fixture.UpdateCaseDetailsAfterNoCFixtures;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -95,6 +97,8 @@ class UpdateCaseDetailsAfterNoCWorkflowTest extends WorkflowIntegrationTest {
     @Test
     void shouldUnassignLipDefendantRole() throws Exception {
         CaseData fixture = UpdateCaseDetailsAfterNoCFixtures.lipDefendantGainingSolicitor();
+        when(coreCaseUserService.getUserIdsWithCaseRoles(fixture.getCcdCaseReference().toString(), CaseRole.DEFENDANT))
+            .thenReturn(List.of("def-user-id"));
 
         startWorkflow(fixture)
             .eventId(CaseEvent.UPDATE_CASE_DETAILS_AFTER_NOC)
@@ -113,6 +117,8 @@ class UpdateCaseDetailsAfterNoCWorkflowTest extends WorkflowIntegrationTest {
     @Test
     void shouldUnassignLipClaimantRoleAndSetRepresented() throws Exception {
         CaseData fixture = UpdateCaseDetailsAfterNoCFixtures.lipClaimantGainingSolicitor();
+        when(coreCaseUserService.getUserIdsWithCaseRoles(fixture.getCcdCaseReference().toString(), CaseRole.CLAIMANT))
+            .thenReturn(List.of("claimant-user-id"));
 
         startWorkflow(fixture)
             .eventId(CaseEvent.UPDATE_CASE_DETAILS_AFTER_NOC)
