@@ -2,12 +2,15 @@ package uk.gov.hmcts.reform.civil.ga.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.reform.civil.enums.dq.GAHearingDuration;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAJudgesHearingListGAspec;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationCaseDataBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.reform.civil.ga.service.JudicialTimeEstimateHelper.WHOLE_NUMBER_TIME_ESTIMATE_ERROR;
 
 public class JudicialTimeEstimateHelperTest {
 
@@ -161,5 +164,48 @@ public class JudicialTimeEstimateHelperTest {
         String timeEstimate = timeEstimateHelper.getEstimatedHearingLength(caseData);
 
         assertThat(timeEstimate).isEqualTo("0 minutes");
+    }
+
+    private static GAJudgesHearingListGAspec otherEstimate(String days, String hours, String minutes) {
+        return new GAJudgesHearingListGAspec()
+            .setJudicialTimeEstimate(GAHearingDuration.OTHER)
+            .setJudicialTimeEstimateDays(days)
+            .setJudicialTimeEstimateHours(hours)
+            .setJudicialTimeEstimateMinutes(minutes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "-1", "1,5", "one"})
+    void whenAnyCustomPartIsNotAWholeNumber_ShouldReturnError(String hours) {
+        assertThat(timeEstimateHelper.validateCustomEstimate(otherEstimate(null, hours, "30")))
+            .containsExactly(WHOLE_NUMBER_TIME_ESTIMATE_ERROR);
+        assertThat(timeEstimateHelper.validateCustomEstimate(otherEstimate(hours, null, null)))
+            .containsExactly(WHOLE_NUMBER_TIME_ESTIMATE_ERROR);
+        assertThat(timeEstimateHelper.validateCustomEstimate(otherEstimate(null, null, hours)))
+            .containsExactly(WHOLE_NUMBER_TIME_ESTIMATE_ERROR);
+    }
+
+    @Test
+    void whenCustomPartsAreWholeNumbersOrBlank_ShouldReturnNoError() {
+        assertThat(timeEstimateHelper.validateCustomEstimate(otherEstimate("2", "", " 30 "))).isEmpty();
+        assertThat(timeEstimateHelper.validateCustomEstimate(otherEstimate(null, "0", null))).isEmpty();
+    }
+
+    @Test
+    void whenEstimateIsNotOther_ShouldNotCheckCustomParts() {
+        GAJudgesHearingListGAspec listForHearing = otherEstimate(null, "1.5", null)
+            .setJudicialTimeEstimate(GAHearingDuration.HOUR_1);
+
+        assertThat(timeEstimateHelper.validateCustomEstimate(listForHearing)).isEmpty();
+        assertThat(timeEstimateHelper.validateCustomEstimate(null)).isEmpty();
+    }
+
+    @Test
+    void whenCustomPartHasSurroundingSpaces_ShouldGetHearingEstimateText() {
+        GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder().build().copy()
+            .judicialListForHearing(otherEstimate(null, " 1 ", "30"))
+            .build();
+
+        assertThat(timeEstimateHelper.getEstimatedHearingLength(caseData)).isEqualTo("1 hour and 30 minutes");
     }
 }
