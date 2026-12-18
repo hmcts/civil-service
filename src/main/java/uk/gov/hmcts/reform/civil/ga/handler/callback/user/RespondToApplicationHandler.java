@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.civil.ga.enums.GADebtorPaymentPlanGAspec;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.ga.utils.HearingDurationNormaliser;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.helpers.DateFormatHelper;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
@@ -248,6 +249,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
                            hearingDetails.getUnavailableTrialRequiredYesOrNo(),
                            hearingDetails.getGeneralAppUnavailableDates()
         );
+        errors.addAll(HearingDurationNormaliser.validateWholeNumbers(hearingDetails));
         return errors;
     }
 
