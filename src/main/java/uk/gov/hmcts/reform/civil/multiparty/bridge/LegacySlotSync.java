@@ -4,6 +4,8 @@ import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementEntity;
 import java.util.UUID;
 import java.time.LocalDate;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LegacySlot;
 import uk.gov.hmcts.reform.civil.multiparty.entity.PartyEntity;
@@ -42,9 +44,15 @@ public final class LegacySlotSync {
                 party.setName(LegacyBackfill.name((Map<String, Object>) details));
             }
         }
+        // The numbered dates belong to the defendants on the original claim. A claimant in a numbered slot can be the
+        // defendant to a counterclaim, and applicant1ResponseDeadline is the claimant's time to answer the defence,
+        // not their time to answer the counterclaim.
+        UUID original = graph.claimsInOrder().stream()
+            .filter(c -> c.getKind() == ClaimKind.ORIGINAL).map(ClaimEntity::getId).findFirst().orElse(null);
         for (ClaimLineEntity line : graph.lines()) {
             LegacySlot slot = graph.party(graph.defendantPartyId(line)).orElseThrow().getLegacySlot();
-            if (slot == null) {
+            if (slot != LegacySlot.RESPONDENT1 && slot != LegacySlot.RESPONDENT2
+                || !line.getClaimId().equals(original)) {
                 continue;
             }
             String prefix = LegacyBackfill.field(slot);

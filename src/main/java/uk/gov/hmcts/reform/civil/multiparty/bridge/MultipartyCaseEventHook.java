@@ -41,7 +41,16 @@ import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.CASE_TYPE;
 public class MultipartyCaseEventHook implements CaseEventHook {
 
     private static final List<String> RESPONSE_FIELDS = List.of(
-        "ResponseDate", "ClaimResponseType", "ClaimResponseTypeForSpec");
+        "ResponseDate", "ClaimResponseType", "ClaimResponseTypeForSpec", "ClaimResponseTypeToApplicant2");
+    /** A 2v1 defendant's answer to each claimant, when it answered them apart. */
+    private static final List<String> PER_CLAIMANT_RESPONSE_FIELDS = List.of(
+        "claimant1ClaimResponseTypeForSpec", "claimant2ClaimResponseTypeForSpec");
+    /**
+     * Events whose submit handler writes the tables itself and leaves the case data as it was. Copying the numbered
+     * fields after one of them would put back the values the action has just changed, such as a response deadline
+     * after an agreed extension, because the stored case still holds the values from before.
+     */
+    private static final String SERVICE_OWNED_EVENT_PREFIX = "ext:";
 
     private final CaseGraphLoader loader;
     private final CaseGraphStore store;
@@ -50,7 +59,7 @@ public class MultipartyCaseEventHook implements CaseEventHook {
 
     @Override
     public void afterCaseEvent(CaseEventContext event) {
-        if (!CASE_TYPE.equals(event.caseType())) {
+        if (!CASE_TYPE.equals(event.caseType()) || event.eventId().startsWith(SERVICE_OWNED_EVENT_PREFIX)) {
             return;
         }
         CaseGraph graph = loader.load(event.caseReference());
@@ -65,6 +74,8 @@ public class MultipartyCaseEventHook implements CaseEventHook {
             // Converted as the case stood before anyone responded, so each response is then taken on its own line.
             graph = LegacyBackfill.convert(event.caseReference(), (String) row.get("state"), unanswered(stored))
                 .graph();
+            // A defendant who answered two claimants differently gets a line for each before either answer is taken.
+            LegacyBackfill.separateClaimantsAnsweredDifferently(graph, stored);
         } else {
             LegacySlotSync.copy(graph, stored, LocalDate.now());
         }
@@ -81,6 +92,7 @@ public class MultipartyCaseEventHook implements CaseEventHook {
         for (String slot : List.of("respondent1", "respondent2")) {
             RESPONSE_FIELDS.forEach(field -> copy.remove(slot + field));
         }
+        PER_CLAIMANT_RESPONSE_FIELDS.forEach(copy::remove);
         return copy;
     }
 

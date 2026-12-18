@@ -9,6 +9,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimCategory;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimLineEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LegacySlot;
 import uk.gov.hmcts.reform.civil.multiparty.entity.LineState;
@@ -24,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -155,6 +159,27 @@ class LegacyEventReplayTest {
         int rows = graph.engagements().size();
         LegacySlotSync.copy(graph, stored, changed.plusDays(1));
         assertThat(graph.engagements()).hasSize(rows);
+    }
+
+    @Test
+    void claimantsDeadlineToAnswerTheDefenceIsNotCopiedOntoTheirCounterclaim() {
+        Map<String, Object> stored = data(ONE_V_TWO_SERVED);
+        CaseGraph graph = LegacyBackfill.convert(1L, "AWAITING_RESPONDENT_ACKNOWLEDGEMENT", stored).graph();
+        CaseLedger ledger = new CaseLedger(graph);
+        UUID claimant = graph.parties().stream()
+            .filter(p -> p.getLegacySlot() == LegacySlot.APPLICANT1).findFirst().orElseThrow().getId();
+        UUID firstDefendant = graph.defendantPartyId(line(graph, LegacySlot.RESPONDENT1));
+        ClaimEntity counterclaim = ledger.addClaim(
+            ClaimKind.COUNTERCLAIM, ClaimCategory.SPEC, graph.claims().getFirst().getId(), "Unpaid invoice",
+            null, List.of(firstDefendant), List.of(claimant));
+        LocalDateTime issued = LocalDateTime.of(2026, 1, 20, 10, 0);
+        ledger.issue(counterclaim.getId(), issued);
+        ClaimLineEntity counterclaimLine = graph.lines(counterclaim.getId()).getFirst();
+
+        stored.put("applicant1ResponseDeadline", "2026-03-01T16:00:00");
+        LegacySlotSync.copy(graph, stored, LocalDate.of(2026, 1, 21));
+
+        assertThat(counterclaimLine.getResponseDeadline()).isEqualTo(issued.plusDays(28));
     }
 
     private static ClaimLineEntity line(CaseGraph graph, LegacySlot slot) {

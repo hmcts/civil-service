@@ -144,6 +144,49 @@ class LegacyBackfillTest {
         assertThat(result.notes()).anyMatch(note -> note.contains("answered the two claimants differently"));
     }
 
+    @Test
+    void numberedFieldsKeepEachClaimantsAnswerWhenTheLineIsSplit() {
+        // Line order follows random ids, so convert many times: each answer must land in its own field every time.
+        for (long reference = 100; reference < 120; reference++) {
+            Map<String, Object> data = data(TWO_V_ONE_SAME_FIRM);
+            data.put("claimDetailsNotificationDate", "2026-01-10T10:00:00");
+            data.put("respondent1ResponseDate", "2026-01-20T10:00:00");
+            data.put("respondent1ClaimResponseType", "FULL_DEFENCE");
+            data.put("respondent1ClaimResponseTypeToApplicant2", "FULL_ADMISSION");
+
+            Map<String, Object> projected = LegacyProjection.project(
+                LegacyBackfill.convert(reference, "AWAITING_APPLICANT_INTENTION", data).graph());
+
+            assertThat(projected)
+                .containsEntry("respondent1ClaimResponseType", "FULL_DEFENCE")
+                .containsEntry("respondent1ClaimResponseTypeToApplicant2", "FULL_ADMISSION")
+                .containsEntry("respondent1ResponseDate", "2026-01-20T10:00");
+        }
+    }
+
+    @Test
+    void specifiedClaimAnsweredDifferentlyProjectsEachClaimantsField() {
+        for (long reference = 200; reference < 220; reference++) {
+            Map<String, Object> data = data(TWO_V_ONE_SAME_FIRM);
+            data.put("CaseAccessCategory", "SPEC_CLAIM");
+            data.put("respondent1ResponseDate", "2026-01-20T10:00:00");
+            data.put("defendantSingleResponseToBothClaimants", "No");
+            data.put("respondent1ClaimResponseTypeForSpec", "PART_ADMISSION");
+            data.put("claimant1ClaimResponseTypeForSpec", "PART_ADMISSION");
+            data.put("claimant2ClaimResponseTypeForSpec", "FULL_DEFENCE");
+
+            CaseGraph graph = LegacyBackfill.convert(reference, "AWAITING_APPLICANT_INTENTION", data).graph();
+
+            assertThat(name(graph, line(graph, ResponseType.PART_ADMISSION))).containsExactly("Asha Patel");
+            assertThat(name(graph, line(graph, ResponseType.FULL_DEFENCE))).containsExactly("Tom Reid");
+            assertThat(LegacyProjection.project(graph))
+                .containsEntry("respondent1ClaimResponseTypeForSpec", "PART_ADMISSION")
+                .containsEntry("claimant1ClaimResponseTypeForSpec", "PART_ADMISSION")
+                .containsEntry("claimant2ClaimResponseTypeForSpec", "FULL_DEFENCE")
+                .containsEntry("defendantSingleResponseToBothClaimants", "No");
+        }
+    }
+
     private static java.util.List<String> name(CaseGraph graph, ClaimLineEntity line) {
         return graph.claimantPartyIds(line).stream().map(id -> graph.party(id).orElseThrow().getName()).toList();
     }

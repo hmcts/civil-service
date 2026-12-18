@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.civil.multiparty.migration;
 
 import java.util.Set;
+import uk.gov.hmcts.reform.civil.multiparty.entity.Capacity;
+import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimPartyEntity;
 import uk.gov.hmcts.reform.civil.multiparty.entity.EngagementKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimCategory;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ClaimEntity;
@@ -16,6 +18,8 @@ import uk.gov.hmcts.reform.civil.multiparty.entity.PartyKind;
 import uk.gov.hmcts.reform.civil.multiparty.entity.ResponseType;
 import uk.gov.hmcts.reform.civil.multiparty.graph.CaseGraph;
 import uk.gov.hmcts.reform.civil.multiparty.seed.SeedCase;
+import uk.gov.hmcts.reform.civil.multiparty.service.CaseLedger;
+import uk.gov.hmcts.reform.civil.multiparty.view.LegacyProjection;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -89,7 +93,17 @@ public final class LegacyBackfill {
             String prefix = field(graph.party(graph.defendantPartyId(line)).orElseThrow().getLegacySlot());
             line(line, prefix, category, ccdState, issued, data, notes);
         }
-        answeredDifferently(build, claim, category, data, claimants, notes);
+        if (separateClaimantsAnsweredDifferently(graph, data)) {
+            boolean spec = category == ClaimCategory.SPEC;
+            List<String> answers = new ArrayList<>();
+            for (ClaimLineEntity line : graph.lines(claim.getId())) {
+                String answer = text(data.get(LegacyProjection.responseTypeField(graph, line, spec)));
+                line.setResponseType(responseType(answer));
+                answers.add(answer);
+            }
+            notes.add("The defendant answered the two claimants differently (" + String.join(", ", answers)
+                          + "): each claimant has a line of their own");
+        }
         representatives(build, data, claimants, defendants, issued);
         return new Result(graph, notes);
     }
@@ -141,33 +155,43 @@ public final class LegacyBackfill {
 
     /**
      * A defendant who answered two claimants differently was already treating them apart, which the numbered model
-     * records in pair-level fields. Each claimant gets a line of their own with the answer given to them.
+     * records in pair-level fields. Each claimant gets a line of their own, and the claim is marked as not jointly
+     * held, since the two were dealt with apart. The answers themselves are left to the caller: the conversion takes
+     * them from the same data, and the existing-event hook takes them as the response it is replaying.
+     *
+     * @return whether the line was split
      */
-    private static void answeredDifferently(SeedCase build, ClaimEntity claim, ClaimCategory category,
-                                            Map<String, Object> data, List<UUID> claimants, List<String> notes) {
-        List<ClaimLineEntity> lines = build.graph().lines(claim.getId());
-        if (claimants.size() != 2 || lines.size() != 1) {
-            return;
+    public static boolean separateClaimantsAnsweredDifferently(CaseGraph graph, Map<String, Object> data) {
+        ClaimEntity claim = graph.claimsInOrder().stream()
+            .filter(c -> c.getKind() == ClaimKind.ORIGINAL).findFirst().orElse(null);
+        if (claim == null) {
+            return false;
         }
-        boolean spec = category == ClaimCategory.SPEC;
+        List<ClaimLineEntity> lines = graph.lines(claim.getId());
+        List<UUID> claimants = graph.claimParties(claim.getId(), Capacity.CLAIMANT).stream()
+            .map(ClaimPartyEntity::getPartyId).toList();
+        if (claimants.size() != 2 || lines.size() != 1) {
+            return false;
+        }
+        boolean spec = claim.getCategory() == ClaimCategory.SPEC;
         String toFirst = text(data.get(spec ? "claimant1ClaimResponseTypeForSpec" : "respondent1ClaimResponseType"));
         String toSecond = text(data.get(spec
             ? "claimant2ClaimResponseTypeForSpec" : "respondent1ClaimResponseTypeToApplicant2"));
         boolean differs = toFirst != null && toSecond != null && !toFirst.equals(toSecond)
             && (!spec || "No".equals(data.get("defendantSingleResponseToBothClaimants")));
         if (!differs) {
-            return;
+            return false;
         }
         claim.setJointlyHeld(false);
-        ClaimLineEntity first = lines.get(0);
-        ClaimLineEntity second = build.ledger().separate(first.getId(), Set.of(claimants.get(1)));
-        first.setResponseType(responseType(toFirst));
-        second.setResponseType(responseType(toSecond));
-        notes.add("The defendant answered the two claimants differently (" + toFirst + ", " + toSecond
-                      + "): each claimant has a line of their own");
+        new CaseLedger(graph).separate(lines.getFirst().getId(), Set.of(claimants.get(1)));
+        return true;
     }
 
-    private static ResponseType responseType(String response) {
+    /** The response a numbered field holds, as a line records it; a counterclaim is a defence with a new claim. */
+    public static ResponseType responseType(String response) {
+        if (response == null) {
+            return null;
+        }
         return "COUNTER_CLAIM".equals(response) ? ResponseType.FULL_DEFENCE : ResponseType.valueOf(response);
     }
 

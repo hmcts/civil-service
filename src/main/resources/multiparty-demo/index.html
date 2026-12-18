@@ -159,7 +159,7 @@ function claim(c) {
   const others = citizen ? rows.filter(l => !l.detail) : [];
   const head = '<thead><tr><th>Defendant</th><th>Claimants</th><th>Step</th><th>Response</th><th>Deadline</th><th>Actions</th></tr></thead>';
   const rest = others.length ? `<details><summary>${others.length} other defendant${others.length > 1 ? 's' : ''} on this claim</summary>
-    <p class="meta">You can see what step each is at. You cannot see their responses or act for them.</p>
+    <p class="meta">You can see what step each is at and how they responded. You cannot see amounts or act for them.</p>
     <table>${head}<tbody>${others.map(line).join('')}</tbody></table></details>` : '';
   const hold = c.hold ? ` <span class="tag hold">${word(c.hold)}</span>` : '';
   return `<section class="claim">
@@ -191,6 +191,8 @@ function line(l) {
 }
 
 function start(lineId, action) {
+  // One form at a time: the form's fields have fixed ids, so a second open form would take over the first's buttons.
+  document.querySelectorAll('[id^="form-"]').forEach(f => { f.innerHTML = ''; });
   const l = view.claims.flatMap(c => c.lines).find(x => x.id === lineId);
   const a = l.actions.find(x => x.action === action);
   let fields = '';
