@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.docmosis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -154,6 +156,41 @@ class GenerateHearingNoticeDocumentCallbackHandlerTest
         verify(hearingFormGenerator, times(2)).generate(any(), any(), any(), any());
         verify(sendFinalOrderPrintService, times(2))
                 .sendJudgeFinalOrderToPrintForLIP(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldNotPostAnEarlierApplicationsLipLetter_whenNextApplicationHasNoLip() {
+        CaseDocument hearingNotice =
+                new CaseDocument().setDocumentLink(new Document().setDocumentUrl("notice"));
+        CaseDocument lipLetter =
+                new CaseDocument().setDocumentLink(new Document().setDocumentUrl("lip-letter"));
+
+        when(hearingFormGenerator.generate(any(), any())).thenReturn(hearingNotice);
+        when(hearingFormGenerator.generate(any(), any(), any(), any())).thenReturn(lipLetter);
+        when(gaForLipService.isLipApp(any())).thenReturn(true, false);
+        when(gaForLipService.isLipResp(any())).thenReturn(true, false);
+
+        GeneralApplicationCaseData lipApplication =
+                GeneralApplicationCaseDataBuilder.builder()
+                        .generalOrderApplication()
+                        .generalAppParentCaseLink(
+                                new GeneralAppParentCaseLink().setCaseReference("1234"))
+                        .build();
+        GeneralApplicationCaseData representedApplication =
+                GeneralApplicationCaseDataBuilder.builder()
+                        .generalOrderApplication()
+                        .generalAppParentCaseLink(
+                                new GeneralAppParentCaseLink().setCaseReference("5678"))
+                        .build();
+
+        handler.handle(callbackParamsOf(lipApplication, ABOUT_TO_SUBMIT));
+        handler.handle(callbackParamsOf(representedApplication, ABOUT_TO_SUBMIT));
+
+        // both letters for the LiP application, and nothing for the represented one
+        verify(sendFinalOrderPrintService, times(2))
+                .sendJudgeFinalOrderToPrintForLIP(any(), any(), eq(lipApplication), any(), any());
+        verify(sendFinalOrderPrintService, never())
+                .sendJudgeFinalOrderToPrintForLIP(any(), any(), eq(representedApplication), any(), any());
     }
 
     @Test
