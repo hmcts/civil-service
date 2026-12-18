@@ -1,0 +1,70 @@
+name: Build state-event model
+
+# Builds the Civil state-event model and diagram (bin/state-event-model) from this
+# repo's CCD definition, callback handlers and BPMN, and uploads them for review.
+# The published copy is docs/state-event-model.{json,svg}, served by GitHub Pages.
+# This workflow never commits: it warns when the committed copy is out of date.
+
+on:
+  pull_request:
+    paths:
+      - 'ccd-definition/civil/**'
+      - 'src/main/java/uk/gov/hmcts/reform/civil/handler/**'
+      - 'src/main/resources/camunda/**'
+      - 'docs/email-notifications.html'
+      - 'docs/state-event-model.*'
+      - 'bin/state-event-model/**'
+      - '.github/workflows/state-event-model.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'ccd-definition/civil/**'
+      - 'src/main/java/uk/gov/hmcts/reform/civil/handler/**'
+      - 'src/main/resources/camunda/**'
+      - 'docs/email-notifications.html'
+      - 'docs/state-event-model.*'
+      - 'bin/state-event-model/**'
+      - '.github/workflows/state-event-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: state-event-model-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Build state-event model
+        run: bin/state-event-model/build.sh
+
+      - name: Check the committed copy
+        run: |
+          if git diff --quiet -- docs/state-event-model.json docs/state-event-model.svg; then
+            echo "docs/state-event-model.* is up to date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            msg="docs/state-event-model.* is out of date. Run bin/state-event-model/build.sh and commit the result, or download the state-event-model artifact."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            git diff --stat -- docs/state-event-model.json docs/state-event-model.svg >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload state-event model
+        uses: actions/upload-artifact@v7
+        with:
+          name: state-event-model
+          path: |
+            docs/state-event-model.json
+            docs/state-event-model.svg
+          if-no-files-found: error
