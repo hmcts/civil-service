@@ -36,10 +36,12 @@ module "scheduler-fleet-aborted-alert" {
   app_insights_query = <<-AIQ
       customEvents
         | where name == "SchedulerJobAborted"
+        // Restrict results to one evaluation interval to avoid repeat notifications.
+        | where ingestion_time() > ago(15m)
         | extend schedulerName = tostring(customDimensions.schedulerName)
-        | extend jobAbortReason = tostring(column_ifexists('customDimensions.jobAbortReason', 'Unknown'))
-        | extend failedCases = toint(column_ifexists('customDimensions.failedCases', 0))
-        | extend totalCases = toint(column_ifexists('customDimensions.totalCases', 0))
+        | extend jobAbortReason = coalesce(tostring(customDimensions.jobAbortReason), 'Unknown')
+        | extend failedCases = toint(customDimensions.failedCases)
+        | extend totalCases = toint(customDimensions.totalCases)
         | project timestamp, schedulerName, jobAbortReason, failedCases, totalCases
       AIQ
 
@@ -62,21 +64,21 @@ module "scheduler-fleet-high-failure-rate-alert" {
   resourcegroup_name = local.civil_service_rg_name
 
   alert_name = "SchedulerFleetHighFailureRateAlert-${var.env}"
-  alert_desc = "Triggers when any scheduled task in ${var.env} experiences a failure rate exceeding 20%."
+  alert_desc = "Triggers when any scheduled task in ${var.env} completes with a failure rate exceeding 20%."
 
   app_insights_query = <<-AIQ
       customEvents
-        | where name in ("SchedulerJobCompleted", "SchedulerJobAborted")
+        | where name == "SchedulerJobCompleted"
         | extend schedulerName = tostring(customDimensions.schedulerName)
-        | extend totalCases = toint(column_ifexists('customDimensions.totalCases', 0))
-        | extend failedCases = toint(column_ifexists('customDimensions.failedCases', 0))
+        | extend totalCases = toint(customDimensions.totalCases)
+        | extend failedCases = toint(customDimensions.failedCases)
         | where totalCases > 0
         | extend failureRate = failedCases * 1.0 / totalCases
         | where failureRate > 0.2
         | project timestamp, schedulerName, totalCases, failedCases, failureRate
       AIQ
 
-  custom_email_subject       = "Warning: A Civil Service scheduler has a HIGH FAILURE RATE in ${var.env}"
+  custom_email_subject       = "Error: A Civil Service scheduler has a HIGH FAILURE RATE in ${var.env}"
   frequency_in_minutes       = "30"
   time_window_in_minutes     = "60"
   severity_level             = "1"
@@ -97,6 +99,8 @@ module "scheduler-fleet-job-not-run-alert" {
   alert_name = "SchedulerFleetJobNotRunAlert-${var.env}"
   alert_desc = "Triggers when any expected scheduled task in ${var.env} has not run within the last ${var.job_not_run_threshold} hours."
 
+  # This alert repeats hourly while an expected scheduler remains missing.
+
   app_insights_query = <<-AIQ
       let expectedSchedulers = datatable(expectedSchedulerName: string) [
         ${local.expected_schedulers_kql}
@@ -113,7 +117,7 @@ module "scheduler-fleet-job-not-run-alert" {
 
   custom_email_subject       = "Alert: An expected Civil Service scheduler has NOT RUN in ${var.env}"
   frequency_in_minutes       = "60"
-  time_window_in_minutes     = "120"
+  time_window_in_minutes     = tostring(var.job_not_run_threshold * 60)
   severity_level             = "2"
   action_group_name          = local.default_action_group_name
   trigger_threshold_operator = "GreaterThan"
