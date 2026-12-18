@@ -81,7 +81,7 @@ class CcjParamsBuilderTest {
         when(caseData.getActiveJudgment()).thenReturn(judgmentDetails);
         when(judgmentDetails.getState()).thenReturn(JudgmentState.ISSUED);
         when(judgmentDetails.getPaymentPlan()).thenReturn(paymentPlan);
-        when(paymentPlan.getType()).thenReturn(PaymentPlanSelection.PAY_IMMEDIATELY);
+        when(paymentPlan.getType()).thenReturn(PaymentPlanSelection.PAY_BY_DATE);
         when(paymentPlan.getPaymentDeadlineDate()).thenReturn(LocalDate.of(2023, 12, 31));
         when(judgmentDetails.getTotalAmount()).thenReturn("30000");
 
@@ -89,8 +89,29 @@ class CcjParamsBuilderTest {
         builder.addParams(caseData, params);
 
         assertThat(params).containsEntry("ccjDefendantAdmittedAmount", new BigDecimal("300.00"));
-        assertThat(params).containsEntry("ccjPaymentMessageEn", "immediately");
-        assertThat(params).containsEntry("ccjPaymentMessageCy", "ar unwaith");
+        assertThat(params).containsEntry("ccjPaymentMessageEn", "by 31 December 2023");
+        assertThat(params).containsEntry("ccjPaymentMessageCy", "erbyn 31 Rhagfyr 2023");
+    }
+
+    @Test
+    void shouldReferToJudgmentWhenDeadlineMissing() {
+        CaseData caseData = mock(CaseData.class);
+        JudgmentDetails judgmentDetails = mock(JudgmentDetails.class);
+        JudgmentPaymentPlan paymentPlan = mock(JudgmentPaymentPlan.class);
+
+        when(caseData.getActiveJudgment()).thenReturn(judgmentDetails);
+        when(judgmentDetails.getState()).thenReturn(JudgmentState.ISSUED);
+        when(judgmentDetails.getPaymentPlan()).thenReturn(paymentPlan);
+        when(paymentPlan.getType()).thenReturn(PaymentPlanSelection.PAY_BY_DATE);
+        when(judgmentDetails.getTotalAmount()).thenReturn("30000");
+
+        HashMap<String, Object> params = new HashMap<>();
+        builder.addParams(caseData, params);
+
+        assertThat(params)
+            .containsEntry("ccjDefendantAdmittedAmount", new BigDecimal("300.00"))
+            .containsEntry("ccjPaymentMessageEn", "as set out in the judgment. Check the judgment for the payment date")
+            .containsEntry("ccjPaymentMessageCy", "fel y nodir yn y dyfarniad. Gwiriwch y dyfarniad am y dyddiad talu");
     }
 
     @Test
