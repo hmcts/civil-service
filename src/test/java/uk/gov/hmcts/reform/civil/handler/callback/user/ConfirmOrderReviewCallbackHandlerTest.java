@@ -20,11 +20,14 @@ import uk.gov.hmcts.reform.civil.enums.CaseCategory;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.CourtStaffNextSteps;
 import uk.gov.hmcts.reform.civil.enums.ObligationReason;
+import uk.gov.hmcts.reform.civil.enums.PaymentStatus;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.ObligationData;
+import uk.gov.hmcts.reform.civil.model.PaymentDetails;
 import uk.gov.hmcts.reform.civil.model.StoredObligationData;
+import uk.gov.hmcts.reform.civil.model.citizenui.FeePaymentOutcomeDetails;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.sampledata.CallbackParamsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
@@ -169,6 +172,47 @@ class ConfirmOrderReviewCallbackHandlerTest extends BaseCallbackHandlerTest {
                 .extracting("businessProcess")
                 .extracting("camundaEvent", "status")
                 .containsOnly(CONFIRM_ORDER_REVIEW.name(), "READY");
+        }
+
+        @Test
+        void shouldRetainDeadlineForPaidHearingFee() {
+            CaseData caseData = CaseDataBuilder.builder().atStateHearingFeeDuePaid().build();
+            verifyCompletedFeeDeadline(caseData);
+        }
+
+        @Test
+        void shouldRetainDeadlineForFullyRemittedHearingFee() {
+            CaseData caseData = CaseDataBuilder.builder().atStateHearingFeeDuePaidWithHwf().build();
+            caseData.setHearingHelpFeesReferenceNumber("HWF-123-456");
+            caseData.setFeePaymentOutcomeDetails(new FeePaymentOutcomeDetails().setHwfFullRemissionGrantedForHearingFee(YesOrNo.YES));
+            verifyCompletedFeeDeadline(caseData);
+        }
+
+        private void verifyCompletedFeeDeadline(CaseData caseData) {
+            LocalDate deadline = caseData.getHearingDueDate();
+            caseData.setIsFinalOrder(YesOrNo.YES);
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                callbackParamsOf(caseData, ABOUT_TO_SUBMIT, CaseState.HEARING_READINESS)
+            );
+
+            CaseData updated = objectMapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updated.getHearingDueDate()).isNotNull().isEqualTo(deadline);
+        }
+
+        @ParameterizedTest
+        @EnumSource(YesOrNo.class)
+        void shouldCancelHearingFeeOnlyForFinalOrder(YesOrNo isFinalOrder) {
+            LocalDate deadline = LocalDate.of(2027, 1, 15);
+            CaseData caseData = CaseDataBuilder.builder().hearingDueDate(deadline).build();
+            caseData.setHearingFeePaymentDetails(new PaymentDetails().setStatus(PaymentStatus.FAILED));
+            caseData.setIsFinalOrder(isFinalOrder);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                callbackParamsOf(caseData, ABOUT_TO_SUBMIT, CaseState.HEARING_READINESS)
+            );
+
+            CaseData updated = objectMapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updated.getHearingDueDate()).isEqualTo(isFinalOrder == YesOrNo.YES ? null : deadline);
         }
 
         @ParameterizedTest
