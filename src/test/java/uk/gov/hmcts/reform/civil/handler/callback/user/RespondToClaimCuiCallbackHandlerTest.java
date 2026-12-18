@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
@@ -19,12 +20,15 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.DJPaymentTypeSelection;
 import uk.gov.hmcts.reform.civil.enums.RepaymentFrequencyDJ;
+import uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTimeLRspec;
+import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.enums.dq.Language;
 import uk.gov.hmcts.reform.civil.enums.dq.UnavailableDateType;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.RegistrationInformation;
+import uk.gov.hmcts.reform.civil.model.RespondToClaimAdmitPartLRspec;
 import uk.gov.hmcts.reform.civil.model.UnavailableDate;
 import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.common.Element;
@@ -65,6 +69,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.DEFENDANT_RESPONSE_CUI;
 import static uk.gov.hmcts.reform.civil.enums.AllocatedTrack.MULTI_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.EventAddedEvents.DEFENDANT_RESPONSE_EVENT;
+import static uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTimeLRspec.BY_SET_DATE;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.enums.dq.HearingLength.ONE_DAY;
 import static uk.gov.hmcts.reform.civil.model.welshenhancements.PreferredLanguage.ENGLISH;
@@ -132,6 +137,82 @@ class RespondToClaimCuiCallbackHandlerTest extends BaseCallbackHandlerTest {
             given(time.now()).willReturn(now);
             given(deadlinesCalculator.calculateApplicantResponseDeadline(any())).willReturn(respondToDeadline);
             when(featureToggleService.isCarmEnabledForCase(any())).thenReturn(false);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = RespondentResponseTypeSpec.class, names = {"FULL_ADMISSION", "PART_ADMISSION"})
+        void shouldRejectResponse_whenPayBySetDateHasNoDate(RespondentResponseTypeSpec responseType) {
+            CaseData caseData = admissionResponse(responseType, BY_SET_DATE);
+
+            assertPaymentDateMissingError(caseData);
+        }
+
+        @Test
+        void shouldRejectResponse_whenPayBySetDateHasEmptyDateObject() {
+            CaseData caseData = admissionResponse(RespondentResponseTypeSpec.FULL_ADMISSION, BY_SET_DATE);
+            caseData.setRespondToClaimAdmitPartLRspec(new RespondToClaimAdmitPartLRspec());
+
+            assertPaymentDateMissingError(caseData);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = RespondentResponseTypeSpec.class, names = {"FULL_ADMISSION", "PART_ADMISSION"})
+        void shouldAcceptResponse_whenPayBySetDateHasDate(RespondentResponseTypeSpec responseType) {
+            CaseData caseData = admissionResponse(responseType, BY_SET_DATE);
+            caseData.setRespondToClaimAdmitPartLRspec(
+                new RespondToClaimAdmitPartLRspec(LocalDate.now().plusMonths(1)));
+
+            assertAccepted(caseData);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = RespondentResponsePartAdmissionPaymentTimeLRspec.class,
+            names = {"IMMEDIATELY", "SUGGESTION_OF_REPAYMENT_PLAN"})
+        void shouldAcceptResponse_whenPaymentOptionNeedsNoSetDate(
+            RespondentResponsePartAdmissionPaymentTimeLRspec paymentOption) {
+            assertAccepted(admissionResponse(RespondentResponseTypeSpec.FULL_ADMISSION, paymentOption));
+        }
+
+        @Test
+        void shouldAcceptResponse_whenPartAdmissionIsAlreadyPaid() {
+            CaseData caseData = admissionResponse(RespondentResponseTypeSpec.PART_ADMISSION, BY_SET_DATE);
+            caseData.setSpecDefenceAdmittedRequired(YES);
+
+            assertAccepted(caseData);
+        }
+
+        @Test
+        void shouldAcceptResponse_whenFullDefence() {
+            assertAccepted(admissionResponse(RespondentResponseTypeSpec.FULL_DEFENCE, BY_SET_DATE));
+        }
+
+        private CaseData admissionResponse(RespondentResponseTypeSpec responseType,
+                                           RespondentResponsePartAdmissionPaymentTimeLRspec paymentOption) {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .totalClaimAmount(BigDecimal.valueOf(5000))
+                .build();
+            caseData.setRespondent1ClaimResponseTypeForSpec(responseType);
+            caseData.setDefenceAdmitPartPaymentTimeRouteRequired(paymentOption);
+            return caseData;
+        }
+
+        private void assertPaymentDateMissingError(CaseData caseData) {
+            var response = (AboutToStartOrSubmitCallbackResponse)
+                handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getErrors())
+                .containsExactly(RespondToClaimCuiCallbackHandler.ERROR_PAYMENT_DATE_MISSING);
+            assertThat(response.getData()).isNull();
+            assertThat(response.getState()).isNull();
+        }
+
+        private void assertAccepted(CaseData caseData) {
+            var response = (AboutToStartOrSubmitCallbackResponse)
+                handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getErrors()).isNull();
+            assertThat(response.getState()).isEqualTo(CaseState.AWAITING_APPLICANT_INTENTION.name());
         }
 
         @Test
