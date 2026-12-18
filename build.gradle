@@ -19,7 +19,7 @@ plugins {
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
   id 'hmcts.ccd.sdk' version '8.22.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2637'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2639'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -917,7 +917,6 @@ tasks.register('canideploy') {
     'acc_manageCaseAssignment',  // https://hmcts.atlassian.net/browse/DTSCCI-7211 - pending Civil NoC provider state
     'ccdDataStoreAPI_Cases',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending Civil core case provider state
     'ccdDataStoreAPI_caseAssignedUserRoles',  // https://hmcts.atlassian.net/browse/DTSCCI-7212 - pending POST /case-users verification
-    'docmosis_render',  // https://hmcts.atlassian.net/browse/DTSPO-34766 - remove after provider verification
     'hmcHearingServiceProvider',  // https://hmcts.atlassian.net/browse/DTSCCI-6388
     'send_letter',  // https://hmcts.atlassian.net/browse/DTSCCI-6334
   ]
