@@ -7,11 +7,7 @@ const BRANCH = 'automation/email-notification-docs';
 const FILES = [
   'docs/email-notifications.md',
   'docs/email-notifications.html',
-  '.github/email-docs-sources.json',
 ];
-const DOCUMENTS = FILES.slice(0, 2);
-// Present: the CCD definitions are read from this repository and the manifest is no longer maintained.
-const TOGGLE = 'ccd-definition/SOURCE_OF_TRUTH';
 const BOT_EMAIL = 'civil-service-bot@users.noreply.github.com';
 const COMMIT_MESSAGE = 'chore: regenerate email notification docs';
 
@@ -60,23 +56,6 @@ async function inspectBranch(github, repo, git, base) {
   return { base, previous, parent };
 }
 
-async function retainReproducibleSources(git, files, core, { base, previous, parent }, recordedInSync) {
-  const masterDocs = await git(['diff', '--quiet', 'HEAD', '--', ...DOCUMENTS], true);
-  let retainSources = '';
-  if (masterDocs.exitCode === 0 && recordedInSync) {
-    retainSources = base;
-  } else if (previous && parent === base
-      && (await git(['diff', '--quiet', previous, '--', ...DOCUMENTS], true)).exitCode === 0) {
-    retainSources = previous;
-  }
-  if (retainSources) {
-    // Keep reproducible pins for identical documents, including a pending PR.
-    // Master pins are reused only after generation proved they still reproduce it.
-    files.writeFileSync(FILES[2], (await git(['show', `${retainSources}:${FILES[2]}`])).stdout);
-    core.info(`Unchanged documents retain CCD revisions from ${retainSources}.`);
-  }
-}
-
 async function refreshBranch(git, { base, previous, parent }) {
   if (previous) {
     const unchanged = await git(['diff', '--quiet', previous, '--', ...FILES], true);
@@ -93,15 +72,12 @@ async function refreshBranch(git, { base, previous, parent }) {
 }
 
 function describeUpdate(files, base) {
-  const sources = files.existsSync(TOGGLE)
-    ? { 'CCD definitions': 'ccd-definition/' }
-    : JSON.parse(files.readFileSync(FILES[2], 'utf8'));
   const rows = files.readFileSync(FILES[0], 'utf8').split('\n').filter(line => line.startsWith('|')).length - 2;
   const checksum = crypto.createHash('sha256').update(files.readFileSync(FILES[1])).digest('hex');
   return [
     'Refresh the notification matrix from the current application and CCD definitions.', '',
     `civil-service source: \`${base}\``,
-    ...Object.entries(sources).map(([name, sha]) => `${name}: \`${sha}\``), '',
+    'CCD definitions: `ccd-definition/`', '',
     `Data rows: ${rows}`, `HTML SHA-256: \`${checksum}\``, '',
     'Both generated files must pass the documentation check before normal review and merge.',
   ].join('\n');
@@ -112,7 +88,7 @@ async function link(core, pr) {
   await core.summary.addRaw(`Email documentation PR: ${pr.html_url}\n`).write();
 }
 
-async function update({ github, context, exec, core, files = fs, recordedInSync = false }) {
+async function update({ github, context, exec, core, files = fs }) {
   const repo = context.repo;
   const git = createGitClient(exec);
   const prs = await github.rest.pulls.list({
@@ -121,13 +97,12 @@ async function update({ github, context, exec, core, files = fs, recordedInSync 
   const existing = prs.data[0];
   const base = (await git(['rev-parse', 'HEAD'])).stdout.trim();
   const branch = await inspectBranch(github, repo, git, base);
-  await retainReproducibleSources(git, files, core, branch, recordedInSync);
   const difference = await git(['diff', '--quiet', 'HEAD', '--', ...FILES], true);
   if (difference.exitCode === 0) {
     if (existing) {
       await github.rest.pulls.update({ ...repo, pull_number: existing.number, state: 'closed' });
     }
-    core.info('Documentation and CCD revisions match master; no update is needed.');
+    core.info('Documentation matches master; no update is needed.');
     return;
   }
   await refreshBranch(git, branch);

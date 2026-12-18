@@ -5,32 +5,28 @@ const update = require('./update-email-docs-pr.cjs');
 const BASE = 'a'.repeat(40);
 const PREVIOUS = 'b'.repeat(40);
 const BRANCH = 'automation/email-notification-docs';
-const FILES = ['docs/email-notifications.md', 'docs/email-notifications.html', '.github/email-docs-sources.json'];
-const TOGGLE = 'ccd-definition/SOURCE_OF_TRUTH';
+const FILES = ['docs/email-notifications.md', 'docs/email-notifications.html'];
 const PR = { number: 42, html_url: 'https://example.invalid/pull/42', state: 'open', title: 'Old title', body: 'Old provenance' };
 
 function success(stdout = '') {
   return { exitCode: 0, stdout };
 }
 
-function simulateDiff(args, state, contents, options) {
+function simulateDiff(args, state, options) {
   if (args[1] === '--no-renames') {
     assert.deepEqual(args, ['diff', '--no-renames', '--name-only', '-z', state.sourceBase, state.head, '--']);
     if (options.failScope) return { exitCode: 1, stdout: '' };
     return success(state.files.join('\0') + '\0');
   }
   assert.equal(args[1], '--quiet');
-  const documentsOnly = args.length === 6;
-  assert.deepEqual(args.slice(3), ['--', ...(documentsOnly ? FILES.slice(0, 2) : FILES)]);
+  assert.deepEqual(args.slice(3), ['--', ...FILES]);
   const againstMaster = args[2] === 'HEAD';
   if (!againstMaster) assert.equal(args[2], state.head);
-  const documentsMatch = againstMaster ? state.masterDocs : state.sameDocs;
-  const manifest = againstMaster ? state.masterManifest : state.branchManifest;
-  const unchanged = documentsMatch && (documentsOnly || contents.get(FILES[2]) === manifest);
+  const unchanged = againstMaster ? state.masterDocs : state.sameDocs;
   return { exitCode: unchanged ? 0 : 1, stdout: '' };
 }
 
-function mockGitClient(state, contents, options, commands) {
+function mockGitClient(state, options, commands) {
   const handlers = {
     'rev-parse'(args) {
       if (args[1] === 'HEAD') return success(state.base);
@@ -50,12 +46,7 @@ function mockGitClient(state, contents, options, commands) {
       return success(state.history ?? [state.head, 'civil-service-bot@users.noreply.github.com',
         'civil-service-bot@users.noreply.github.com', 'chore: regenerate email notification docs'].join('\0'));
     },
-    show(args) {
-      if (args[1] === `${state.base}:${FILES[2]}`) return success(state.masterManifest);
-      assert.equal(args[1], `${state.head}:${FILES[2]}`);
-      return success(state.branchManifest);
-    },
-    diff: args => simulateDiff(args, state, contents, options),
+    diff: args => simulateDiff(args, state, options),
     checkout(args) {
       assert.deepEqual(args, ['checkout', '-B', BRANCH]);
       return success();
@@ -81,7 +72,6 @@ function mockGitClient(state, contents, options, commands) {
       state.sourceBase = state.base;
       state.same = true;
       state.sameDocs = true;
-      state.branchManifest = contents.get(FILES[2]);
       state.files = [...FILES];
       return success();
     },
@@ -111,27 +101,17 @@ function fixture(options = {}) {
     masterDocs: options.masterDocs ?? Boolean(options.noDrift),
     history: options.history,
   };
-  const manifest = civil => JSON.stringify({ 'civil-ccd-definition': civil.repeat(40) }) + '\n';
-  state.masterManifest = manifest('a');
-  state.branchManifest = manifest('c');
-  let initialManifest = manifest('e');
-  if (options.noDrift) initialManifest = state.masterManifest;
-  else if (options.same) initialManifest = state.branchManifest;
   const contents = new Map([
     [FILES[0], '|header|\n|---|\n|data|\n'], [FILES[1], '<html>matrix</html>'],
-    [FILES[2], initialManifest],
   ]);
   const summary = { addRaw() { return this; }, async write() {} };
   const clients = {
-    recordedInSync: options.recordedInSync ?? true,
     files: {
       readFileSync(path) { assert.ok(contents.has(path)); return contents.get(path); },
-      existsSync(path) { assert.equal(path, TOGGLE); return Boolean(options.inRepo); },
-      writeFileSync(path, value) { assert.equal(path, FILES[2]); contents.set(path, value); },
     },
     context: { repo: { owner: 'hmcts', repo: 'civil-service' }, serverUrl: 'https://example.invalid', runId: 123 },
     core: { info() {}, setOutput() {}, summary },
-    exec: mockGitClient(state, contents, options, commands),
+    exec: mockGitClient(state, options, commands),
     github: { rest: {
       pulls: {
         async list(args) {
@@ -177,7 +157,7 @@ function fixture(options = {}) {
 test('no drift produces no commit, branch push, or PR', async () => {
   const { clients, commands, requests } = fixture({ noDrift: true });
   await update(clients);
-  assert.deepEqual(commands.map(args => args[0]), ['rev-parse', 'diff', 'show', 'diff']);
+  assert.deepEqual(commands.map(args => args[0]), ['rev-parse', 'diff']);
   assert.deepEqual(requests.map(([method]) => method), ['list']);
 });
 
@@ -192,14 +172,8 @@ test('new drift commits only permitted files and pushes only the automation bran
   assert.match(creation.body, /Data rows: \d+/);
   assert.match(creation.body, /HTML SHA-256: `[0-9a-f]{64}`/);
   assert.ok(creation.body.includes(BASE));
-});
-
-test('with the toggle present the PR names the in-repo definitions, not the stale manifest pins', async () => {
-  const { clients, requests } = fixture({ inRepo: true });
-  await update(clients);
-  const { body } = requests.find(([method]) => method === 'create')[1];
-  assert.match(body, /CCD definitions: `ccd-definition\/`/);
-  assert.ok(!body.includes('civil-ccd-definition:'));
+  assert.match(creation.body, /CCD definitions: `ccd-definition\/`/);
+  assert.ok(!creation.body.includes('civil-ccd-definition'));
 });
 
 test('identical generation and metadata produce no further commit, push, or PR update', async () => {
@@ -270,7 +244,7 @@ test('retry repairs PR metadata after a successful push and failed API update wi
   assert.equal(state.pushes, 1);
   assert.equal(requests.filter(([method]) => method === 'update').length, 2);
   assert.ok(state.pr.body.includes(BASE));
-  assert.match(state.pr.body, /civil-ccd-definition: `[0-9a-f]{40}`/);
+  assert.match(state.pr.body, /CCD definitions: `ccd-definition\/`/);
   assert.match(state.pr.body, /HTML SHA-256: `[0-9a-f]{64}`/);
   assert.ok(!state.pr.body.includes('/actions/runs/'));
 });
@@ -325,37 +299,6 @@ test('different run IDs and CRLF bodies do not update an unchanged PR', async ()
   assert.equal(state.commits, 1);
   assert.equal(state.pushes, 1);
   assert.deepEqual(requests.map(([method]) => method), ['list']);
-});
-
-test('CCD-only revision changes retain master pins when those pins reproduce the documents', async () => {
-  const { clients, state } = fixture({ masterDocs: true });
-  await update(clients);
-  assert.equal(state.commits, 0);
-  assert.equal(state.pushes, 0);
-  assert.equal(state.pr, null);
-  assert.equal(clients.files.readFileSync(FILES[2]), state.masterManifest);
-});
-
-test('a pending PR retains its pins across unrelated CCD commits and new workflow runs', async () => {
-  const { clients, requests, state } = fixture();
-  await update(clients);
-  const manifest = state.branchManifest;
-  clients.files.writeFileSync(FILES[2], JSON.stringify({ 'civil-ccd-definition': '9'.repeat(40) }));
-  clients.context.runId++;
-  requests.length = 0;
-  await update(clients);
-  assert.equal(state.commits, 1);
-  assert.equal(state.pushes, 1);
-  assert.equal(clients.files.readFileSync(FILES[2]), manifest);
-  assert.deepEqual(requests.map(([method]) => method), ['list']);
-});
-
-test('pins are updated if old revisions no longer reproduce master even when latest outputs match', async () => {
-  const { clients, state } = fixture({ masterDocs: true, recordedInSync: false });
-  await update(clients);
-  assert.equal(state.commits, 1);
-  assert.equal(state.pushes, 1);
-  assert.notEqual(clients.files.readFileSync(FILES[2]), state.masterManifest);
 });
 
 test('manual permitted-file commits and amendments are preserved, including when drift is resolved', async () => {

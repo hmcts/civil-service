@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# Runs the CCD definition specs (ccd-definition/test) against this checkout's ccd-definition/: the mirror
-# while civil-ccd-definition is the source of truth, the live definitions once ccd-definition/SOURCE_OF_TRUTH
-# is here. They read only the JSON and exclusions.json, so they need no running services.
-#
-# Jenkins calls this at the start of the Build stage, while ccd-definition/ is still the checkout. The preview
-# import later replaces it with civil-ccd-definition's copy (bin/pull-latest-civil-ccd-files.sh) until the
-# switch, so running the specs after that would test civil-ccd-definition, not this repo.
+# Runs the CCD definition specs (ccd-definition/test) against this checkout's ccd-definition/. They read only
+# the JSON and exclusions.json, so they need no running services. Jenkins calls this at the start of the Build
+# stage.
 #
 # The npm dependencies go into a temporary folder, not ./node_modules, so the rest of the build sees the same
 # workspace as before: later stages Yarn-install civil-ccd-definition's package.json into ./node_modules, and

@@ -170,24 +170,20 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn('--ccd-definition-root omitted', error)
         self.assertIn('--ga-ccd-definition-root omitted', error)
 
-    def test_available_sibling_definitions_are_discovered(self):
-        self.civil.rename(self.root / 'civil-ccd-definition')
-        self.ga.rename(self.root / 'civil-general-apps-ccd-definition')
-        for repository, child in (('civil-ccd-definition', 'ccd-definition'),
-                                  ('civil-general-apps-ccd-definition', 'ga-ccd-definition')):
-            checkout = self.root / repository
-            (checkout / child).mkdir()
-            (checkout / 'CaseEvent').rename(checkout / child / 'CaseEvent')
+    def test_available_in_repo_definitions_are_discovered(self):
+        (self.repo / 'ccd-definition').mkdir()
+        self.civil.rename(self.repo / 'ccd-definition/civil')
+        self.ga.rename(self.repo / 'ccd-definition/generalapplication')
         self.assertEqual((0, ''), self.run_generator(
             ['--output', str(self.markdown), '--html-output', str(self.html)]))
 
-    def test_unusable_optional_siblings_warn_and_continue(self):
-        for repository, child, flag in (
-                ('civil-ccd-definition', 'ccd-definition', '--ccd-definition-root'),
-                ('civil-general-apps-ccd-definition', 'ga-ccd-definition', '--ga-ccd-definition-root')):
+    def test_unusable_optional_in_repo_definitions_warn_and_continue(self):
+        for child, flag in (
+                ('ccd-definition/civil', '--ccd-definition-root'),
+                ('ccd-definition/generalapplication', '--ga-ccd-definition-root')):
             for kind in ('file', 'empty', 'malformed', 'blank-values'):
-                with self.subTest(repository=repository, kind=kind):
-                    sibling = self.root / repository / child
+                with self.subTest(child=child, kind=kind):
+                    sibling = self.repo / child
                     sibling.parent.mkdir(parents=True)
                     if kind == 'file':
                         sibling.write_text('not a directory')
