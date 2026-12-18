@@ -31,29 +31,8 @@ public class AddMissingPaymentDateTask extends MigrationTask<PaymentDateCaseRefe
     }
 
     @Override
-    protected String getTaskName() {
-        return "AddMissingPaymentDateTask";
-    }
-
-    @Override
-    protected String getEventSummary() {
-        return "Add missing payment date";
-    }
-
-    @Override
-    protected String getEventDescription() {
-        return "This task adds the payment date to a pay by set date admission and its judgment when it is missing.";
-    }
-
-    @Override
     protected CaseData migrateCaseData(CaseData caseData, PaymentDateCaseReference caseReference) {
-        if (caseData == null) {
-            throw new IllegalArgumentException("CaseData must not be null");
-        }
-        if (caseReference == null || caseReference.getCaseReference() == null) {
-            throw new IllegalArgumentException("CaseReference fields must not be null");
-        }
-        LocalDate paymentDate = parsePaymentDate(caseReference);
+        LocalDate paymentDate = validatedPaymentDate(caseData, caseReference);
 
         if (caseData.getDefenceAdmitPartPaymentTimeRouteRequired() != BY_SET_DATE) {
             throw new IllegalStateException("Case " + caseReference.getCaseReference()
@@ -82,7 +61,13 @@ public class AddMissingPaymentDateTask extends MigrationTask<PaymentDateCaseRefe
         return caseData;
     }
 
-    private static LocalDate parsePaymentDate(PaymentDateCaseReference caseReference) {
+    private static LocalDate validatedPaymentDate(CaseData caseData, PaymentDateCaseReference caseReference) {
+        if (caseData == null) {
+            throw new IllegalArgumentException("CaseData must not be null");
+        }
+        if (caseReference == null || caseReference.getCaseReference() == null) {
+            throw new IllegalArgumentException("CaseReference fields must not be null");
+        }
         if (caseReference.getPaymentDate() == null) {
             throw new IllegalArgumentException("Payment date must not be null");
         }
@@ -99,5 +84,20 @@ public class AddMissingPaymentDateTask extends MigrationTask<PaymentDateCaseRefe
             throw new IllegalStateException("Case " + caseReference.getCaseReference() + " already has a different "
                                                 + where + " payment date");
         }
+    }
+
+    @Override
+    protected String getEventDescription() {
+        return "This task adds the payment date to a pay by set date admission and its judgment when it is missing.";
+    }
+
+    @Override
+    protected String getEventSummary() {
+        return "Add missing payment date";
+    }
+
+    @Override
+    protected String getTaskName() {
+        return "AddMissingPaymentDateTask";
     }
 }
