@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.ExternalTaskData;
 import uk.gov.hmcts.reform.civil.model.GeneralAppParentCaseLink;
+import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
 import uk.gov.hmcts.reform.civil.service.data.ExternalTaskInput;
 
 import java.util.Map;
@@ -31,6 +32,7 @@ public class GeneralApplicationTaskHandler extends BaseExternalTaskHandler {
     private final CaseDetailsConverter caseDetailsConverter;
     private final ObjectMapper mapper;
     private final GaStateFlowEngine stateFlowEngine;
+    private final CamundaRuntimeClient camundaRuntimeClient;
 
     public GeneralApplicationTaskHandler(
         ExternalTaskCompletionService externalTaskCompletionService,
@@ -38,17 +40,42 @@ public class GeneralApplicationTaskHandler extends BaseExternalTaskHandler {
         GaCoreCaseDataService coreCaseDataService,
         CaseDetailsConverter caseDetailsConverter,
         ObjectMapper mapper,
-        GaStateFlowEngine stateFlowEngine
+        GaStateFlowEngine stateFlowEngine,
+        CamundaRuntimeClient camundaRuntimeClient
     ) {
         super(externalTaskCompletionService, eventProperties);
         this.coreCaseDataService = coreCaseDataService;
         this.caseDetailsConverter = caseDetailsConverter;
         this.mapper = mapper;
         this.stateFlowEngine = stateFlowEngine;
+        this.camundaRuntimeClient = camundaRuntimeClient;
     }
 
     @Override
     public ExternalTaskData handleTask(ExternalTask externalTask) {
+        // --- TEST RIG START ---
+        if ("DraftDocumentGenerator".equals(externalTask.getActivityId())
+            && "GA_INITIATE_PROCESS_ID".equals(externalTask.getProcessDefinitionKey())) {
+            Object alreadyStopped = externalTask.getVariable("TEST_RIG_DRAFT_STOPPED");
+            if (alreadyStopped == null && externalTask.getAllVariables() != null) {
+                alreadyStopped = externalTask.getAllVariables().get("TEST_RIG_DRAFT_STOPPED");
+            }
+            boolean isAlreadyStopped = alreadyStopped instanceof Boolean
+                ? (Boolean) alreadyStopped
+                : Boolean.parseBoolean(String.valueOf(alreadyStopped));
+            if (!isAlreadyStopped) {
+                camundaRuntimeClient.setProcessVariable(
+                    externalTask.getProcessInstanceId(),
+                    "TEST_RIG_DRAFT_STOPPED",
+                    true
+                );
+                log.warn("TEST RIG: Intentionally halting at DraftDocumentGenerator for processInstanceId: {}",
+                         externalTask.getProcessInstanceId());
+                throw new NotRetryableException("TEST RIG: Halting at DraftDocumentGenerator to freeze CCD state.");
+            }
+        }
+        // --- TEST RIG END ---
+
         ExternalTaskInput variables = mapper.convertValue(externalTask.getAllVariables(), ExternalTaskInput.class);
         String generalApplicationCaseId = variables.getGeneralApplicationCaseId();
         if (StringUtils.isBlank(generalApplicationCaseId)) {

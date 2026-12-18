@@ -33,14 +33,17 @@ import uk.gov.hmcts.reform.civil.testutils.ObjectMapperFactory;
 import uk.gov.hmcts.reform.civil.stateflow.model.State;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationCaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.ExternalTaskCompletionService;
+import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
 
 import java.util.Map;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -70,6 +73,9 @@ public class GeneralApplicationTaskHandlerTest extends GeneralApplicationBaseCal
     private GaStateFlowEngine stateFlowEngine;
 
     @Mock
+    private CamundaRuntimeClient camundaRuntimeClient;
+
+    @Mock
     private GaStateFlow mockedStateFlow;
 
     private GeneralApplicationTaskHandler generalApplicationTaskHandler;
@@ -89,7 +95,8 @@ public class GeneralApplicationTaskHandlerTest extends GeneralApplicationBaseCal
             coreCaseDataService,
             caseDetailsConverter,
             objectMapper,
-            stateFlowEngine
+            stateFlowEngine,
+            camundaRuntimeClient
         );
         lenient().when(mockTask.getTopicName()).thenReturn("test");
         lenient().when(mockTask.getActivityId()).thenReturn("activityId");
@@ -212,5 +219,56 @@ public class GeneralApplicationTaskHandlerTest extends GeneralApplicationBaseCal
     @Test
     void shouldOnlyAttemptOnce() {
         assertEquals(1, generalApplicationTaskHandler.getMaxAttempts());
+    }
+
+    @Test
+    void shouldHaltWithNotRetryableException_whenDraftDocumentGeneratorInGaInitiateProcessAndNotAlreadyStopped() {
+        when(mockTask.getActivityId()).thenReturn("DraftDocumentGenerator");
+        when(mockTask.getProcessDefinitionKey()).thenReturn("GA_INITIATE_PROCESS_ID");
+        when(mockTask.getProcessInstanceId()).thenReturn("process-1");
+        when(mockTask.getVariable("TEST_RIG_DRAFT_STOPPED")).thenReturn(null);
+
+        generalApplicationTaskHandler.execute(mockTask, externalTaskService);
+
+        verify(camundaRuntimeClient).setProcessVariable("process-1", "TEST_RIG_DRAFT_STOPPED", true);
+        verify(externalTaskService).handleFailure(
+            eq(mockTask),
+            eq("TEST RIG: Halting at DraftDocumentGenerator to freeze CCD state."),
+            anyString(),
+            eq(0),
+            anyLong()
+        );
+        verifyNoInteractions(coreCaseDataService);
+    }
+
+    @Test
+    void shouldProceedNormally_whenDraftDocumentGeneratorInGaInitiateProcessAndAlreadyStopped() {
+        when(mockTask.getActivityId()).thenReturn("DraftDocumentGenerator");
+        when(mockTask.getProcessDefinitionKey()).thenReturn("GA_INITIATE_PROCESS_ID");
+        when(mockTask.getVariable("TEST_RIG_DRAFT_STOPPED")).thenReturn(true);
+        when(mockTask.getAllVariables()).thenReturn(Map.of(
+            "generalApplicationCaseId", GA_CASE_ID,
+            "caseEvent", LINK_GENERAL_APPLICATION_CASE_TO_PARENT_CASE.name()
+        ));
+
+        GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
+            .businessProcess(new BusinessProcess().setStatus(BusinessProcessStatus.READY))
+            .build();
+        CaseDetails caseDetails = CaseDetailsBuilder.builder().data(caseData).build();
+        StartEventResponse startEventResponse = StartEventResponse.builder().caseDetails(caseDetails).build();
+
+        when(caseDetailsConverter.toGeneralApplicationCaseData(startEventResponse.getCaseDetails()))
+            .thenReturn(caseData);
+        when(coreCaseDataService.startGaUpdate(GA_CASE_ID, LINK_GENERAL_APPLICATION_CASE_TO_PARENT_CASE))
+            .thenReturn(startEventResponse);
+        when(coreCaseDataService.submitGaUpdate(any(String.class), any(CaseDataContent.class)))
+            .thenReturn(caseData);
+
+        generalApplicationTaskHandler.execute(mockTask, externalTaskService);
+
+        verify(camundaRuntimeClient, never()).setProcessVariable(any(), any(), any());
+        verify(coreCaseDataService).startGaUpdate(GA_CASE_ID, LINK_GENERAL_APPLICATION_CASE_TO_PARENT_CASE);
+        verify(coreCaseDataService).submitGaUpdate(eq(GA_CASE_ID), any(CaseDataContent.class));
+        verify(externalTaskService).complete(eq(mockTask), any(VariableMap.class));
     }
 }
