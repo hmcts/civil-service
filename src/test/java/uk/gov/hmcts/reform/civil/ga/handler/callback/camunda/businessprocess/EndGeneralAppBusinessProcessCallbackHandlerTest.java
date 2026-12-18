@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -16,6 +17,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackRequest;
+import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
@@ -25,7 +27,10 @@ import uk.gov.hmcts.reform.civil.enums.PaymentStatus;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.dq.GAHearingType;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
+import uk.gov.hmcts.reform.civil.ga.enums.GADebtorPaymentPlanGAspec;
+import uk.gov.hmcts.reform.civil.ga.enums.GARespondentDebtorOfferOptionsGAspec;
 import uk.gov.hmcts.reform.civil.ga.enums.dq.GaFinalOrderSelection;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GARespondentDebtorOfferGAspec;
 import uk.gov.hmcts.reform.civil.ga.handler.GeneralApplicationBaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.ga.model.GARespondentRepresentative;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
@@ -640,23 +645,61 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
         }
 
         @Test
-        void shouldChangeStateToProceedsInHeritageWhenVaryJudgmentWhenParentIsNotClaimant() {
+        void shouldKeepDeadlineOpenUntilBothOrganisationsHaveResponded() {
+            CallbackParams params = getCallbackParamsOfVary(NO, YES);
+            params.getRequest().getCaseDetails().getData().put("respondentResponseDeadlineChecked", "No");
+            List<Element<GARespondentResponse>> replies =
+                List.of(element(new GARespondentResponse().setGaRespondentDetails("first")));
+            GeneralApplicationCaseData data = getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, replies).copy()
+                .parentClaimantIsApplicant(NO)
+                .isMultiParty(YES)
+                .generalAppRespondentSolicitors(List.of(
+                    element(new GASolicitorDetailsGAspec().setId("first").setOrganisationIdentifier("org1")),
+                    element(new GASolicitorDetailsGAspec().setId("second").setOrganisationIdentifier("org2"))
+                ))
+                .respondentsResponses(replies)
+                .build();
+            when(caseDetailsConverter.toGeneralApplicationCaseData(params.getRequest().getCaseDetails())).thenReturn(data);
+            EndGeneralAppBusinessProcessCallbackHandler localHandler = new EndGeneralAppBusinessProcessCallbackHandler(
+                caseDetailsConverter, gaForLipService, mock(ParentCaseUpdateHelper.class));
 
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) localHandler.handle(params);
+
+            assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "No");
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "DECLINE,PAYFULL,YES", "DECLINE,INSTALMENT,YES", "ACCEPT,,YES",
+            "DECLINE,PAYFULL,NO", "DECLINE,INSTALMENT,NO", "ACCEPT,,NO"
+        })
+        void shouldAwaitJudicialDecisionAfterClaimantRespondsToDefendantVaryJudgment(
+            GARespondentDebtorOfferOptionsGAspec offer, GADebtorPaymentPlanGAspec plan, YesOrNo represented
+        ) {
             List<Element<GARespondentResponse>> respondentsResponses = new ArrayList<>();
-
             GARespondentResponse respondent1Response = new GARespondentResponse()
-                .setGeneralAppRespondent1Representative(YES)
-                .setGaRespondentDetails("id")
-                ;
+                .setGeneralAppRespondent1Representative(represented)
+                .setGaRespondentDetails("id");
             respondentsResponses.add(element(respondent1Response));
             when(coreCaseDataService.startUpdate(any(), any())).thenReturn(getStartEventResponse(NO, YES));
             when(coreCaseDataService.caseDataContentFromStartEventResponse(any(), anyMap())).thenCallRealMethod();
             when(caseDetailsConverter.toGeneralApplicationCaseData(getCallbackParamsOfVary(NO, YES).getRequest().getCaseDetails()))
-                .thenReturn(getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, respondentsResponses).copy().respondentsResponses(respondentsResponses).build());
+                .thenReturn(getSampleGeneralApplicationCaseDataForVaryJudgement(NO, YES, respondentsResponses).copy()
+                    .parentClaimantIsApplicant(NO)
+                    .isGaApplicantLip(represented == YES ? NO : YES)
+                    .isGaRespondentOneLip(represented == YES ? NO : YES)
+                    .respondentsResponses(respondentsResponses)
+                    .gaRespondentDebtorOffer(new GARespondentDebtorOfferGAspec()
+                        .setRespondentDebtorOffer(offer).setPaymentPlan(plan))
+                    .build());
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, YES).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, YES));
 
-            handler.handle(getCallbackParamsOfVary(NO, YES));
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(getCallbackParamsOfVary(NO, YES));
+            assertThat(response.getState()).isEqualTo(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION.name());
+            assertThat(response.getData()).containsEntry("respondentResponseDeadlineChecked", "Yes");
 
             verify(coreCaseDataService, times(1))
                 .startUpdate("1645779506193000", UPDATE_CASE_WITH_GA_STATE);
@@ -686,7 +729,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
                 ((LinkedHashMap<?, ?>) gaDetailsMasterCollection.getFirst()).get("value"),
                 new TypeReference<>() {});
             assertThat(gaDetailsMasterColl.getCaseState())
-                .isEqualTo("Proceeds In Heritage");
+                .isEqualTo("Application Submitted - Awaiting Judicial Decision");
 
         }
 
@@ -1036,7 +1079,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, YES).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, YES));
 
-            var response = handler.handle(getCallbackParams(NO, YES));
+            CallbackResponse response = handler.handle(getCallbackParams(NO, YES));
             assertThat(response).isNotNull();
         }
 
@@ -1165,7 +1208,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, NO).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, NO));
 
-            var response = handler.handle(getCallbackParamsMulti(NO, NO, respondentsResponses, respondentSols));
+            CallbackResponse response = handler.handle(getCallbackParamsMulti(NO, NO, respondentsResponses, respondentSols));
             assertThat(response).isNotNull();
         }
 
@@ -1201,7 +1244,7 @@ class EndGeneralAppBusinessProcessCallbackHandlerTest extends GeneralApplication
             when(caseDetailsConverter.toGeneralApplicationCaseData(getStartEventResponse(NO, NO).getCaseDetails()))
                 .thenReturn(getParentCaseDataBeforeUpdate(NO, NO));
 
-            var response = handler.handle(getCallbackParams(NO, NO));
+            CallbackResponse response = handler.handle(getCallbackParams(NO, NO));
             assertThat(response).isNotNull();
         }
 

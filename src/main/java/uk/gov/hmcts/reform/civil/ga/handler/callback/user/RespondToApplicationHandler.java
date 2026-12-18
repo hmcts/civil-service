@@ -16,7 +16,6 @@ import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.ga.callback.GeneralApplicationCallbackHandler;
 import uk.gov.hmcts.reform.civil.ga.enums.GADebtorPaymentPlanGAspec;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
-import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.helpers.DateFormatHelper;
@@ -66,6 +65,7 @@ import static uk.gov.hmcts.reform.civil.callback.CaseEvent.RESPOND_TO_APPLICATIO
 import static uk.gov.hmcts.reform.civil.ga.enums.GADebtorPaymentPlanGAspec.PAYFULL;
 import static uk.gov.hmcts.reform.civil.ga.enums.GARespondentDebtorOfferOptionsGAspec.ACCEPT;
 import static uk.gov.hmcts.reform.civil.ga.enums.GARespondentDebtorOfferOptionsGAspec.DECLINE;
+import static uk.gov.hmcts.reform.civil.ga.service.flowstate.GaFlowPredicate.isDefendantVaryApplication;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.model.common.DynamicList.fromList;
@@ -128,8 +128,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         GeneralApplicationCaseData caseDataBuilder = caseData.copy();
         String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
 
-        if (caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
-            && caseData.getParentClaimantIsApplicant().equals(NO)) {
+        if (isDefendantVaryApplication(caseData)) {
             caseDataBuilder.generalAppVaryJudgementType(YesOrNo.YES);
             log.info("General app vary judgement type for caseId: {}", caseData.getCcdCaseReference());
         } else {
@@ -179,17 +178,9 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
     private SubmittedCallbackResponse buildResponseConfirmation(CallbackParams callbackParams) {
         GeneralApplicationCaseData caseData = callbackParams.getGeneralApplicationCaseData();
         String authToken = callbackParams.getParams().get(BEARER_TOKEN).toString();
-        // Generate Dashboard Notification for Lip Party
         if (gaForLipService.isGaForLip(caseData) && !caseData.isApplicationBilingual()) {
-
-            if (caseData.getParentClaimantIsApplicant().equals(YesOrNo.NO) && caseData.getGeneralAppType().getTypes().contains(
-                GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)) {
-                if (gaForLipService.isLipApp(caseData)) {
-                    dashboardNotificationService.createOfflineResponseDashboardNotification(caseData, "APPLICANT", authToken);
-                }
-                if (gaForLipService.isLipResp(caseData)) {
-                    dashboardNotificationService.createOfflineResponseDashboardNotification(caseData, "RESPONDENT", authToken);
-                }
+            if (isDefendantVaryApplication(caseData)) {
+                dashboardNotificationService.clearVaryResponsePrompt(caseData, authToken);
             } else {
                 dashboardNotificationService.createResponseDashboardNotification(caseData, "APPLICANT", authToken);
                 dashboardNotificationService.createResponseDashboardNotification(caseData, "RESPONDENT", authToken);
@@ -309,7 +300,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         return format(
             CONFIRMATION_SUMMARY,
             appType,
-            JUDGES_REVIEW_MESSAGE
+            isDefendantVaryApplication(caseData) ? "" : JUDGES_REVIEW_MESSAGE
         );
     }
 
@@ -440,8 +431,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
         YesOrNo generalOther = NO;
         if (Objects.nonNull(caseData.getGeneralAppConsentOrder())) {
             generalOther = caseData.getGaRespondentConsent();
-        } else if (caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
-            && caseData.getParentClaimantIsApplicant().equals(NO)
+        } else if (isDefendantVaryApplication(caseData)
             && ofNullable(caseData.getGaRespondentDebtorOffer()).isPresent()
             && caseData.getGaRespondentDebtorOffer().getRespondentDebtorOffer().equals(ACCEPT)) {
             generalOther = YES;
