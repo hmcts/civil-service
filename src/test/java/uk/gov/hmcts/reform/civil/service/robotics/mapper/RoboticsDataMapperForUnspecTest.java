@@ -281,6 +281,16 @@ class RoboticsDataMapperForUnspecTest {
     }
 
     @Test
+    void shouldMapApplicantSolicitorWithoutEmailWhenUserDetailsAreMissing() {
+        CaseData caseData = CaseDataBuilder.builder().atStateClaimIssuedUnrepresentedDefendants().build();
+        caseData.setApplicantSolicitor1UserDetails(null);
+
+        RoboticsCaseData result = mapper.toRoboticsCaseData(caseData, BEARER_TOKEN);
+
+        assertThat(result.getSolicitors().getFirst().getContactEmailAddress()).isNull();
+    }
+
+    @Test
     void shouldMapToRoboticsCaseData_whenOrganisationPolicyIsNotPresent() {
         CaseData caseData = CaseDataBuilder.builder().atStateClaimIssuedUnrepresentedDefendants()
             .respondent1OrganisationPolicy(null)
