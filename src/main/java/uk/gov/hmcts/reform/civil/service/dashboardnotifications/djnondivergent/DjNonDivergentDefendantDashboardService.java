@@ -27,17 +27,20 @@ public class DjNonDivergentDefendantDashboardService extends DashboardScenarioSe
 
     @Override
     public String getScenario(CaseData caseData) {
+        if (isBufferedRequest(caseData)
+            && caseData.hasWelshDefaultJudgmentRequestAfterExtension()) {
+            return DashboardScenarios.SCENARIO_AAA6_CLAIMANT_INTENT_CCJ_REQUESTED_DEFENDANT.getScenario();
+        }
         return DashboardScenarios.SCENARIO_AAA6_JUDGMENT_ONLINE_DEFAULT_JUDGMENT_ISSUED_DEFENDANT.getScenario();
     }
 
     @Override
     public boolean shouldRecordScenario(CaseData caseData) {
-        boolean isLip = caseData.isRespondent1LiP();
-        boolean isJudgmentRequestedOnCase =
-            CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState());
-        boolean judgmentBufferEnabled =
-            toggleService.isJudgmentBufferEnabled();
+        return caseData.isRespondent1LiP()
+            && (!isBufferedRequest(caseData) || caseData.hasWelshDefaultJudgmentRequestAfterExtension());
+    }
 
-        return isLip && (!judgmentBufferEnabled || !isJudgmentRequestedOnCase);
+    private boolean isBufferedRequest(CaseData caseData) {
+        return toggleService.isJudgmentBufferEnabled() && CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState());
     }
 }

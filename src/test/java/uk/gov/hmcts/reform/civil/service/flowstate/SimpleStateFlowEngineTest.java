@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.SmallClaimMedicalLRspec;
 import uk.gov.hmcts.reform.civil.model.StateFlowDTO;
 import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantMediationLip;
 import uk.gov.hmcts.reform.civil.model.citizenui.FeePaymentOutcomeDetails;
 import uk.gov.hmcts.reform.civil.model.citizenui.HelpWithFees;
@@ -4906,6 +4907,27 @@ class SimpleStateFlowEngineTest {
             // Then
             assertThat(stateFlowDTO.getState()).isNotNull();
             assertThat(stateFlowDTO.getState().getName()).isEqualTo(CLAIM_ISSUED.fullName());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"WELSH, 1", "BOTH, 1", "WELSH, -1", "BOTH, -1"})
+        void unansweredExtensionRetainsIssuedStateForResponseAndDefaultJudgment(String language, int deadlineOffset) {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued1v1UnrepresentedDefendantSpec()
+                .applicant1Represented(NO)
+                .respondent1Represented(NO)
+                .build();
+            caseData.setCaseAccessCategory(SPEC_CLAIM);
+            caseData.setTakenOfflineDate(null);
+            caseData.setRespondent1PinToPostLRspec(new DefendantPinToPostLRspec());
+            caseData.setClaimNotificationDeadline(LocalDateTime.now().plusWeeks(2));
+            LocalDateTime deadline = LocalDateTime.now().plusDays(deadlineOffset);
+            caseData.setRespondent1TimeExtensionDate(deadline);
+            caseData.setRespondent1ResponseDeadline(deadline);
+            caseData.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+                new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+
+            assertThat(stateFlowEngine.evaluateSpec(caseData).getState().getName()).isEqualTo(CLAIM_ISSUED.fullName());
         }
 
         @Test

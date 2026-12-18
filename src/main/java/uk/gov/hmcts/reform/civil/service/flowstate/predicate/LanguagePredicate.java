@@ -25,6 +25,10 @@ public non-sealed interface LanguagePredicate extends CaseDataPredicate {
         summary = "Respondent response language is bilingual (initial only)",
         description = "Respondent marked their response as bilingual but has not requested ongoing bilingual processing")
     Predicate<CaseData> onlyInitialResponseIsBilingual = CaseDataPredicate.Language.isRespondentBilingual
-        .and(CaseDataPredicate.Language.hasChangePreference.negate());
+        .and(CaseDataPredicate.Language.hasChangePreference.negate())
+        // Requesting more time can save the response language before the defendant submits a response.
+        .and(data -> data.getRespondent1TimeExtensionDate() == null
+            || data.getRespondent1ResponseDate() != null
+            || data.getRespondent1ClaimResponseTypeForSpec() != null);
 
 }

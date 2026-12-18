@@ -155,7 +155,9 @@ public class DashboardClaimInfoService {
             item.setCcjRequestedDate(caseData.getApplicant1ResponseDate());
         }
 
-        if (caseData.getActiveJudgment() != null) {
+        if (caseData.hasWelshDefaultJudgmentRequestAfterExtension()) {
+            item.setCcjRequestedDate(caseData.getJoDJCreatedDate());
+        } else if (caseData.getActiveJudgment() != null) {
             item.setCcjRequestedDate(caseData.getActiveJudgment().getCreatedTimestamp());
         } else if (caseData.isCcjRequestJudgmentByAdmission() && caseData.hasApplicant1AcceptedCcj()) {
             item.setCcjRequestedDate(caseData.getApplicant1ResponseDate());

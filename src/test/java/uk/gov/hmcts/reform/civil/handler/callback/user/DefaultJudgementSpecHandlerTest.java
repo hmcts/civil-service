@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
@@ -199,6 +201,40 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
                 .isNotEmpty()
                 .doesNotContain("Default judgment cannot be applied for while claim is "
                                     + "in breathing space");
+        }
+
+        private CaseData extendedClaim(String language, LocalDateTime deadline) {
+            CaseData claim = CaseDataBuilder.builder().atStateClaimDetailsNotified().build();
+            claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+                new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+            claim.setRespondent1TimeExtensionDate(LocalDateTime.of(2025, 1, 1, 16, 0));
+            claim.setRespondent1ResponseDeadline(deadline);
+            return claim;
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void allowsExpiredUnansweredExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2025, 1, 15, 16, 0));
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
+            assertThat(response.getErrors()).isEmpty();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void blocksUnexpiredExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2099, 1, 15, 16, 0));
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
+            assertThat(response.getErrors()).contains("The Claim is not eligible for Default Judgment.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WELSH", "BOTH"})
+        void blocksSubmittedResponseAfterExtension(String language) {
+            CaseData claim = extendedClaim(language, LocalDateTime.of(2025, 1, 15, 16, 0));
+            claim.setRespondent1ResponseDate(claim.getRespondent1ResponseDeadline());
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(claim, ABOUT_TO_START));
+            assertThat(response.getErrors()).contains("The Claim is not eligible for Default Judgment.");
         }
 
         @Test

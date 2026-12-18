@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.civil.service.citizenui;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,10 +26,12 @@ import uk.gov.hmcts.reform.civil.model.citizenui.ClaimantLiPResponse;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardClaimInfo;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardClaimStatusFactory;
 import uk.gov.hmcts.reform.civil.model.citizenui.DashboardResponse;
+import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentType;
+import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.CoreCaseEventDataService;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -246,6 +250,23 @@ public class DashboardClaimInfoServiceTest {
         );
         assertThat(claimsForDefendant.getClaims().size()).isEqualTo(3);
         assertThat(claimsForDefendant.getClaims().get(0).getPaymentDate()).isEqualTo(DATE_IN_2025.toLocalDate());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"WELSH,-1,false,0", "ENGLISH,-1,false,-7", "WELSH,1,false,-7", "WELSH,-1,true,-7"})
+    void choosesRequestDateOrExistingFallback(String language, int deadlineOffset, boolean responded, int expectedOffset) {
+        CaseData claim = CaseDataBuilder.builder().atStateJudgmentRequested().build();
+        claim.setJoDJCreatedDate(DATE_IN_2025);
+        claim.setRespondent1TimeExtensionDate(DATE_IN_2025.minusWeeks(2));
+        claim.setRespondent1ResponseDeadline(DATE_IN_2025.plusDays(deadlineOffset));
+        claim.setRespondent1ResponseDate(responded ? DATE_IN_2025 : null);
+        claim.setTakenOfflineDate(DATE_IN_2025.minusDays(7));
+        claim.setCaseDataLiP(new CaseDataLiP().setRespondent1LiPResponse(
+            new RespondentLiPResponse().setRespondent1ResponseLanguage(language)));
+        given(caseDetailsConverter.toCaseData(CASE_DETAILS)).willReturn(claim);
+
+        DashboardResponse response = dashboardClaimInfoService.getDashboardDefendantResponse("authorisation", "123", CURRENT_PAGE_NO);
+        assertThat(response.getClaims().get(0).getCcjRequestedDate()).isEqualTo(DATE_IN_2025.plusDays(expectedOffset));
     }
 
     @Test

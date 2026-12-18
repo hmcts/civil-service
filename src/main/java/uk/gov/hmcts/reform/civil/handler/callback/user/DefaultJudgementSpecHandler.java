@@ -55,6 +55,7 @@ import static uk.gov.hmcts.reform.civil.helpers.DateFormatHelper.DATE;
 import static uk.gov.hmcts.reform.civil.helpers.DateFormatHelper.DATE_TIME_AT;
 import static uk.gov.hmcts.reform.civil.helpers.DateFormatHelper.formatLocalDate;
 import static uk.gov.hmcts.reform.civil.helpers.DateFormatHelper.formatLocalDateTime;
+import static uk.gov.hmcts.reform.civil.helpers.LocalDateTimeHelper.LOCAL_ZONE;
 import static uk.gov.hmcts.reform.civil.utils.DefaultJudgmentUtils.calculateFixedCosts;
 import static uk.gov.hmcts.reform.civil.utils.DefaultJudgmentUtils.calculateFixedCostsOnEntry;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
@@ -197,10 +198,11 @@ public class DefaultJudgementSpecHandler extends CallbackHandler {
             errors.add(BREATHING_SPACE);
         }
 
-        if (caseData.isRespondentResponseBilingual()) {
+        LocalDateTime now = LocalDateTime.now(LOCAL_ZONE);
+        if (caseData.isRespondentResponseBilingual() && !caseData.hasExpiredUnansweredResponseExtension(now)) {
             errors.add(DJ_NOT_VALID_FOR_THIS_LIP_CLAIM);
         } else if (nonNull(caseData.getRespondent1ResponseDeadline())
-            && caseData.getRespondent1ResponseDeadline().isAfter(LocalDateTime.now())) {
+            && caseData.getRespondent1ResponseDeadline().isAfter(now)) {
             String formattedDeadline = formatLocalDateTime(caseData.getRespondent1ResponseDeadline(), DATE_TIME_AT);
             errors.add(format(NOT_VALID_DJ, formattedDeadline));
         }

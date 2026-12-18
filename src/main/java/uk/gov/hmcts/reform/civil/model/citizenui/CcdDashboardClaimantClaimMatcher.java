@@ -106,14 +106,22 @@ public class CcdDashboardClaimantClaimMatcher extends CcdDashboardClaimMatcher i
     }
 
     @Override
+    public boolean hasResponseDeadlineBeenExtended() {
+        return super.hasResponseDeadlineBeenExtended()
+            && !isEligibleForCCJ();
+    }
+
+    @Override
     public boolean isEligibleForCCJ() {
         if (isPaperResponse()) {
             return false;
         }
         return CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT.equals(caseData.getCcdState())
             && caseData.getRespondent1ResponseDeadline() != null
-            && caseData.getRespondent1ResponseDeadline().isBefore(LocalDate.now(LOCAL_ZONE).atTime(FOUR_PM))
-            && caseData.getPaymentTypeSelection() == null;
+            && caseData.getPaymentTypeSelection() == null
+            && (caseData.getRespondent1TimeExtensionDate() == null
+                ? caseData.getRespondent1ResponseDeadline().isBefore(LocalDate.now(LOCAL_ZONE).atTime(FOUR_PM))
+                : caseData.hasExpiredUnansweredResponseExtension(LocalDateTime.now(LOCAL_ZONE)));
     }
 
     @Override
@@ -133,6 +141,9 @@ public class CcdDashboardClaimantClaimMatcher extends CcdDashboardClaimMatcher i
 
     @Override
     public boolean claimantRequestedCountyCourtJudgement() {
+        if (isDefaultJudgementRequested() && caseData.hasWelshDefaultJudgmentRequestAfterExtension()) {
+            return true;
+        }
         return (null != caseData.getCcjPaymentDetails()
             && null != caseData.getCcjPaymentDetails().getCcjJudgmentStatement());
     }
