@@ -11,6 +11,8 @@ import uk.gov.hmcts.reform.dashboard.services.DashboardNotificationService;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
 import uk.gov.hmcts.reform.dashboard.services.TaskListService;
 
+import static uk.gov.hmcts.reform.civil.model.CaseData.baseLocationOf;
+
 @Service
 public class ClaimSettledDefendantDashboardService extends DashboardScenarioService {
 
@@ -46,10 +48,9 @@ public class ClaimSettledDefendantDashboardService extends DashboardScenarioServ
     protected void beforeRecordScenario(CaseData caseData, String authToken) {
         final String caseId = String.valueOf(caseData.getCcdCaseReference());
 
-        if (!featureToggleService.isLocationWhiteListed(caseData.getCaseManagementLocation().getBaseLocation())) {
+        if (!featureToggleService.isLocationWhiteListed(baseLocationOf(caseData))) {
             inactiveGAItems(caseId);
         }
-
     }
 
     private void inactiveGAItems(String caseId) {

@@ -24,6 +24,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.PARENT_CLAIM_SETTLED;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.SETTLE_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_SETTLED;
+import static uk.gov.hmcts.reform.civil.model.CaseData.baseLocationOf;
 
 @Service
 @RequiredArgsConstructor
@@ -67,7 +68,7 @@ public class SettleClaimCallbackHandler extends CallbackHandler {
     private CallbackResponse inactivateTaskListAndBuildConfirmation(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
 
-        if (caseData.isApplicantLiP() && !featureToggleService.isLocationWhiteListed(caseData.getCaseManagementLocation().getBaseLocation())) {
+        if (caseData.isApplicantLiP() && !featureToggleService.isLocationWhiteListed(baseLocationOf(caseData))) {
             taskListService.makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate(
                 caseData.getCcdCaseReference().toString(),
                 CLAIMANT,
@@ -75,7 +76,7 @@ public class SettleClaimCallbackHandler extends CallbackHandler {
             );
         }
 
-        if (caseData.isRespondent1LiP() && !featureToggleService.isLocationWhiteListed(caseData.getCaseManagementLocation().getBaseLocation())) {
+        if (caseData.isRespondent1LiP() && !featureToggleService.isLocationWhiteListed(baseLocationOf(caseData))) {
             taskListService.makeProgressAbleTasksInactiveForCaseIdentifierAndRoleExcludingTemplate(
                 caseData.getCcdCaseReference().toString(),
                 DEFENDANT,

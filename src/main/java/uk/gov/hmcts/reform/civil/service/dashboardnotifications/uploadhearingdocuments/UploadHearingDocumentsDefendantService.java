@@ -10,6 +10,8 @@ import uk.gov.hmcts.reform.civil.service.dashboardnotifications.DashboardScenari
 import uk.gov.hmcts.reform.civil.service.dashboardnotifications.helper.DashboardNotificationHelper;
 import uk.gov.hmcts.reform.dashboard.services.DashboardScenariosService;
 
+import static uk.gov.hmcts.reform.civil.model.CaseData.baseLocationOf;
+
 @Service
 public class UploadHearingDocumentsDefendantService extends DashboardScenarioService {
 
@@ -38,7 +40,7 @@ public class UploadHearingDocumentsDefendantService extends DashboardScenarioSer
         return caseData.isRespondent1NotRepresented()
             && CaseState.CASE_PROGRESSION.equals(caseData.getCcdState())
             && dashboardDecisionHelper.isDashBoardEnabledForCase(caseData)
-            && (featureToggleService.isCaseProgressionEnabledAndLocationWhiteListed(caseData.getCaseManagementLocation().getBaseLocation())
+            && (featureToggleService.isCaseProgressionEnabledAndLocationWhiteListed(baseLocationOf(caseData))
             || featureToggleService.isWelshEnabledForMainCase());
     }
 }
