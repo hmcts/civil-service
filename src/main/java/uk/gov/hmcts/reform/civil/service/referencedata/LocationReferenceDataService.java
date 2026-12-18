@@ -125,11 +125,15 @@ public class LocationReferenceDataService {
 
     public List<LocationRefData> getHearingCourtLocations(String authToken, String serviceId) {
         try {
-            return courtVenueService.getHearingLocationCourts(authTokenGenerator.generate(), authToken, serviceId);
+            return fetchHearingCourtLocations(authToken, serviceId);
         } catch (Exception e) {
             log.error(LOCATION_REFERENCE_DATA_LOOKUP_FAILED, e.getMessage(), e);
         }
         return new ArrayList<>();
+    }
+
+    public List<LocationRefData> fetchHearingCourtLocations(String authToken, String serviceId) {
+        return courtVenueService.getHearingLocationCourts(authTokenGenerator.generate(), authToken, serviceId);
     }
 
     private List<LocationRefData> onlyEnglandAndWalesLocations(List<LocationRefData> locationRefData) {
