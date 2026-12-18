@@ -1793,5 +1793,53 @@
         "CRUD": "R"
       }
     ]
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SS",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabelDefault",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SS",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SSVaryJudgement",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabelDefault",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "useSameSolicitorResponseWording",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "R"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "varyPaymentTermsResponseWording",
+    "UserRoles": ["wlu-admin"],
+    "CRUD": "R"
   }
 ]

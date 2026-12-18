@@ -2065,5 +2065,53 @@
         "CRUD": "R"
       }
     ]
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SS",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabelDefault",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SS",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabel1v2SSVaryJudgement",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "gaRespondentConsentLabelDefault",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "generalAppRespondent1RepresentativeLabel1v2SSVaryJudgement",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "useSameSolicitorResponseWording",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
+  },
+  {
+    "CaseTypeID": "GENERALAPPLICATION",
+    "CaseFieldID": "varyPaymentTermsResponseWording",
+    "UserRoles": ["citizen-profile", "cui-admin-profile"],
+    "CRUD": "CRU"
   }
 ]

@@ -234,6 +234,8 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
     private String respondent1OrganisationIDCopy;
     private String respondent2OrganisationIDCopy;
     private YesOrNo respondent2SameLegalRepresentative;
+    private YesOrNo useSameSolicitorResponseWording;
+    private YesOrNo varyPaymentTermsResponseWording;
     private GAReferToJudgeGAspec referToJudge;
     private GAReferToLegalAdvisorGAspec referToLegalAdvisor;
     private LocalDateTime applicationClosedDate;
@@ -507,6 +509,8 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
         this.respondent1OrganisationIDCopy = other.respondent1OrganisationIDCopy;
         this.respondent2OrganisationIDCopy = other.respondent2OrganisationIDCopy;
         this.respondent2SameLegalRepresentative = other.respondent2SameLegalRepresentative;
+        this.useSameSolicitorResponseWording = other.useSameSolicitorResponseWording;
+        this.varyPaymentTermsResponseWording = other.varyPaymentTermsResponseWording;
         this.referToJudge = other.referToJudge;
         this.referToLegalAdvisor = other.referToLegalAdvisor;
         this.applicationClosedDate = other.applicationClosedDate;
@@ -1231,6 +1235,18 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
 
     public GeneralApplicationCaseData respondent2SameLegalRepresentative(YesOrNo respondent2SameLegalRepresentative) {
         this.respondent2SameLegalRepresentative = respondent2SameLegalRepresentative;
+        return this;
+    }
+
+    public GeneralApplicationCaseData useSameSolicitorResponseWording(
+        YesOrNo useSameSolicitorResponseWording
+    ) {
+        this.useSameSolicitorResponseWording = useSameSolicitorResponseWording;
+        return this;
+    }
+
+    public GeneralApplicationCaseData varyPaymentTermsResponseWording(YesOrNo varyPaymentTermsResponseWording) {
+        this.varyPaymentTermsResponseWording = varyPaymentTermsResponseWording;
         return this;
     }
 

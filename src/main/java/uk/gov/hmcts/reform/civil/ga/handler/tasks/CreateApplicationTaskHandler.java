@@ -114,7 +114,8 @@ public class CreateApplicationTaskHandler extends BaseExternalTaskHandler {
         boolean claimantBilingual = BILINGUAL_TYPES.contains(caseData.getClaimantBilingualLanguagePreference());
         boolean defendantBilingual = caseData.getRespondent1LiPResponse() != null
             && BILINGUAL_TYPES.contains(caseData.getRespondent1LiPResponse().getRespondent1ResponseLanguage());
-        generalAppCaseData = createGeneralApplicationCase(caseId, generalApplication, claimantBilingual, defendantBilingual);
+        generalAppCaseData = createGeneralApplicationCase(
+            caseId, generalApplication, claimantBilingual, defendantBilingual);
         updateParentCaseGeneralApplication(variables, generalApplication, generalAppCaseData);
         caseData = withoutNoticeNoConsent(generalApplication, caseData, generalAppCaseData);
 
