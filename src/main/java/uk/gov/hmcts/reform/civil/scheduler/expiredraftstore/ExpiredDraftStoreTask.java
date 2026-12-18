@@ -27,6 +27,7 @@ public class ExpiredDraftStoreTask implements ScheduledTask<List<UUID>, String> 
     @Override
     public void accept(List<UUID> batch) {
         if (batch != null && !batch.isEmpty()) {
+            // Hard delete. This is the purge for drafts past expires_at, including ones already soft-deleted.
             draftStoreTransactionService.deleteByIdsInNewTransaction(batch);
         }
     }

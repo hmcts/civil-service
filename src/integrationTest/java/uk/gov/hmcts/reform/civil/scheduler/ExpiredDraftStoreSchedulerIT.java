@@ -77,6 +77,7 @@ public class ExpiredDraftStoreSchedulerIT {
             now.minusDays(3),
             now.minusDays(2),
             now.minusDays(1),
+            null,
             null
         );
 
@@ -89,6 +90,7 @@ public class ExpiredDraftStoreSchedulerIT {
             now.minusDays(1),
             now,
             now.plusHours(1),
+            null,
             null
         );
 
@@ -128,6 +130,7 @@ public class ExpiredDraftStoreSchedulerIT {
                 now.minusDays(3),
                 now.minusDays(2),
                 now.minusDays(1),
+                null,
                 null
             ));
         }
@@ -142,6 +145,46 @@ public class ExpiredDraftStoreSchedulerIT {
             argThat(config -> ExpiredDraftStoreScheduler.SCHEDULER_NAME.equals(config.getSchedulerName())),
             any()
         );
+    }
+
+    @Test
+    void shouldKeepSoftDeletedDraftUntilItExpiresThenPurgeIt() {
+        when(featureToggleService.isSpringSchedulerEnabled(ExpiredDraftStoreScheduler.SCHEDULER_NAME))
+            .thenReturn(true);
+
+        OffsetDateTime now = OffsetDateTime.now();
+        DraftStoreEntity retained = new DraftStoreEntity(
+            UUID.randomUUID(),
+            "user-soft-kept",
+            null,
+            DraftType.DRAFT_CLAIM,
+            Map.of("data", "soft-deleted-open"),
+            now.minusDays(1),
+            now,
+            now.plusDays(10),
+            null,
+            now.minusHours(1)
+        );
+        DraftStoreEntity readyToPurge = new DraftStoreEntity(
+            UUID.randomUUID(),
+            "user-soft-expired",
+            null,
+            DraftType.DRAFT_CLAIM,
+            Map.of("data", "soft-deleted-expired"),
+            now.minusDays(3),
+            now.minusDays(2),
+            now.minusDays(1),
+            null,
+            now.minusDays(2)
+        );
+        draftStoreRepository.save(retained);
+        draftStoreRepository.save(readyToPurge);
+
+        scheduler.runScheduledTask();
+
+        assertThat(draftStoreRepository.findById(retained.getId())).isPresent();
+        assertThat(draftStoreRepository.findById(retained.getId()).orElseThrow().getDeletedAt()).isNotNull();
+        assertThat(draftStoreRepository.findById(readyToPurge.getId())).isEmpty();
     }
 
     @Test
@@ -160,6 +203,7 @@ public class ExpiredDraftStoreSchedulerIT {
             now.minusDays(3),
             now.minusDays(2),
             now.minusDays(1),
+            null,
             null
         );
 

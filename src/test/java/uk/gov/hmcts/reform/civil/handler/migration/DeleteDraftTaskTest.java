@@ -36,7 +36,7 @@ class DeleteDraftTaskTest {
 
         task.migrateUserDrafts(reference);
 
-        verify(draftStoreService).deleteDraft(draftId, "user-1", DraftType.DRAFT_CLAIM);
+        verify(draftStoreService).hardDeleteDraft(draftId, "user-1", DraftType.DRAFT_CLAIM);
     }
 
     @Test

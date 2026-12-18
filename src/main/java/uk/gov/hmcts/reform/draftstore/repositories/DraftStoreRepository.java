@@ -1,7 +1,9 @@
 package uk.gov.hmcts.reform.draftstore.repositories;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,39 +19,102 @@ import java.util.UUID;
 @Repository
 public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UUID> {
 
-    List<DraftStoreEntity> findByUserIdAndDraftType(String userId, DraftType draftType);
+    List<DraftStoreEntity> findByUserIdAndDraftTypeAndDeletedAtIsNull(String userId, DraftType draftType);
 
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNull(String userId, DraftType draftType);
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndDeletedAtIsNull(
+        String userId,
+        DraftType draftType
+    );
 
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfter(
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdIsNullAndExpiresAtAfterAndDeletedAtIsNull(
         String userId,
         DraftType draftType,
         OffsetDateTime now
     );
 
-    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfter(
+    Optional<DraftStoreEntity> findByUserIdAndDraftTypeAndCaseIdAndExpiresAtAfterAndDeletedAtIsNull(
         String userId,
         DraftType draftType,
         String caseId,
         OffsetDateTime now
     );
 
-    Optional<DraftStoreEntity> findByIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+    Optional<DraftStoreEntity> findByIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
         UUID id,
         String userId,
         DraftType draftType,
         OffsetDateTime now
     );
 
-    Optional<DraftStoreEntity> findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfter(
+    /**
+     * Locks the active draft for the caller's transaction. A soft delete that commits first matches no row,
+     * so the caller does not write over {@code deleted_at}. A delete that arrives later waits for this lock.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT d FROM DraftStoreEntity d
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+          AND d.expiresAt > :now
+          AND d.deletedAt IS NULL
+        """)
+    Optional<DraftStoreEntity> findActiveByIdForUpdate(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType,
+        @Param("now") OffsetDateTime now
+    );
+
+    Optional<DraftStoreEntity> findBySubmissionIdAndUserIdAndDraftTypeAndExpiresAtAfterAndDeletedAtIsNull(
         String submissionId,
         String userId,
         DraftType draftType,
         OffsetDateTime now
     );
 
-    long deleteByIdAndUserIdAndDraftType(UUID id, String userId, DraftType draftType);
+    /**
+     * Marks the draft deleted without removing the row. Clears the persistence context so a managed
+     * copy is not flushed back over {@code deleted_at}. Already-deleted rows are left unchanged.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        UPDATE DraftStoreEntity d
+        SET d.deletedAt = :deletedAt, d.updatedAt = :updatedAt
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+          AND d.deletedAt IS NULL
+        """)
+    int softDeleteByIdAndUserIdAndDraftType(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType,
+        @Param("deletedAt") OffsetDateTime deletedAt,
+        @Param("updatedAt") OffsetDateTime updatedAt
+    );
 
+    /**
+     * Removes the row. Used by the migration task, which has to be able to drop a draft and its payload
+     * immediately rather than wait for {@code expires_at}.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        DELETE FROM DraftStoreEntity d
+        WHERE d.id = :id
+          AND d.userId = :userId
+          AND d.draftType = :draftType
+        """)
+    int hardDeleteByIdAndUserIdAndDraftType(
+        @Param("id") UUID id,
+        @Param("userId") String userId,
+        @Param("draftType") DraftType draftType
+    );
+
+    /**
+     * Drafts past {@code expires_at}, including soft-deleted ones. The expired-draft scheduler
+     * hard-deletes these. That purge is what removes a soft-deleted row.
+     */
     @Query("SELECT d.id FROM DraftStoreEntity d WHERE d.expiresAt < :now ORDER BY d.id ASC")
     List<UUID> findExpiredIds(@Param("now") OffsetDateTime now, Pageable pageable);
 
@@ -62,6 +127,7 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         UPDATE DraftStoreEntity d
         SET d.expiresAt = :expiresAt, d.updatedAt = :updatedAt
         WHERE d.id = :id AND d.userId = :userId AND d.draftType = :draftType
+          AND d.deletedAt IS NULL
         """)
     int updateExpiresAt(
         @Param("id") UUID id,
@@ -80,6 +146,7 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
           AND d.draftType = :draftType
           AND d.caseId IS NULL
           AND d.submissionId IS NULL
+          AND d.deletedAt IS NULL
         """)
     int claimSubmission(
         @Param("id") UUID id,
@@ -97,6 +164,7 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
           AND d.userId = :userId
           AND d.draftType = :draftType
           AND d.caseId IS NULL
+          AND d.deletedAt IS NULL
         """)
     int linkCaseId(
         @Param("id") UUID id,
@@ -119,6 +187,7 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
         WHERE d.id = :id
           AND d.userId = :userId
           AND d.draftType = :draftType
+          AND d.deletedAt IS NULL
           AND (d.caseId IS NULL OR d.caseId = :caseId)
         """)
     int linkCaseIdUnlessLinkedElsewhere(
@@ -137,6 +206,7 @@ public interface DraftStoreRepository extends JpaRepository<DraftStoreEntity, UU
           AND d.draftType = :draftType
           AND d.caseId IS NULL
           AND d.submissionId IS NOT NULL
+          AND d.deletedAt IS NULL
         """)
     int releaseSubmission(
         @Param("id") UUID id,

@@ -22,7 +22,7 @@ public class DeleteDraftTask extends MigrationTaskWithMetadata<DraftClaimReferen
 
     @Override
     protected void migrateUserDrafts(DraftClaimReference reference) {
-        draftStoreService.deleteDraft(
+        draftStoreService.hardDeleteDraft(
             reference.getDraftUuid(),
             reference.getUserId(),
             DraftType.DRAFT_CLAIM
