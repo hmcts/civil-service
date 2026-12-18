@@ -54,6 +54,22 @@
       <bpmn:incoming>Flow_19b6252</bpmn:incoming>
       <bpmn:outgoing>Flow_1w6u1nb</bpmn:outgoing>
     </bpmn:serviceTask>
+    <bpmn:callActivity id="Activity_endBulkBusinessProcess" name="End Business Process (Bulk)" calledElement="EndBusinessProcess">
+      <bpmn:extensionElements>
+        <camunda:in variables="all" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1w6u1nb</bpmn:incoming>
+      <bpmn:outgoing>Flow_bulkEndToTrigger</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="triggerBulkClaimSpecAfterPayment" name="Trigger Create Claim Spec After Payment" camunda:type="external" camunda:topic="processCaseEvent">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="caseEvent">TRIGGER_BULK_CLAIM_SPEC_AFTER_PAYMENT</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_bulkEndToTrigger</bpmn:incoming>
+      <bpmn:outgoing>Flow_triggerToEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
     <bpmn:boundaryEvent id="Event_0x002k6" name="Abort" attachedToRef="Activity_032r20h">
       <bpmn:outgoing>Flow_0o4v7r8</bpmn:outgoing>
       <bpmn:errorEventDefinition id="ErrorEventDefinition_0tuodkh" />
@@ -66,7 +82,9 @@
     <bpmn:sequenceFlow id="Flow_1p0hwod" name="Bulk Claim Disabled" sourceRef="Gateway_0hk669b" targetRef="Activity_19rrcw0">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${empty flowFlags.BULK_CLAIM_ENABLED || !flowFlags.BULK_CLAIM_ENABLED}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_1w6u1nb" sourceRef="makeBulkClaimPayment" targetRef="Activity_19rrcw0" />
+    <bpmn:sequenceFlow id="Flow_1w6u1nb" sourceRef="makeBulkClaimPayment" targetRef="Activity_endBulkBusinessProcess" />
+    <bpmn:sequenceFlow id="Flow_bulkEndToTrigger" sourceRef="Activity_endBulkBusinessProcess" targetRef="triggerBulkClaimSpecAfterPayment" />
+    <bpmn:sequenceFlow id="Flow_triggerToEnd" sourceRef="triggerBulkClaimSpecAfterPayment" targetRef="Event_1irqmkk" />
     <bpmn:sequenceFlow id="Flow_15e1wbe" sourceRef="serviceRequestAPI" targetRef="Gateway_0hk669b" />
     <bpmn:sequenceFlow id="Flow_19b6252" name="Bulk Claim Enabled" sourceRef="Gateway_0hk669b" targetRef="makeBulkClaimPayment">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!empty flowFlags.BULK_CLAIM_ENABLED &amp;&amp; flowFlags.BULK_CLAIM_ENABLED}</bpmn:conditionExpression>
@@ -76,17 +94,17 @@
         <camunda:in variables="all" />
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_1p0hwod</bpmn:incoming>
-      <bpmn:incoming>Flow_1w6u1nb</bpmn:incoming>
       <bpmn:outgoing>Flow_17vsjp4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:endEvent id="Event_1irqmkk">
       <bpmn:incoming>Flow_17vsjp4</bpmn:incoming>
+      <bpmn:incoming>Flow_triggerToEnd</bpmn:incoming>
     </bpmn:endEvent>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="CreateServiceRequestClaim">
       <bpmndi:BPMNShape id="Participant_0fyrupj_di" bpmnElement="Participant_0fyrupj" isHorizontal="true">
-        <dc:Bounds x="160" y="80" width="1198" height="380" />
+        <dc:Bounds x="160" y="80" width="1390" height="420" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_0yfoky6_di" bpmnElement="Event_0yfoky6">
         <dc:Bounds x="202" y="242" width="36" height="36" />
@@ -113,11 +131,17 @@
         <dc:Bounds x="880" y="360" width="100" height="80" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_endBulkBusinessProcess_di" bpmnElement="Activity_endBulkBusinessProcess">
+        <dc:Bounds x="1040" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="triggerBulkClaimSpecAfterPayment_di" bpmnElement="triggerBulkClaimSpecAfterPayment">
+        <dc:Bounds x="1190" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_19rrcw0_di" bpmnElement="Activity_19rrcw0">
         <dc:Bounds x="1030" y="220" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_1irqmkk_di" bpmnElement="Event_1irqmkk">
-        <dc:Bounds x="1222" y="242" width="36" height="36" />
+        <dc:Bounds x="1360" y="242" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_0x002k6_di" bpmnElement="Event_0x002k6">
         <dc:Bounds x="322" y="202" width="36" height="36" />
@@ -139,7 +163,7 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_17vsjp4_di" bpmnElement="Flow_17vsjp4">
         <di:waypoint x="1130" y="260" />
-        <di:waypoint x="1222" y="260" />
+        <di:waypoint x="1360" y="260" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_1yheet4_di" bpmnElement="Flow_1yheet4">
         <di:waypoint x="600" y="260" />
@@ -154,8 +178,16 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_1w6u1nb_di" bpmnElement="Flow_1w6u1nb">
         <di:waypoint x="980" y="400" />
-        <di:waypoint x="1100" y="400" />
-        <di:waypoint x="1100" y="300" />
+        <di:waypoint x="1040" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_bulkEndToTrigger_di" bpmnElement="Flow_bulkEndToTrigger">
+        <di:waypoint x="1140" y="400" />
+        <di:waypoint x="1190" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_triggerToEnd_di" bpmnElement="Flow_triggerToEnd">
+        <di:waypoint x="1290" y="400" />
+        <di:waypoint x="1378" y="400" />
+        <di:waypoint x="1378" y="278" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15e1wbe_di" bpmnElement="Flow_15e1wbe">
         <di:waypoint x="800" y="260" />

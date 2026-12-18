@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OCCC-842 G1 Create Claim sample bulk submit (requestType=mcolClaim).
+
+  Based on civil-sdt-common Claim.xsd + BulkSubmitRequest.xsd and
+  Confluence Link 2 (XML→OCMC field map) / Link 3 (defaults).
+
+  Amounts are in pence. Defendant postcodes must match UK pattern (e.g. TW13 4DA).
+  Particulars: 1–24 lines, max 45 chars each.
+
+  Header sdtCustomerId is used later for PRD org matching (POC: pass organisationId on JSON API).
+-->
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"
+               xmlns:bul="http://ws.sdt.moj.gov.uk/2013/sdt/BulkRequestSchema"
+               xmlns:bas="http://ws.sdt.moj.gov.uk/2013/sdt/BaseSchema"
+               xmlns:cla="http://ws.sdt.moj.gov.uk/2013/mcol/ClaimSchema">
+  <soap:Header/>
+  <soap:Body>
+<bul:bulkRequest
+    xmlns:bul="http://ws.sdt.moj.gov.uk/2013/sdt/BulkRequestSchema"
+    xmlns:bas="http://ws.sdt.moj.gov.uk/2013/sdt/BaseSchema"
+    xmlns:cla="http://ws.sdt.moj.gov.uk/2013/mcol/ClaimSchema">
+
+  <bul:header>
+    <bul:sdtCustomerId>12345678</bul:sdtCustomerId>
+    <bul:targetApplicationId>mcol</bul:targetApplicationId>
+    <bul:requestCount>1</bul:requestCount>
+    <bul:customerReference>OCCC842-POC-BULK-001</bul:customerReference>
+  </bul:header>
+
+  <bul:requests>
+    <!-- G1 Create Claim — 1v1 with interest + solicitor costs -->
+    <bul:request requestType="mcolClaim" requestId="G1-POC-1V1-001">
+      <bul:mcolClaim>
+        <!-- → solicitorReferences.applicantSolicitor1Reference -->
+        <cla:claimantReference>CLAIM-REF-001</cla:claimantReference>
+
+        <!-- → applicant1 ORGANISATION (Link 3 default) -->
+        <cla:claimant>
+          <cla:name>Bulk Claim Company Ltd</cla:name>
+          <cla:address>
+            <cla:line1>100 High Street</cla:line1>
+            <cla:line2>Floor 2</cla:line2>
+            <cla:line3>Business Park</cla:line3>
+            <!-- line4 → PostTown -->
+            <cla:line4>Reading</cla:line4>
+            <cla:postcode>RG4 7AA</cla:postcode>
+          </cla:address>
+        </cla:claimant>
+
+        <!-- Skipped for Dec POC mapping (consume/store only) -->
+        <!--
+        <cla:claimantCorrespondence>
+          <cla:name>Bulk Corr Desk</cla:name>
+          <cla:address>
+            <cla:line1>PO Box 100</cla:line1>
+            <cla:line2>Reading</cla:line2>
+            <cla:postcode>RG4 7AA</cla:postcode>
+          </cla:address>
+        </cla:claimantCorrespondence>
+        -->
+
+        <!-- → respondent1 INDIVIDUAL, unrepresented (Link 3) -->
+        <cla:defendant1>
+          <cla:name>Sir John Doe</cla:name>
+          <cla:address>
+            <bas:line1>Oak Tree Cottage</bas:line1>
+            <bas:line2>Antrim Lane</bas:line2>
+            <bas:line3>County</bas:line3>
+            <bas:line4>Feltham</bas:line4>
+            <bas:postcode>TW13 4DA</bas:postcode>
+          </cla:address>
+        </cla:defendant1>
+
+        <!-- Optional defendant2 → addRespondent2=Yes / respondent2 -->
+        <!--
+        <cla:defendant2>
+          <cla:name>Dr James Cameron</cla:name>
+          <cla:address>
+            <bas:line1>22 River Road</bas:line1>
+            <bas:line2>West Side</bas:line2>
+            <bas:line4>Feltham</bas:line4>
+            <bas:postcode>TW13 4DA</bas:postcode>
+          </cla:address>
+        </cla:defendant2>
+        -->
+
+        <!-- Consumed only for Dec POC -->
+        <cla:sendParticularsSeparately>false</cla:sendParticularsSeparately>
+
+        <!-- → claimInterest Yes/No -->
+        <cla:reserveRightToClaimInterest>true</cla:reserveRightToClaimInterest>
+
+        <!-- dailyAmount (pence) → sameRateInterestSelection.differentRate (pounds)
+             owedDate → interestFromSpecificDate + timeline date -->
+        <cla:interest>
+          <cla:dailyAmount>100</cla:dailyAmount>
+          <cla:owedDate>2023-10-20</cla:owedDate>
+          <cla:claimDate>2023-10-20</cla:claimDate>
+          <cla:claimAmountInterestBase>87989</cla:claimAmountInterestBase>
+        </cla:interest>
+
+        <!-- pence → totalClaimAmount pounds (87989 → 879.89) -->
+        <cla:claimAmount>87989</cla:claimAmount>
+
+        <!-- → fixedCosts.claimFixedCosts=Yes + fixedCostAmount (pence string) -->
+        <cla:solicitorCost>5000</cla:solicitorCost>
+
+        <!-- → detailsOfClaim (+ timeline description) -->
+        <cla:particulars>Goods supplied and not paid for</cla:particulars>
+
+        <!-- Link 2: VulnerabilityQuestions — not mapped in Dec POC yet -->
+        <cla:claimantWitnessVulnerable>
+          <cla:isVulnerable>false</cla:isVulnerable>
+        </cla:claimantWitnessVulnerable>
+
+        <!-- → uiStatementOfTruth.name; role defaulted to "Bulk Claimant" (Link 3) -->
+        <cla:sotSignature>
+          <bas:flag>true</bas:flag>
+          <bas:name>Jane Bulk Issuer</bas:name>
+        </cla:sotSignature>
+      </bul:mcolClaim>
+    </bul:request>
+  </bul:requests>
+</bul:bulkRequest>
+  </soap:Body>
+</soap:Envelope>

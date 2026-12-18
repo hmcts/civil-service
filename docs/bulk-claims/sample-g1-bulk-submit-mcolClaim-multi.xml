@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OCCC-842 G1 Create Claim — multi-claim bulk submit (requestType=mcolClaim).
+
+  POST to civil-sdt: /producers/service/sdtapi
+  Content-Type: application/soap+xml; charset=utf-8
+  Optional header: customerIdamId: <any non-empty value for POC>
+
+  Preview seed customer (civil-sdt DB): sdtCustomerId=12341531 → MCOL.
+  Change customerReference and every requestId / claimantReference before each send.
+  Amounts are in pence. Particulars: max 45 characters per line.
+-->
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"
+               xmlns:bul="http://ws.sdt.moj.gov.uk/2013/sdt/BulkRequestSchema"
+               xmlns:bas="http://ws.sdt.moj.gov.uk/2013/sdt/BaseSchema"
+               xmlns:cla="http://ws.sdt.moj.gov.uk/2013/mcol/ClaimSchema">
+  <soap:Header/>
+  <soap:Body>
+    <bul:bulkRequest>
+      <bul:header>
+        <bul:sdtCustomerId>12341531</bul:sdtCustomerId>
+        <bul:targetApplicationId>MCOL</bul:targetApplicationId>
+        <bul:requestCount>3</bul:requestCount>
+        <bul:customerReference>OCCC842-MULTI-001</bul:customerReference>
+      </bul:header>
+
+      <bul:requests>
+        <!-- Claim 1: 1v1 with interest + solicitor costs -->
+        <bul:request requestType="mcolClaim" requestId="OCCC842-MULTI-REQ-001">
+          <bul:mcolClaim>
+            <cla:claimantReference>OCCC842-CLAIMANT-REF-001</cla:claimantReference>
+            <cla:claimant>
+              <cla:name>Bulk Claim Company Ltd</cla:name>
+              <cla:address>
+                <cla:line1>100 High Street</cla:line1>
+                <cla:line2>Floor 2</cla:line2>
+                <cla:line3>Reading</cla:line3>
+                <cla:postcode>RG4 7AA</cla:postcode>
+              </cla:address>
+            </cla:claimant>
+            <cla:defendant1>
+              <cla:name>Sir John Doe</cla:name>
+              <cla:address>
+                <bas:line1>Oak Tree Cottage</bas:line1>
+                <bas:line2>Antrim Lane</bas:line2>
+                <bas:line3>Feltham</bas:line3>
+                <bas:postcode>TW13 4DA</bas:postcode>
+              </cla:address>
+            </cla:defendant1>
+            <cla:sendParticularsSeparately>false</cla:sendParticularsSeparately>
+            <cla:reserveRightToClaimInterest>true</cla:reserveRightToClaimInterest>
+            <cla:interest>
+              <cla:dailyAmount>100</cla:dailyAmount>
+              <cla:owedDate>2023-10-20</cla:owedDate>
+            </cla:interest>
+            <cla:claimAmount>87989</cla:claimAmount>
+            <cla:solicitorCost>5000</cla:solicitorCost>
+            <cla:particulars>Goods supplied and not paid for</cla:particulars>
+            <cla:sotSignature>
+              <bas:flag>true</bas:flag>
+              <bas:name>Jane Bulk Issuer</bas:name>
+            </cla:sotSignature>
+          </bul:mcolClaim>
+        </bul:request>
+
+        <!-- Claim 2: 1v1 no interest, different amount -->
+        <bul:request requestType="mcolClaim" requestId="OCCC842-MULTI-REQ-002">
+          <bul:mcolClaim>
+            <cla:claimantReference>OCCC842-CLAIMANT-REF-002</cla:claimantReference>
+            <cla:claimant>
+              <cla:name>Bulk Claim Company Ltd</cla:name>
+              <cla:address>
+                <cla:line1>100 High Street</cla:line1>
+                <cla:line2>Floor 2</cla:line2>
+                <cla:line3>Reading</cla:line3>
+                <cla:postcode>RG4 7AA</cla:postcode>
+              </cla:address>
+            </cla:claimant>
+            <cla:defendant1>
+              <cla:name>Ms Alice Brown</cla:name>
+              <cla:address>
+                <bas:line1>14 Station Road</bas:line1>
+                <bas:line2>West End</bas:line2>
+                <bas:line3>Slough</bas:line3>
+                <bas:postcode>SL1 1AA</bas:postcode>
+              </cla:address>
+            </cla:defendant1>
+            <cla:sendParticularsSeparately>false</cla:sendParticularsSeparately>
+            <cla:reserveRightToClaimInterest>false</cla:reserveRightToClaimInterest>
+            <cla:claimAmount>25000</cla:claimAmount>
+            <cla:solicitorCost>0</cla:solicitorCost>
+            <cla:particulars>Invoice overdue for services</cla:particulars>
+            <cla:sotSignature>
+              <bas:flag>true</bas:flag>
+              <bas:name>Jane Bulk Issuer</bas:name>
+            </cla:sotSignature>
+          </bul:mcolClaim>
+        </bul:request>
+
+        <!-- Claim 3: 1v2 (defendant2 present) -->
+        <bul:request requestType="mcolClaim" requestId="OCCC842-MULTI-REQ-003">
+          <bul:mcolClaim>
+            <cla:claimantReference>OCCC842-CLAIMANT-REF-003</cla:claimantReference>
+            <cla:claimant>
+              <cla:name>Bulk Claim Company Ltd</cla:name>
+              <cla:address>
+                <cla:line1>100 High Street</cla:line1>
+                <cla:line2>Floor 2</cla:line2>
+                <cla:line3>Reading</cla:line3>
+                <cla:postcode>RG4 7AA</cla:postcode>
+              </cla:address>
+            </cla:claimant>
+            <cla:defendant1>
+              <cla:name>Mr Robert Green</cla:name>
+              <cla:address>
+                <bas:line1>8 Mill Lane</bas:line1>
+                <bas:line2>North Side</bas:line2>
+                <bas:line3>Hounslow</bas:line3>
+                <bas:postcode>TW3 1AA</bas:postcode>
+              </cla:address>
+            </cla:defendant1>
+            <cla:defendant2>
+              <cla:name>Mrs Sarah Green</cla:name>
+              <cla:address>
+                <bas:line1>8 Mill Lane</bas:line1>
+                <bas:line2>North Side</bas:line2>
+                <bas:line3>Hounslow</bas:line3>
+                <bas:postcode>TW3 1AA</bas:postcode>
+              </cla:address>
+            </cla:defendant2>
+            <cla:sendParticularsSeparately>false</cla:sendParticularsSeparately>
+            <cla:reserveRightToClaimInterest>false</cla:reserveRightToClaimInterest>
+            <cla:claimAmount>150000</cla:claimAmount>
+            <cla:solicitorCost>5000</cla:solicitorCost>
+            <cla:particulars>Joint debt for unpaid goods</cla:particulars>
+            <cla:sotSignature>
+              <bas:flag>true</bas:flag>
+              <bas:name>Jane Bulk Issuer</bas:name>
+            </cla:sotSignature>
+          </bul:mcolClaim>
+        </bul:request>
+      </bul:requests>
+    </bul:bulkRequest>
+  </soap:Body>
+</soap:Envelope>
