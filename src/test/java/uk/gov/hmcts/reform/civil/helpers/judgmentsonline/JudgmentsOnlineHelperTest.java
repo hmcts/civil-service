@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.enums.DJPaymentTypeSelection;
 import uk.gov.hmcts.reform.civil.enums.RepaymentFrequencyDJ;
 import uk.gov.hmcts.reform.civil.model.Address;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.RegistrationInformation;
 import uk.gov.hmcts.reform.civil.model.common.DynamicList;
@@ -287,5 +288,70 @@ public class JudgmentsOnlineHelperTest {
         assertThat(clearedCaseData.getRepaymentSuggestion()).isNull();
         assertThat(clearedCaseData.getRepaymentSummaryObject()).isNull();
         assertThat(clearedCaseData.getShowOldDJFixedCostsScreen()).isNull();
+    }
+
+    @Test
+    void judgmentIsWithheldWhileTheBufferHoldsItInPendingIssue() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(withJudgment(JudgmentState.PENDING_ISSUE))).isTrue();
+    }
+
+    @Test
+    void judgmentIsNotWithheldForADivergentCaseWhereRequestedIsTerminal() {
+        // A divergent 1v2 judgment is granted as REQUESTED and the case goes offline. It must still report.
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(withJudgment(JudgmentState.REQUESTED))).isFalse();
+    }
+
+    @Test
+    void judgmentIsNotWithheldOnceIssued() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(withJudgment(JudgmentState.ISSUED))).isFalse();
+    }
+
+    @Test
+    void judgmentIsNotWithheldWhenTheRecordCarriesNoState() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(withJudgment(null))).isFalse();
+    }
+
+    @Test
+    void judgmentIsWithheldWhenItWasCancelledAndTheJudgmentDataCleared() {
+        // clearJOCaseData nulls activeJudgment and joDJCreatedDate together.
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(null)
+            .joDJCreatedDate(null)
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(caseData)).isTrue();
+    }
+
+    @Test
+    void judgmentIsNotWithheldWhenSetAsideMovedItToHistoric() {
+        // Set aside leaves activeJudgment null but joDJCreatedDate intact. The judgment was made.
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(null)
+            .joDJCreatedDate(LocalDateTime.now())
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(caseData)).isFalse();
+    }
+
+    @Test
+    void judgmentIsNotWithheldForOlderCasesThatCarryNoJudgmentRecord() {
+        CaseData caseData = CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(null)
+            .joDJCreatedDate(LocalDateTime.now().minusYears(2))
+            .build();
+
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(caseData)).isFalse();
+    }
+
+    @Test
+    void judgmentIsNotWithheldWhenCaseDataIsNull() {
+        assertThat(JudgmentsOnlineHelper.isJudgmentWithheld(null)).isFalse();
+    }
+
+    private static CaseData withJudgment(JudgmentState state) {
+        return CaseDataBuilder.builder().build().toBuilder()
+            .activeJudgment(state == null ? new JudgmentDetails() : new JudgmentDetails().setState(state))
+            .joDJCreatedDate(LocalDateTime.now())
+            .build();
     }
 }

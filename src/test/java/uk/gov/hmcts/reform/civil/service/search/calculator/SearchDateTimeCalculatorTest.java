@@ -1,130 +1,216 @@
 package uk.gov.hmcts.reform.civil.service.search.calculator;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import uk.gov.hmcts.reform.civil.bankholidays.NonWorkingDaysCollection;
+import uk.gov.hmcts.reform.civil.bankholidays.PublicHolidaysCollection;
 import uk.gov.hmcts.reform.civil.bankholidays.WorkingDayIndicator;
+import uk.gov.hmcts.reform.civil.service.DeadlinesCalculator;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class SearchDateTimeCalculatorTest {
 
-    private static final ZonedDateTime MONDAY_11AM = ZonedDateTime.of(2025, 6, 5, 11, 0, 0, 0, ZoneOffset.UTC);
+    private static final int WORKING_DAYS = 3;
+    private static final List<LocalTime> REQUEST_TIMES = List.of(
+        LocalTime.of(0, 30),
+        LocalTime.of(12, 0),
+        LocalTime.of(23, 30)
+    );
 
-    @Mock
-    private WorkingDayIndicator workingDayIndicator;
-
-    @InjectMocks
     private SearchDateTimeCalculator calculator;
+    private DeadlinesCalculator deadlinesCalculator;
 
-    @Nested
-    class MinusWorkingHoursTest {
+    @BeforeEach
+    void setUp() {
+        PublicHolidaysCollection publicHolidaysCollection = mock(PublicHolidaysCollection.class);
+        when(publicHolidaysCollection.getPublicHolidays()).thenReturn(Set.of(
+            LocalDate.of(2026, 12, 25),
+            LocalDate.of(2026, 12, 28),
+            LocalDate.of(2027, 1, 1)
+        ));
+        NonWorkingDaysCollection nonWorkingDaysCollection = mock(NonWorkingDaysCollection.class);
+        WorkingDayIndicator workingDayIndicator = new WorkingDayIndicator(publicHolidaysCollection, nonWorkingDaysCollection);
 
-        @BeforeEach
-        void setup() {
-            when(workingDayIndicator.isWorkingDay(any(LocalDate.class))).thenAnswer(invocation -> {
-                LocalDate date = invocation.getArgument(0);
-                if (date == null) {
-                    return false;
-                }
-                return !date.equals(LocalDate.of(2025, 6, 3))
-                    && !date.equals(LocalDate.of(2025, 6, 4))
-                    && !date.equals(LocalDate.of(2025, 5, 29))
-                    && !date.equals(LocalDate.of(2026, 3, 28))
-                    && !date.equals(LocalDate.of(2026, 3, 29))
-                    && !date.equals(LocalDate.of(2026, 10, 24))
-                    && !date.equals(LocalDate.of(2026, 10, 25));
-            });
-        }
+        calculator = new SearchDateTimeCalculator(workingDayIndicator);
+        deadlinesCalculator = new DeadlinesCalculator(workingDayIndicator);
+    }
 
-        @Test
-        void shouldSubtract48HoursAcrossWorkingDays_whenNoNonWorkingDays() {
-            ZonedDateTime result = calculator.minusWorkingHours(MONDAY_11AM, 48);
-            // 48 working hours from Monday 11:00 skips weekend → lands on previous Thursday 11:00
-            assertEquals(ZonedDateTime.of(2025, 6, 1, 11, 0, 0, 0, ZoneOffset.UTC), result);
-        }
+    /**
+     * Mirrors the query built by the judgment buffer: a case is selected when its request time is
+     * strictly before midnight at the end of the cut-off day.
+     */
+    private boolean isReleasable(LocalDateTime requested, LocalDate runDate) {
+        LocalDate cutoff = calculator.latestRequestDateReleasableOn(runDate, WORKING_DAYS);
+        return requested.isBefore(cutoff.plusDays(1).atStartOfDay());
+    }
 
-        @Test
-        void shouldSkipWeekend_whenSubtractingWorkingHours() {
-            // Monday 11:00 minus 48 working hours skips Sat/Sun → lands on Thursday 11:00
-            ZonedDateTime start = ZonedDateTime.of(2025, 6, 5, 11, 0, 0, 0, ZoneOffset.UTC);
-            ZonedDateTime result = calculator.minusWorkingHours(start, 48);
-            assertEquals(ZonedDateTime.of(2025, 6, 1, 11, 0, 0, 0, ZoneOffset.UTC), result);
-        }
+    @ParameterizedTest(name = "request on {0} is released on {1} and not the day before")
+    @MethodSource({"approvedTableNovember2026", "christmasAndNewYear2026"})
+    void shouldReleaseOnApprovedDayAndNotBefore(LocalDateTime requested, LocalDate expectedEntryDate) {
+        assertTrue(
+            isReleasable(requested, expectedEntryDate),
+            requested + " should be released on " + expectedEntryDate
+        );
+        assertFalse(
+            isReleasable(requested, expectedEntryDate.minusDays(1)),
+            requested + " should not be released on " + expectedEntryDate.minusDays(1)
+        );
+    }
 
-        @Test
-        void shouldSkipBankHoliday_whenSubtractingWorkingHours() {
-            ZonedDateTime start = ZonedDateTime.of(
-                2025,
-                6,
-                1,
-                10,
-                0,
-                0,
-                0,
-                ZoneOffset.UTC
-            ); // Thursday after bank holiday
-            ZonedDateTime result = calculator.minusWorkingHours(start, 24);
-            // Should go back to Wednesday (skipping the bank holiday Monday)
-            assertEquals(ZonedDateTime.of(2025, 5, 31, 10, 0, 0, 0, ZoneOffset.UTC), result);
-        }
+    @ParameterizedTest(name = "run on {0} releases requests up to and including {1}")
+    @MethodSource("cutoffs")
+    void shouldReturnLatestReleasableRequestDate(LocalDate runDate, LocalDate expectedCutoff) {
+        assertEquals(expectedCutoff, calculator.latestRequestDateReleasableOn(runDate, WORKING_DAYS));
+    }
 
-        @Test
-        void shouldHandleExactly24Hours() {
-            ZonedDateTime result = calculator.minusWorkingHours(MONDAY_11AM, 24);
-            assertEquals(ZonedDateTime.of(2025, 6, 5, 11, 0, 0, 0, ZoneOffset.UTC).minusDays(1), result);
-        }
+    @ParameterizedTest(name = "run on non-working day {0} has the same cut-off as the run on {1}")
+    @MethodSource("nonWorkingRunDates")
+    void shouldReleaseNothingNewOnNonWorkingDays(LocalDate nonWorkingRunDate, LocalDate previousWorkingRunDate) {
+        assertEquals(
+            calculator.latestRequestDateReleasableOn(previousWorkingRunDate, WORKING_DAYS),
+            calculator.latestRequestDateReleasableOn(nonWorkingRunDate, WORKING_DAYS)
+        );
+    }
 
-        @Test
-        void shouldHandleLessThan24Hours() {
-            ZonedDateTime result = calculator.minusWorkingHours(MONDAY_11AM, 5);
-            assertEquals(MONDAY_11AM.minusHours(5), result);
-        }
+    @Test
+    void shouldIncludeLastInstantOfCutoffDayAndExcludeMidnightOfNextDay() {
+        LocalDate runDate = LocalDate.of(2026, 12, 1);
 
-        @Test
-        void shouldHandleDSTSpringForward_FullDay() {
-            // In 2026, UK DST starts on March 29 at 01:00 (clocks go forward to 02:00)
-            ZoneId london = ZoneId.of("Europe/London");
-            // Monday March 30, 11:00 AM BST (UTC+1)
-            ZonedDateTime monday = ZonedDateTime.of(2026, 3, 30, 11, 0, 0, 0, london);
+        assertTrue(isReleasable(LocalDateTime.of(2026, 11, 26, 23, 59, 59, 999_999_999), runDate));
+        assertFalse(isReleasable(LocalDateTime.of(2026, 11, 27, 0, 0), runDate));
+    }
 
-            // Subtract 48 absolute working hours (2 full working days).
-            ZonedDateTime result = calculator.minusWorkingHours(monday, 48);
+    @Test
+    void shouldReleaseRequestMadeBetweenMidnightAndTwoAmOnCutoffDay() {
+        LocalDate runDate = LocalDate.of(2026, 12, 1);
 
-            assertEquals(10, result.getHour(), "Hour should change because of Spring Forward (lost 1 hour)");
-            assertEquals(26, result.getDayOfMonth());
-        }
+        assertTrue(isReleasable(LocalDateTime.of(2026, 11, 26, 0, 0), runDate));
+        assertTrue(isReleasable(LocalDateTime.of(2026, 11, 26, 1, 30), runDate));
+    }
 
-        @Test
-        void shouldHandleDSTAutumnBack_FullDay() {
-            // In 2026, UK DST ends on October 25 at 02:00 (clocks go back to 01:00)
-            ZoneId london = ZoneId.of("Europe/London");
-            // Monday Oct 26, 11:00 AM GMT (UTC)
-            ZonedDateTime monday = ZonedDateTime.of(2026, 10, 26, 11, 0, 0, 0, london);
+    @Test
+    void shouldReleaseOneAmRequestOnTuesday22DecemberOnTuesday29December() {
+        LocalDateTime requested = LocalDateTime.of(2026, 12, 22, 1, 0);
 
-            // Subtract 48 working hours.
-            ZonedDateTime result = calculator.minusWorkingHours(monday, 48);
+        assertFalse(isReleasable(requested, LocalDate.of(2026, 12, 24)));
+        assertFalse(isReleasable(requested, LocalDate.of(2026, 12, 28)));
+        assertTrue(isReleasable(requested, LocalDate.of(2026, 12, 29)));
+    }
 
-            assertEquals(12, result.getHour(), "Hour should change because of Autumn Back (gained 1 hour)");
-            assertEquals(22, result.getDayOfMonth());
+    @Test
+    void shouldMatchPlusWorkingDaysForEveryRequestDateAndRunDate() {
+        LocalDate from = LocalDate.of(2026, 11, 16);
+        LocalDate to = LocalDate.of(2027, 1, 15);
+
+        for (LocalDate runDate = from; !runDate.isAfter(to); runDate = runDate.plusDays(1)) {
+            LocalDate cutoff = calculator.latestRequestDateReleasableOn(runDate, WORKING_DAYS);
+            for (LocalDate requestDate = from; !requestDate.isAfter(to); requestDate = requestDate.plusDays(1)) {
+                boolean expected = !deadlinesCalculator.plusWorkingDays(requestDate, WORKING_DAYS).isAfter(runDate);
+                boolean actual = !requestDate.isAfter(cutoff);
+                assertEquals(
+                    expected,
+                    actual,
+                    "request date " + requestDate + ", run date " + runDate + ", cut-off " + cutoff
+                );
+            }
         }
     }
 
     @Test
-    void shouldThrowNpe_whenDateTimeIsNull() {
-        assertThrows(NullPointerException.class, () -> calculator.minusWorkingHours(null, 48));
+    void shouldThrowNpe_whenRunDateIsNull() {
+        assertThrows(NullPointerException.class, () -> calculator.latestRequestDateReleasableOn(null, WORKING_DAYS));
+    }
+
+    private static Stream<Arguments> approvedTableNovember2026() {
+        return withRequestTimes(Stream.of(
+            // Mon 23 Nov -> Thu 26 Nov
+            Arguments.of(LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 26)),
+            // Tue 24 Nov -> Fri 27 Nov
+            Arguments.of(LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 27)),
+            // Wed 25 Nov -> Mon 30 Nov
+            Arguments.of(LocalDate.of(2026, 11, 25), LocalDate.of(2026, 11, 30)),
+            // Thu 26 Nov -> Tue 1 Dec
+            Arguments.of(LocalDate.of(2026, 11, 26), LocalDate.of(2026, 12, 1)),
+            // Fri 27 Nov, Sat 28 Nov, Sun 29 Nov -> Wed 2 Dec
+            Arguments.of(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 2)),
+            Arguments.of(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 12, 2)),
+            Arguments.of(LocalDate.of(2026, 11, 29), LocalDate.of(2026, 12, 2))
+        ));
+    }
+
+    private static Stream<Arguments> christmasAndNewYear2026() {
+        return withRequestTimes(Stream.of(
+            Arguments.of(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 24)),
+            Arguments.of(LocalDate.of(2026, 12, 22), LocalDate.of(2026, 12, 29)),
+            Arguments.of(LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 30)),
+            // Thu 24 Dec to Mon 28 Dec -> Thu 31 Dec
+            Arguments.of(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2026, 12, 29), LocalDate.of(2027, 1, 4)),
+            Arguments.of(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 5)),
+            // Thu 31 Dec to Sun 3 Jan -> Wed 6 Jan
+            Arguments.of(LocalDate.of(2026, 12, 31), LocalDate.of(2027, 1, 6)),
+            Arguments.of(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 6)),
+            Arguments.of(LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 6)),
+            Arguments.of(LocalDate.of(2027, 1, 3), LocalDate.of(2027, 1, 6)),
+            Arguments.of(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 7))
+        ));
+    }
+
+    private static Stream<Arguments> withRequestTimes(Stream<Arguments> requestDateAndEntryDate) {
+        return requestDateAndEntryDate.flatMap(arguments -> {
+            LocalDate requestDate = (LocalDate) arguments.get()[0];
+            Object entryDate = arguments.get()[1];
+            return REQUEST_TIMES.stream().map(time -> Arguments.of(requestDate.atTime(time), entryDate));
+        });
+    }
+
+    private static Stream<Arguments> cutoffs() {
+        return Stream.of(
+            // Tue 1 Dec: only Thursday requests and earlier
+            Arguments.of(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 11, 26)),
+            // Wed 2 Dec: Fri, Sat and Sun requests are now released
+            Arguments.of(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 11, 29)),
+            Arguments.of(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 25)),
+            Arguments.of(LocalDate.of(2026, 12, 29), LocalDate.of(2026, 12, 22)),
+            Arguments.of(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 28)),
+            Arguments.of(LocalDate.of(2027, 1, 6), LocalDate.of(2027, 1, 3))
+        );
+    }
+
+    private static Stream<Arguments> nonWorkingRunDates() {
+        return Stream.of(
+            // weekend
+            Arguments.of(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 27)),
+            Arguments.of(LocalDate.of(2026, 11, 29), LocalDate.of(2026, 11, 27)),
+            // Christmas bank holidays and the weekend between them
+            Arguments.of(LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 24)),
+            Arguments.of(LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 24)),
+            Arguments.of(LocalDate.of(2026, 12, 27), LocalDate.of(2026, 12, 24)),
+            Arguments.of(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 24)),
+            // New Year bank holiday and weekend
+            Arguments.of(LocalDate.of(2027, 1, 1), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2027, 1, 2), LocalDate.of(2026, 12, 31)),
+            Arguments.of(LocalDate.of(2027, 1, 3), LocalDate.of(2026, 12, 31))
+        );
     }
 }

@@ -3,10 +3,7 @@ package uk.gov.hmcts.reform.civil.service.notification.robotics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.civil.model.CaseData;
-import uk.gov.hmcts.reform.civil.service.robotics.JsonSchemaValidationService;
 import uk.gov.hmcts.reform.civil.service.robotics.RoboticsNotificationService;
-import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForUnspec;
-import uk.gov.hmcts.reform.civil.service.robotics.mapper.RoboticsDataMapperForSpec;
 import uk.gov.hmcts.reform.civil.service.robotics.utils.RoboticsDataUtil;
 
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
@@ -15,11 +12,8 @@ import static uk.gov.hmcts.reform.civil.enums.CaseCategory.SPEC_CLAIM;
 @Component
 public class DefaultJudgmentRoboticsNotifier extends RoboticsNotifier {
 
-    public DefaultJudgmentRoboticsNotifier(RoboticsNotificationService roboticsNotificationService,
-                                           JsonSchemaValidationService jsonSchemaValidationService,
-                                           RoboticsDataMapperForUnspec roboticsDataMapper,
-                                           RoboticsDataMapperForSpec roboticsDataMapperForSpec) {
-        super(roboticsNotificationService, jsonSchemaValidationService, roboticsDataMapper, roboticsDataMapperForSpec);
+    public DefaultJudgmentRoboticsNotifier(RoboticsNotificationService roboticsNotificationService) {
+        super(roboticsNotificationService);
     }
 
     @Override

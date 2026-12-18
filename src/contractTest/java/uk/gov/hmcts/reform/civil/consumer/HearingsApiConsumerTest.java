@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @Import({HearingsService.class})
-@PactTestFor(providerName = "fis_hmc_api")
+@PactTestFor(providerName = "hmcHearingServiceProvider")
 @MockServerConfig(hostInterface = "localhost", port = "8991")
 @TestPropertySource(properties = {
     "hmc.api.url=http://localhost:8991",

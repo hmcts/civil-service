@@ -13,11 +13,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import uk.gov.hmcts.reform.ccd.client.CaseAccessDataStoreApi;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRoleWithOrganisation;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesRequest;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResource;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResponse;
+import uk.gov.hmcts.reform.ccd.model.AddCaseAssignedUserRolesRequest;
+import uk.gov.hmcts.reform.ccd.model.CaseAssignedUserRoleWithOrganisation;
 
 import java.io.IOException;
 import java.util.List;
@@ -35,6 +38,36 @@ public class CaseAssignmentApiConsumerTest extends BaseContractTest {
 
     @Autowired
     private CaseAssignmentApi caseAssignmentApi;
+
+    @Autowired
+    private CaseAccessDataStoreApi caseAccessDataStoreApi;
+
+    @Pact(consumer = "civil_service")
+    public RequestResponsePact addCaseUserRole(PactDslWithProvider builder) {
+        return builder.given("A User Role exists for a Case")
+            .uponReceiving("a request to add a solicitor role for a Civil case")
+            .method("POST").path(ENDPOINT)
+            .headers(AUTHORIZATION_HEADER, AUTHORIZATION_TOKEN, SERVICE_AUTHORIZATION_HEADER, SERVICE_AUTH_TOKEN)
+            .body("""
+                {"case_users":[{"case_id":"1583841721773828","case_role":"[APPLICANTSOLICITORONE]",
+                "user_id":"solicitor-user","organisation_id":"ORG1234"}]}
+                """, MediaType.APPLICATION_JSON_VALUE)
+            .willRespondWith().status(HttpStatus.SC_CREATED)
+            .body("""
+                {"status_message":"Case-User-Role assignments created successfully"}
+                """, MediaType.APPLICATION_JSON_VALUE)
+            .toPact();
+    }
+
+    @Test
+    @PactTestFor(pactMethod = "addCaseUserRole")
+    void addsSolicitorRole() {
+        var role = new CaseAssignedUserRoleWithOrganisation()
+            .setCaseDataId("1583841721773828").setCaseRole("[APPLICANTSOLICITORONE]")
+            .setUserId("solicitor-user").setOrganisationId("ORG1234");
+        caseAccessDataStoreApi.addCaseUserRoles(AUTHORIZATION_TOKEN, SERVICE_AUTH_TOKEN,
+                                               new AddCaseAssignedUserRolesRequest(List.of(role)));
+    }
 
     @Pact(consumer = "civil_service")
     public RequestResponsePact getUserRoles(PactDslWithProvider builder)

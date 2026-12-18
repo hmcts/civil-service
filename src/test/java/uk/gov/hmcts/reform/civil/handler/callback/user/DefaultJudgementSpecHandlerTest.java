@@ -1367,6 +1367,9 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             caseDataBefore.setCaseNameHmctsInternal("Mr. John Rambo v Dis Guy");
             caseDataBefore.setCaseNamePublic("'John Rambo' v 'Dis Guy'");
 
+            // The judgment buffer scheduler compares joDJCreatedDate by calendar day, so it must be the UK local clock value
+            LocalDateTime requestedAt = LocalDateTime.of(2026, 11, 27, 23, 30, 15);
+            when(time.now()).thenReturn(requestedAt);
             when(featureToggleService.isJudgmentBufferEnabled()).thenReturn(true);
             when(addressMapper.toRoboticsAddress(any())).thenReturn(new RoboticsAddress());
 
@@ -1393,6 +1396,7 @@ public class DefaultJudgementSpecHandlerTest extends BaseCallbackHandlerTest {
             assertThat(updatedData.getBusinessProcess()).isNotNull();
             assertThat(updatedData.getBusinessProcess().getCamundaEvent()).isEqualTo(JUDGMENT_REQUESTED_SPEC.name());
             assertThat(response.getState()).isEqualTo(CaseState.JUDGMENT_REQUESTED.name());
+            assertThat(updatedData.getJoDJCreatedDate()).isEqualTo(requestedAt);
             assertThat(updatedData.getIsJoRequested()).isEqualTo(YES);
             assertThat(updatedData.getActiveJudgment().getState()).hasToString("PENDING_ISSUE");
             assertThat(updatedData.getActiveJudgment().getOrderedAmount()).isNull();

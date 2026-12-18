@@ -9,7 +9,8 @@ import uk.gov.hmcts.reform.civil.service.search.common.ElasticSearchResult;
 
 /**
  * Service that searches for cases where the judgement buffer has expired.
- * It identifies cases in the 'JUDGMENT_REQUESTED' state that have been in that state for more than 48 hours.
+ * It identifies cases in the 'JUDGMENT_REQUESTED' state that are eligible for release
+ * (from the third working day after the request date).
  */
 @Service
 @Slf4j

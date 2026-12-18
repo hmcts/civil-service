@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.config.ExitSurveyConfiguration;
+import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.CaseData;
@@ -52,6 +53,7 @@ import static uk.gov.hmcts.reform.civil.callback.CallbackType.MID;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.ACKNOWLEDGE_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORONE;
 import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORTWO;
+import static uk.gov.hmcts.reform.civil.enums.ResponseIntention.FULL_DEFENCE;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.helpers.DateFormatHelper.DATE_TIME_AT;
@@ -436,6 +438,7 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             stubCaseRoles(false, true);
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateClaimDetailsNotified()
+                .respondent2ClaimResponseIntentionType(FULL_DEFENCE)
                 .respondent2(new PartyBuilder().individual().build())
                 .addRespondent2(YES)
                 .respondent1Copy(new PartyBuilder().individual().build())
@@ -451,6 +454,8 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             stubCaseRoles(true, true);
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateClaimDetailsNotified()
+                .respondent1ClaimResponseIntentionType(FULL_DEFENCE)
+                .respondent2ClaimResponseIntentionType(FULL_DEFENCE)
                 .respondent2(new PartyBuilder().individual().build())
                 .addRespondent2(YES)
                 .respondent2SameLegalRepresentative(YES)
@@ -468,6 +473,7 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             stubCaseRoles(false, false);
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateClaimDetailsNotified()
+                .respondent1ClaimResponseIntentionType(FULL_DEFENCE)
                 .respondent1Copy(new PartyBuilder().individual().build())
                 .build();
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
@@ -480,6 +486,8 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
         void shouldCopyRespondentPrimaryAddresses_whenInvoked() {
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateRespondentFullDefenceAfterNotificationAcknowledgement()
+                .respondent1ClaimResponseIntentionType(FULL_DEFENCE)
+                .respondent2ClaimResponseIntentionType(FULL_DEFENCE)
                 .respondent2(new PartyBuilder().individual().build())
                 .addRespondent2(YES)
                 .build();
@@ -535,6 +543,7 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             caseData.setRespondent1Copy(new PartyBuilder().individual().build());
             caseData.setAddApplicant2(YES);
             caseData.setApplicant2(new PartyBuilder().individual().build());
+            caseData.setRespondent1ClaimResponseIntentionTypeApplicant2(FULL_DEFENCE);
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
@@ -664,6 +673,7 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             stubCaseRoles(false, true);
             CaseData caseData = CaseDataBuilder.builder()
                 .atStateClaimDetailsNotified_1v2_1Lip_1Lr()
+                .respondent2ClaimResponseIntentionType(FULL_DEFENCE)
                 .respondent1Represented(NO)
                 .respondent2Represented(YES)
                 .respondent2OrgRegistered(YES)
@@ -736,6 +746,115 @@ class AcknowledgeClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
 
         }
 
+        @Nested
+        class ResponseIntentionValidation {
+
+            private static final String DEFENDANT_ERROR = "Select how the defendant intends to respond to the claim";
+
+            private AboutToStartOrSubmitCallbackResponse submit(CaseData caseData) {
+                return (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+            }
+
+            private void assertRejected(AboutToStartOrSubmitCallbackResponse response, String... errors) {
+                assertThat(response.getErrors()).containsExactly(errors);
+                assertThat(response.getData()).isNull();
+            }
+
+            private CaseData oneVTwoDifferentSolicitors(ResponseIntention respondent1, ResponseIntention respondent2) {
+                CaseData caseData = CaseDataBuilder.builder()
+                    .atStateNotificationAcknowledged()
+                    .respondent1Copy(new PartyBuilder().individual().build())
+                    .respondent2Copy(new PartyBuilder().individual().build())
+                    .multiPartyClaimTwoDefendantSolicitors()
+                    .build();
+                caseData.setRespondent1ClaimResponseIntentionType(respondent1);
+                caseData.setRespondent2ClaimResponseIntentionType(respondent2);
+                return caseData;
+            }
+
+            @Test
+            void shouldReturnError_whenIntentionMissingFor1v1() {
+                CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
+                caseData.setRespondent1ClaimResponseIntentionType(null);
+
+                assertRejected(submit(caseData), DEFENDANT_ERROR);
+            }
+
+            @Test
+            void shouldReturnError_whenIntentionAgainstClaimant2MissingFor2v1() {
+                CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
+                caseData.setAddApplicant2(YES);
+                caseData.setApplicant2(new PartyBuilder().individual().build());
+
+                assertRejected(submit(caseData), DEFENDANT_ERROR + " against Claimant 2");
+            }
+
+            @Test
+            void shouldReturnErrorForEachMissingIntention_whenBothMissingFor2v1() {
+                CaseData caseData = CaseDataBuilder.builder().atStateNotificationAcknowledged().build();
+                caseData.setAddApplicant2(YES);
+                caseData.setApplicant2(new PartyBuilder().individual().build());
+                caseData.setRespondent1ClaimResponseIntentionType(null);
+
+                assertRejected(submit(caseData),
+                               DEFENDANT_ERROR + " against Claimant 1",
+                               DEFENDANT_ERROR + " against Claimant 2");
+            }
+
+            @Test
+            void shouldReturnError_whenDefendant2IntentionMissingFor1v2SameSolicitor() {
+                stubCaseRoles(true, false);
+                CaseData caseData = CaseDataBuilder.builder()
+                    .atStateNotificationAcknowledged1v2SameSolicitor()
+                    .addRespondent2(YES)
+                    .respondent2(new PartyBuilder().individual().build())
+                    .respondent2SameLegalRepresentative(YES)
+                    .build();
+                caseData.setRespondent2ClaimResponseIntentionType(null);
+
+                assertRejected(submit(caseData), "Select how Defendant 2 intends to respond to the claim");
+            }
+
+            @Test
+            void shouldReturnError_whenRespondent1SolicitorIntentionMissingFor1v2DifferentSolicitors() {
+                stubCaseRoles(true, false);
+
+                assertRejected(submit(oneVTwoDifferentSolicitors(null, ResponseIntention.FULL_DEFENCE)),
+                               DEFENDANT_ERROR);
+            }
+
+            @Test
+            void shouldReturnError_whenRespondent2SolicitorIntentionMissingFor1v2DifferentSolicitors() {
+                stubCaseRoles(false, true);
+
+                assertRejected(submit(oneVTwoDifferentSolicitors(ResponseIntention.FULL_DEFENCE, null)),
+                               DEFENDANT_ERROR);
+            }
+
+            @Test
+            void shouldNotRequireOtherDefendantsIntention_whenRespondent2SolicitorSubmitsFor1v2DifferentSolicitors() {
+                stubCaseRoles(false, true);
+
+                AboutToStartOrSubmitCallbackResponse response =
+                    submit(oneVTwoDifferentSolicitors(null, ResponseIntention.FULL_DEFENCE));
+
+                assertThat(response.getErrors()).isNullOrEmpty();
+                assertThat(response.getData())
+                    .containsEntry("respondent2AcknowledgeNotificationDate", acknowledgementDate.format(ISO_DATE_TIME));
+            }
+
+            @Test
+            void shouldNotRequireOtherDefendantsIntention_whenRespondent1SolicitorSubmitsFor1v2DifferentSolicitors() {
+                stubCaseRoles(true, false);
+
+                AboutToStartOrSubmitCallbackResponse response =
+                    submit(oneVTwoDifferentSolicitors(ResponseIntention.FULL_DEFENCE, null));
+
+                assertThat(response.getErrors()).isNullOrEmpty();
+                assertThat(response.getData())
+                    .containsEntry("respondent1AcknowledgeNotificationDate", acknowledgementDate.format(ISO_DATE_TIME));
+            }
+        }
     }
 
     @Nested

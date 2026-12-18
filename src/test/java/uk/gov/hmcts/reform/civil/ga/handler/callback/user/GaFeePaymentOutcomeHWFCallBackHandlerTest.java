@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.ga.handler.callback.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -257,6 +259,63 @@ public class GaFeePaymentOutcomeHWFCallBackHandlerTest
             Assertions.assertThat(response.getErrors())
                     .containsExactly("Incorrect remission type selected");
         }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "0.00"})
+        void shouldNotReturnError_whenGaFullRemissionAndOutstandingFeeIsZero(String outstandingFee) {
+            GeneralApplicationCaseData caseData = gaFullRemissionCase(new BigDecimal(outstandingFee));
+
+            assertThat(validateRemissionType(caseData).getErrors()).isEmpty();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0", "0.00"})
+        void shouldNotReturnError_whenAdditionalFullRemissionAndOutstandingFeeIsZero(String outstandingFee) {
+            GeneralApplicationCaseData caseData = additionalFullRemissionCase(new BigDecimal(outstandingFee));
+
+            assertThat(validateRemissionType(caseData).getErrors()).isEmpty();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0.01", "100.00"})
+        void shouldStillReturnError_whenGaFullRemissionAndOutstandingFeeIsNotZero(String outstandingFee) {
+            GeneralApplicationCaseData caseData = gaFullRemissionCase(new BigDecimal(outstandingFee));
+
+            assertThat(validateRemissionType(caseData).getErrors())
+                .containsExactly("Incorrect remission type selected");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0.01", "100.00"})
+        void shouldStillReturnError_whenAdditionalFullRemissionAndOutstandingFeeIsNotZero(String outstandingFee) {
+            GeneralApplicationCaseData caseData = additionalFullRemissionCase(new BigDecimal(outstandingFee));
+
+            assertThat(validateRemissionType(caseData).getErrors())
+                .containsExactly("Incorrect remission type selected");
+        }
+
+        private AboutToStartOrSubmitCallbackResponse validateRemissionType(GeneralApplicationCaseData caseData) {
+            CallbackParams params = callbackParamsOf(caseData, MID, "remission-type");
+            return (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        }
+
+        private GeneralApplicationCaseData gaFullRemissionCase(BigDecimal outstandingFee) {
+            return new GeneralApplicationCaseData()
+                .feePaymentOutcomeDetails(new FeePaymentOutcomeDetails()
+                                              .setHwfFullRemissionGrantedForGa(YesOrNo.YES))
+                .hwfFeeType(FeeType.APPLICATION)
+                .gaHwfDetails(new HelpWithFeesDetails().setOutstandingFee(outstandingFee))
+                .build();
+        }
+
+        private GeneralApplicationCaseData additionalFullRemissionCase(BigDecimal outstandingFee) {
+            return new GeneralApplicationCaseData()
+                .feePaymentOutcomeDetails(new FeePaymentOutcomeDetails()
+                                              .setHwfFullRemissionGrantedForAdditionalFee(YesOrNo.YES))
+                .hwfFeeType(FeeType.ADDITIONAL)
+                .additionalHwfDetails(new HelpWithFeesDetails().setOutstandingFee(outstandingFee))
+                .build();
+        }
     }
 
     @Nested
@@ -370,6 +429,36 @@ public class GaFeePaymentOutcomeHWFCallBackHandlerTest
                     .sendNotification(any(), eq(FEE_PAYMENT_OUTCOME_GA));
             assertThat(updatedData.getBusinessProcess().getCamundaEvent())
                     .isEqualTo(UPDATE_GA_ADD_HWF.toString());
+        }
+
+        @Test
+        void shouldReturnError_whenNoHwfReferenceAndHwfNumberNotAvailable() {
+            GeneralApplicationCaseData caseData =
+                    new GeneralApplicationCaseData()
+                            .ccdCaseReference(1793116083638547L)
+                            .generalAppPBADetails(
+                                    new GeneralApplicationPbaDetails()
+                                            .setFee(
+                                                    new Fee()
+                                                            .setCalculatedAmountInPence(
+                                                                    BigDecimal.valueOf(10000))
+                                                            .setCode("OOOCM002")))
+                            .feePaymentOutcomeDetails(
+                                    new FeePaymentOutcomeDetails()
+                                            .setHwfNumberAvailable(YesOrNo.NO))
+                            .gaHwfDetails(new HelpWithFeesDetails())
+                            .generalAppType(new GAApplicationType().setTypes(List.of(STRIKE_OUT)))
+                            .hwfFeeType(FeeType.APPLICATION)
+                            .build();
+
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors())
+                    .containsExactly(GaFeePaymentOutcomeHWFCallBackHandler.HWF_REFERENCE_NUMBER_MISSING);
+            verify(service, never()).processHwf(any());
+            verify(hwfNotificationService, never()).sendNotification(any(), any());
         }
     }
 }
