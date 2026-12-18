@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.civil.handler.callback.camunda.caseevents;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.CallbackResponse;
@@ -58,6 +59,9 @@ public class ClaimIssueCallbackHandler extends CallbackHandler {
 
     private void clearSubmitterId(CaseData caseData) {
         IdamUserDetails userDetails = caseData.getApplicantSolicitor1UserDetails();
+        if (userDetails == null || StringUtils.isBlank(userDetails.getEmail())) {
+            return;
+        }
         IdamUserDetails solicitorDetails = new IdamUserDetails();
         solicitorDetails.setEmail(userDetails.getEmail());
         caseData.setApplicantSolicitor1UserDetails(solicitorDetails);
