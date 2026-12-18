@@ -5,6 +5,7 @@
     "AccessControl": [
       {
         "UserRoles": [
+          "judge-profile",
           "caseworker-civil-admin",
           "caseworker-civil-staff"
         ],
@@ -24,6 +25,7 @@
     "AccessControl": [
       {
         "UserRoles": [
+          "judge-profile",
           "caseworker-civil-admin",
           "caseworker-civil-staff"
         ],

@@ -10,10 +10,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
 import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
+import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.callback.CaseEvent;
+import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
@@ -70,6 +73,7 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
                                                         featureToggleService,
                                                         Optional.ofNullable(updateWaCourtLocationsService)
         );
+        ReflectionTestUtils.setField(handler, "cnbcEpimmsId", "420219");
     }
 
     @Nested
@@ -224,11 +228,16 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
 
     @Nested
     class AboutToSubmitCallback {
-        @Test
-        void shouldPopulateCorrectCaseDataWhenSubmitted() {
+        @ParameterizedTest
+        @CsvSource({
+            "TRANSFER_ONLINE_CASE, CASE_PROGRESSION, 111",
+            "JUDGE_TRANSFER_ONLINE_CASE, AWAITING_APPLICANT_INTENTION, 420219",
+            "JUDGE_TRANSFER_ONLINE_CASE, AWAITING_RESPONDENT_ACKNOWLEDGEMENT, 420219"
+        })
+        void shouldPopulateCorrectCaseDataWhenSubmitted(CaseEvent event, CaseState state, String baseLocation) {
             CaseLocationCivil caseLocation = new CaseLocationCivil();
             caseLocation.setRegion("2");
-            caseLocation.setBaseLocation("111");
+            caseLocation.setBaseLocation(baseLocation);
             DynamicListElement transferCourtElement = new DynamicListElement(null, "Site 1 - Adr 1 - AAA 111");
             DynamicList transferCourtList = new DynamicList();
             transferCourtList.setValue(transferCourtElement);
@@ -244,8 +253,10 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
                 .caseManagementLocation(caseLocation)
                 .reasonForTransfer("Reason")
                 .transferCourtLocationList(transferCourtList).build();
-            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+            caseData.setCcdState(state);
+            CallbackParams params = callbackParamsOf(caseData, event, ABOUT_TO_SUBMIT);
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+            assertThat(caseData.getBusinessProcess().getCamundaEvent()).isEqualTo(CaseEvent.TRIGGER_TASK_RECONFIG_GA.name());
             assertThat(response.getData())
                 .extracting("reasonForTransfer")
                 .isEqualTo("Reason");
@@ -611,8 +622,50 @@ class TransferOnlineCaseCallbackHandlerTest extends BaseCallbackHandlerTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "ABOUT_TO_START, PENDING_CASE_ISSUED, 420219",
+        "ABOUT_TO_SUBMIT, CASE_PROGRESSION, 420219",
+        "ABOUT_TO_START, AWAITING_APPLICANT_INTENTION, 222",
+        "ABOUT_TO_SUBMIT, AWAITING_RESPONDENT_ACKNOWLEDGEMENT, 222"
+    })
+    void rejectsIneligibleJudicialTransfer(CallbackType type, CaseState state, String baseLocation) {
+        CaseLocationCivil location = new CaseLocationCivil();
+        location.setBaseLocation(baseLocation);
+        CaseData caseData = CaseDataBuilder.builder().caseManagementLocation(location).build();
+        caseData.setCcdState(state);
+        CallbackParams params = callbackParamsOf(caseData, CaseEvent.JUDGE_TRANSFER_ONLINE_CASE, type);
+
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+        assertThat(response.getErrors()).hasSize(1);
+        verifyNoInteractions(locationRefDataService, courtLocationUtils);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "420219, Select a different hearing court location to transfer!",
+        "'', The selected hearing court could not be found. Select a hearing court again."
+    })
+    void rejectsJudicialTransferWithoutLocalDestination(String epimmsId, String expectedError) {
+        CaseLocationCivil location = new CaseLocationCivil();
+        location.setBaseLocation("420219");
+        CaseData caseData = CaseDataBuilder.builder().caseManagementLocation(location).build();
+        caseData.setCcdState(CaseState.AWAITING_APPLICANT_INTENTION);
+        if (!epimmsId.isEmpty()) {
+            LocationRefData destination = new LocationRefData();
+            destination.setEpimmsId(epimmsId);
+            given(courtLocationUtils.findPreferredLocationData(any(), any())).willReturn(destination);
+        }
+        CallbackParams params = callbackParamsOf(caseData, CaseEvent.JUDGE_TRANSFER_ONLINE_CASE, ABOUT_TO_SUBMIT);
+
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+        assertThat(response.getErrors()).containsExactly(expectedError);
+    }
+
     @Test
     void handleEventsReturnsTheExpectedCallbackEvent() {
-        assertThat(handler.handledEvents()).contains(CaseEvent.TRANSFER_ONLINE_CASE);
+        assertThat(handler.handledEvents()).containsExactly(CaseEvent.TRANSFER_ONLINE_CASE, CaseEvent.JUDGE_TRANSFER_ONLINE_CASE);
     }
 }
