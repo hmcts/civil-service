@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.welshenhancements.ChangeLanguagePreference;
+
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +51,34 @@ class LanguagePredicateTest {
 
     @Nested
     class OnlyInitialResponseIsBilingual {
+
+        private final LocalDateTime extensionDate = LocalDateTime.of(2026, 12, 18, 16, 0);
+
+        @Test
+        void savedLanguageOnUnansweredExtensionDoesNotTriggerTranslation() {
+            when(caseData.isRespondentResponseBilingual()).thenReturn(true);
+            when(caseData.getRespondent1TimeExtensionDate()).thenReturn(extensionDate);
+
+            assertFalse(LanguagePredicate.onlyInitialResponseIsBilingual.test(caseData));
+        }
+
+        @Test
+        void datedResponseAfterExtensionStillTriggersTranslation() {
+            when(caseData.isRespondentResponseBilingual()).thenReturn(true);
+            when(caseData.getRespondent1TimeExtensionDate()).thenReturn(extensionDate);
+            when(caseData.getRespondent1ResponseDate()).thenReturn(extensionDate.minusDays(1));
+
+            assertTrue(LanguagePredicate.onlyInitialResponseIsBilingual.test(caseData));
+        }
+
+        @Test
+        void typedResponseAfterExtensionStillTriggersTranslation() {
+            when(caseData.isRespondentResponseBilingual()).thenReturn(true);
+            when(caseData.getRespondent1TimeExtensionDate()).thenReturn(extensionDate);
+            when(caseData.getRespondent1ClaimResponseTypeForSpec()).thenReturn(RespondentResponseTypeSpec.FULL_DEFENCE);
+
+            assertTrue(LanguagePredicate.onlyInitialResponseIsBilingual.test(caseData));
+        }
 
         @Test
         void should_return_true_for_onlyInitialResponseIsBilingual_when_only_initial_response_is_bilingual_and_no_language_change() {
