@@ -232,7 +232,6 @@ class MoveToJudicialDecisionStateEventCallbackHandlerTest
             verify(varyJudgmentTaskService).triggerForApplication(PARENT_CCD_REF.toString(), CHILD_CCD_REF.toString());
         }
 
-
         @Test
         void shouldDispatchBusinessProcess_whenStatusIsReady() {
             GeneralApplicationCaseData caseData =
