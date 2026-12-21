@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.service.PaymentsService;
+import uk.gov.hmcts.reform.civil.service.ServiceRequestLookupService;
 import uk.gov.hmcts.reform.civil.service.hearings.HearingFeesService;
 import uk.gov.hmcts.reform.payments.client.PaymentsClient;
 import uk.gov.hmcts.reform.payments.client.models.PaymentDto;
@@ -80,6 +81,9 @@ public class PaymentsApiConsumerTest extends BaseContractTest {
 
     @MockitoBean
     private PaymentsConfiguration paymentsConfiguration;
+
+    @MockitoBean
+    private ServiceRequestLookupService serviceRequestLookupService;
 
     private CaseData caseData = CaseDataBuilder.builder().buildClaimIssuedPaymentCaseDataWithPba(ACCOUNT_NUMBER);
 
