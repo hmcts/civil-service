@@ -16,6 +16,7 @@ import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_SUBMITTED_AW
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.RELIEF_FROM_SANCTIONS;
+import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT;
 import static uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder.CUSTOMER_REFERENCE;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
 
@@ -40,6 +41,7 @@ import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAJudicialDecision;
 import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
 import uk.gov.hmcts.reform.civil.ga.service.ParentCaseUpdateHelper;
+import uk.gov.hmcts.reform.civil.service.VaryJudgmentTaskService;
 import uk.gov.hmcts.reform.civil.ga.service.docmosis.GeneralApplicationDraftGenerator;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.GeneralAppParentCaseLink;
@@ -68,6 +70,7 @@ class MoveToJudicialDecisionStateEventCallbackHandlerTest
         extends GeneralApplicationBaseCallbackHandlerTest {
 
     @Spy private ObjectMapper objectMapper = ObjectMapperFactory.instance();
+    @Mock private VaryJudgmentTaskService varyJudgmentTaskService;
     @Mock private ParentCaseUpdateHelper parentCaseUpdateHelper;
     @Mock private AssignCategoryId assignCategoryId;
     @Mock private GeneralApplicationDraftGenerator generalApplicationDraftGenerator;
@@ -217,6 +220,20 @@ class MoveToJudicialDecisionStateEventCallbackHandlerTest
     class SubmittedCallback {
 
         @Test
+        void shouldTriggerMainClaimTaskWhenDefendantVaryApplicationExpiresWithoutResponse() {
+            GeneralApplicationCaseData caseData = getSampleGeneralApplicationCaseData(NO, YES, NO).copy()
+                .parentClaimantIsApplicant(NO)
+                .generalAppType(new GAApplicationType().setTypes(List.of(VARY_PAYMENT_TERMS_OF_JUDGMENT)))
+                .generalAppParentCaseLink(new GeneralAppParentCaseLink().setCaseReference(PARENT_CCD_REF.toString()))
+                .build();
+
+            handler.handle(callbackParamsOf(caseData, SUBMITTED));
+
+            verify(varyJudgmentTaskService).triggerForApplication(PARENT_CCD_REF.toString(), CHILD_CCD_REF.toString());
+        }
+
+
+        @Test
         void shouldDispatchBusinessProcess_whenStatusIsReady() {
             GeneralApplicationCaseData caseData =
                     GeneralApplicationCaseDataBuilder.builder().ccdCaseReference(1234L).build();
@@ -224,6 +241,7 @@ class MoveToJudicialDecisionStateEventCallbackHandlerTest
 
             handler.handle(params);
 
+            verifyNoInteractions(varyJudgmentTaskService);
             verify(parentCaseUpdateHelper, times(1))
                     .updateParentWithGAState(
                             caseData,
