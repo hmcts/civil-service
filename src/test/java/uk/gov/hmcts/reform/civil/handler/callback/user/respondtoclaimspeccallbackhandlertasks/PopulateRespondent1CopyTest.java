@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.civil.handler.callback.user.respondtoclaimspeccallbackhandlertasks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,18 +23,22 @@ import uk.gov.hmcts.reform.civil.utils.CourtLocationUtils;
 import uk.gov.hmcts.reform.civil.utils.InterestCalculator;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackParams.Params.BEARER_TOKEN;
+import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORONE;
+import static uk.gov.hmcts.reform.civil.enums.CaseRole.RESPONDENTSOLICITORTWO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 
@@ -126,7 +131,8 @@ class PopulateRespondent1CopyTest {
         when(userService.getUserInfo(any())).thenReturn(userInfo);
         // TWO_RESPONDENT_REPRESENTATIVES flag true and solicitor one has case role
         when(baseFlow.isFlagSet(any())).thenReturn(true);
-        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any()))
+            .thenAnswer(invocation -> RESPONDENTSOLICITORONE.equals(invocation.getArgument(2)));
 
         // respondent1 has already submitted
         caseData.setRespondent1ResponseDate(java.time.LocalDateTime.now());
@@ -280,6 +286,74 @@ class PopulateRespondent1CopyTest {
         assertEquals(caseData.getRespondent2(), updatedCaseData.getRespondent2Copy());
 
         assertEquals(YES, updatedCaseData.getShowCarmFields());
+    }
+
+    @Test
+    void shouldReturnErrorWhenSolicitorHoldsBothRolesAndBothDefendantsHaveResponded() {
+        when(userService.getUserInfo(any())).thenReturn(userInfo);
+        when(baseFlow.isFlagSet(any())).thenReturn(true);
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+        caseData.setRespondent1ResponseDate(LocalDateTime.now());
+        caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+        AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) populateRespondent1Copy
+            .execute(callbackParamsWithToken(caseData));
+
+        assertTrue(response.getErrors().contains(PopulateRespondent1Copy.ERROR_DEFENDANT_RESPONSE_SPEC_SUBMITTED));
+    }
+
+    @Test
+    void shouldOnlyShowRespondent1_whenSolicitorHoldsBothRolesAndOnlyRespondent2HasResponded() {
+        objectMapper.registerModule(new JavaTimeModule());
+        when(toggleService.isCarmEnabledForCase(any())).thenReturn(true);
+        when(courtLocationUtils.getLocationsFromList(any())).thenReturn(null);
+        when(userService.getUserInfo(any())).thenReturn(userInfo);
+        when(baseFlow.isFlagSet(any())).thenReturn(true);
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+        when(coreCaseUserService.getUserCaseRoles(any(), any()))
+            .thenReturn(List.of(RESPONDENTSOLICITORONE.getFormattedName(), RESPONDENTSOLICITORTWO.getFormattedName()));
+        caseData.setRespondent2SameLegalRepresentative(NO);
+        caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+        AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) populateRespondent1Copy
+            .execute(callbackParamsWithToken(caseData));
+
+        assertNull(response.getErrors());
+        Set<DefendantResponseShowTag> showTags =
+            objectMapper.convertValue(response.getData(), CaseData.class).getShowConditionFlags();
+        assertTrue(showTags.contains(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_1));
+        assertFalse(showTags.contains(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_2));
+    }
+
+    @Test
+    void shouldOnlyShowRespondent2_whenSolicitorHoldsBothRolesAndOnlyRespondent1HasResponded() {
+        objectMapper.registerModule(new JavaTimeModule());
+        when(toggleService.isCarmEnabledForCase(any())).thenReturn(true);
+        when(courtLocationUtils.getLocationsFromList(any())).thenReturn(null);
+        when(userService.getUserInfo(any())).thenReturn(userInfo);
+        when(baseFlow.isFlagSet(any())).thenReturn(true);
+        when(coreCaseUserService.userHasCaseRole(any(), any(), any())).thenReturn(true);
+        when(coreCaseUserService.getUserCaseRoles(any(), any()))
+            .thenReturn(List.of(RESPONDENTSOLICITORONE.getFormattedName(), RESPONDENTSOLICITORTWO.getFormattedName()));
+        caseData.setRespondent2SameLegalRepresentative(NO);
+        caseData.setRespondent1ResponseDate(LocalDateTime.now());
+
+        AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) populateRespondent1Copy
+            .execute(callbackParamsWithToken(caseData));
+
+        assertNull(response.getErrors());
+        Set<DefendantResponseShowTag> showTags =
+            objectMapper.convertValue(response.getData(), CaseData.class).getShowConditionFlags();
+        assertFalse(showTags.contains(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_1));
+        assertTrue(showTags.contains(DefendantResponseShowTag.CAN_ANSWER_RESPONDENT_2));
+    }
+
+    private CallbackParams callbackParamsWithToken(CaseData caseData) {
+        Map<CallbackParams.Params, Object> params = new EnumMap<>(CallbackParams.Params.class);
+        params.put(BEARER_TOKEN, "testBearerToken");
+        return new CallbackParams()
+            .caseData(caseData)
+            .params(params);
     }
 
     @Test
