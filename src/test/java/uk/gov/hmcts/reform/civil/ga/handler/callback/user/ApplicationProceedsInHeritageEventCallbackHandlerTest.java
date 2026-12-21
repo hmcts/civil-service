@@ -28,16 +28,20 @@ import java.time.LocalDateTime;
 import static java.time.format.DateTimeFormatter.ISO_DATE_TIME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.NON_LIVE_STATES;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.APPLICATION_PROCEEDS_IN_HERITAGE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.PROCEEDS_IN_HERITAGE;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 
 @ExtendWith(MockitoExtension.class)
 class ApplicationProceedsInHeritageEventCallbackHandlerTest extends GeneralApplicationBaseCallbackHandlerTest {
@@ -104,10 +108,27 @@ class ApplicationProceedsInHeritageEventCallbackHandlerTest extends GeneralAppli
         }
 
         @Test
+        void shouldNotifyRespondentRoleOnceWhenOnlySecondRespondentIsLip() {
+            var localHandler = new ApplicationProceedsInHeritageEventCallbackHandler(
+                objectMapper, new GaForLipService(), dashboardNotificationService, time);
+            var data = new GeneralApplicationCaseData().ccdCaseReference(1234L)
+                .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION)
+                .isMultiParty(YES).isGaApplicantLip(NO).isGaRespondentOneLip(NO).isGaRespondentTwoLip(YES)
+                .build();
+            when(time.now()).thenReturn(localDateTime);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) localHandler.handle(callbackParamsOf(data, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getState()).isEqualTo(PROCEEDS_IN_HERITAGE.name());
+            verify(dashboardNotificationService).createOfflineResponseDashboardNotification(any(), eq("RESPONDENT"), anyString());
+            verifyNoMoreInteractions(dashboardNotificationService);
+        }
+
+        @Test
         void shouldThrowNotificationTwiceWhenCaseIsLipVsLip() {
             when(gaForLipService.isGaForLip(any())).thenReturn(true);
             when(gaForLipService.isLipApp(any())).thenReturn(true);
-            when(gaForLipService.isLipResp(any())).thenReturn(true);
+            when(gaForLipService.hasLipRespondent(any())).thenReturn(true);
             GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
                 .ccdCaseReference(1234L)
                 .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION).build();
@@ -139,7 +160,7 @@ class ApplicationProceedsInHeritageEventCallbackHandlerTest extends GeneralAppli
         void shouldThrowNotificationApplicationWhenItisLipCaseAndLipApplicant() {
             when(gaForLipService.isGaForLip(any())).thenReturn(true);
             when(gaForLipService.isLipApp(any())).thenReturn(true);
-            when(gaForLipService.isLipResp(any())).thenReturn(false);
+            when(gaForLipService.hasLipRespondent(any())).thenReturn(false);
             GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
                 .ccdCaseReference(1234L)
                 .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION).build();
@@ -155,7 +176,7 @@ class ApplicationProceedsInHeritageEventCallbackHandlerTest extends GeneralAppli
         void shouldThrowNotificationOnlyOnceToLipApplicant() {
             when(gaForLipService.isGaForLip(any())).thenReturn(true);
             when(gaForLipService.isLipApp(any())).thenReturn(true);
-            when(gaForLipService.isLipResp(any())).thenReturn(false);
+            when(gaForLipService.hasLipRespondent(any())).thenReturn(false);
             GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
                 .ccdCaseReference(1234L)
                 .ccdState(APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION).build();

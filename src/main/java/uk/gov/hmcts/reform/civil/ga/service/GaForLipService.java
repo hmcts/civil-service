@@ -16,13 +16,12 @@ import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 public class GaForLipService {
 
     public boolean isGaForLip(GeneralApplicationCaseData caseData) {
-        return (Objects.nonNull(caseData.getIsGaApplicantLip())
-            && caseData.getIsGaApplicantLip().equals(YES))
-            || (Objects.nonNull(caseData.getIsGaRespondentOneLip())
-            && caseData.getIsGaRespondentOneLip().equals(YES))
-            || (caseData.getIsMultiParty().equals(YES)
-            && Objects.nonNull(caseData.getIsGaRespondentTwoLip())
-            && caseData.getIsGaRespondentTwoLip().equals(YES));
+        return isLipApp(caseData) || hasLipRespondent(caseData);
+    }
+
+    public boolean hasLipRespondent(GeneralApplicationCaseData caseData) {
+        return isLipResp(caseData)
+            || (YES.equals(caseData.getIsMultiParty()) && YES.equals(caseData.getIsGaRespondentTwoLip()));
     }
 
     public boolean isLipApp(GeneralApplicationCaseData caseData) {
