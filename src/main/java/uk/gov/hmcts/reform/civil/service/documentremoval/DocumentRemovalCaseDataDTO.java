@@ -18,4 +18,5 @@ public class DocumentRemovalCaseDataDTO {
 
     private CaseData caseData;
     private List<DocumentToKeep> documentsMarkedForDelete;
+    private List<DocumentToKeep> documentsNotCheckable;
 }

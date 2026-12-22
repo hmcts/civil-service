@@ -16,7 +16,10 @@ import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.config.properties.EventProperties;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
+import uk.gov.hmcts.reform.civil.documentmanagement.DocumentNotFoundException;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
 import uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus;
@@ -33,6 +36,8 @@ import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDetailsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationDetailsBuilder;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
+import uk.gov.hmcts.reform.civil.service.UserService;
+import uk.gov.hmcts.reform.civil.service.documentremoval.DocumentRemovalService;
 
 import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Objects.requireNonNull;
@@ -46,6 +51,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static java.lang.Long.parseLong;
@@ -82,6 +88,15 @@ public class UpdateFromGACaseEventTaskHandlerTest {
     @Mock
     private CaseDetailsConverter caseDetailsConverter;
 
+    @Mock
+    private DocumentManagementService documentManagementService;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private SystemUpdateUserConfiguration userConfig;
+
     private UpdateFromGACaseEventTaskHandler handler;
     private ObjectMapper objectMapper;
 
@@ -93,7 +108,11 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             new EventProperties(),
             coreCaseDataService,
             caseDetailsConverter,
-            objectMapper
+            objectMapper,
+            documentManagementService,
+            userService,
+            userConfig,
+            new DocumentRemovalService(objectMapper, documentManagementService, coreCaseDataService, false)
         );
     }
 
@@ -359,6 +378,136 @@ public class UpdateFromGACaseEventTaskHandlerTest {
     }
 
     @Test
+    void shouldNotCopyBackADocumentRemovedFromTheClaimWithRemoveDocument() {
+        CaseDocument removedDocument = documentWithUrl("http://dm-store/documents/removed");
+        CaseDocument keptDocument = documentWithUrl("http://dm-store/documents/kept");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setCcdCaseReference(1234L);
+        gaCaseData.setDirectionOrderDocument(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(removedDocument),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(keptDocument)));
+        CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+        civilCaseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+
+        CaseData filtered = handlerWithCcdMapper().withoutRemovedDocuments(gaCaseData, civilCaseData);
+
+        assertThat(filtered.getDirectionOrderDocument()).extracting(Element::getValue).containsExactly(keptDocument);
+        assertThat(gaCaseData.getDirectionOrderDocument()).hasSize(2);
+        // the merge reads these, and they are not serialised, so the round trip must keep them
+        assertThat(filtered.getCcdCaseReference()).isNotNull().isEqualTo(gaCaseData.getCcdCaseReference());
+        assertThat(filtered.getCcdState()).isEqualTo(gaCaseData.getCcdState());
+    }
+
+    @Test
+    void shouldOnlyFilterTheApplicationNotTheClaim() throws Exception {
+        // the claim's own data is never filtered: a removed URL back on the claim is left for support to handle
+        CaseDocument removedDocument = documentWithUrl("http://dm-store/documents/removed");
+        CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+        civilCaseData.setDirectionOrderDocStaff(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(removedDocument)));
+        civilCaseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+        UpdateFromGACaseEventTaskHandler ccdHandler = handlerWithCcdMapper();
+        Map<String, Object> output = civilCaseData.toMap(objectMapper);
+
+        ccdHandler.updateDocCollection(
+            output, ccdHandler.withoutRemovedDocuments(caseDataAtStateClaimDraftWithBusinessProcessStatusReady(), civilCaseData),
+            "directionOrderDocument", civilCaseData, "directionOrderDocStaff");
+
+        assertThat(output.get("directionOrderDocStaff")).asList().hasSize(1);
+    }
+
+    /**
+     * A handler whose mapper writes document links as CCD stores them ({@code document_url}): the application's
+     * mapper registers the parameter names module, which the plain mapper used by the other tests does not.
+     */
+    private UpdateFromGACaseEventTaskHandler handlerWithCcdMapper() {
+        ObjectMapper ccdMapper = new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+            .registerModule(new com.fasterxml.jackson.module.paramnames.ParameterNamesModule());
+        return new UpdateFromGACaseEventTaskHandler(
+            new ExternalTaskCompletionService(), new EventProperties(), coreCaseDataService, caseDetailsConverter,
+            ccdMapper, documentManagementService, userService, userConfig,
+            new DocumentRemovalService(ccdMapper, documentManagementService, coreCaseDataService, false));
+    }
+
+    @Test
+    void shouldLeaveTheApplicationAloneWhenNothingWasRemovedFromTheClaim() {
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+
+        assertThat(handler.withoutRemovedDocuments(gaCaseData, new CaseDataBuilder().atStateClaimDraft().build()))
+            .isSameAs(gaCaseData);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldNotAddGaDocumentThatNoLongerExistsInTheDocumentStore() throws Exception {
+        CaseDocument deletedDocument = documentWithUrl("http://dm-store/documents/deleted");
+        CaseDocument presentDocument = documentWithUrl("http://dm-store/documents/present");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setDirectionOrderDocument(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(deletedDocument),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(presentDocument)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/deleted"))
+            .thenThrow(new DocumentNotFoundException("http://dm-store/documents/deleted", null));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "directionOrderDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "directionOrderDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs =
+            (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
+        assertThat(toUpdatedDocs).extracting(Element::getValue).containsExactly(presentDocument);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldNotAddASingleGaDraftThatNoLongerExistsInTheDocumentStore() throws Exception {
+        CaseDocument deletedDraft = documentWithUrl("http://dm-store/documents/deleted-draft");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setGaDraftDocument(singletonList(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(deletedDraft)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/deleted-draft"))
+            .thenThrow(new DocumentNotFoundException("http://dm-store/documents/deleted-draft", null));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "gaDraftDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "gaDraftDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs = (List<Element<CaseDocument>>) output.get("gaDraftDocStaff");
+        assertThat(toUpdatedDocs == null ? List.<Element<CaseDocument>>of() : toUpdatedDocs).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldStillAddGaDocumentWhenTheDocumentStoreCheckFailsForAnotherReason() throws Exception {
+        CaseDocument document = documentWithUrl("http://dm-store/documents/unknown");
+        CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setDirectionOrderDocument(singletonList(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(document)));
+        when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+        when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/unknown"))
+            .thenThrow(new IllegalStateException("CDAM unavailable"));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollection(
+            output, gaCaseData, "directionOrderDocument",
+            new CaseDataBuilder().atStateClaimDraft().build(), "directionOrderDocStaff"
+        );
+
+        List<Element<CaseDocument>> toUpdatedDocs =
+            (List<Element<CaseDocument>>) output.get("directionOrderDocStaff");
+        assertThat(toUpdatedDocs).extracting(Element::getValue).containsExactly(document);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void shouldNotUpdateDocCollectionForRespondentIfMakeWithNoticeDoc() throws Exception {
         String uid = "f000aa01-0451-4000-b000-000000000000";
@@ -578,6 +727,28 @@ public class UpdateFromGACaseEventTaskHandlerTest {
         assertThat(output.get("directionOrderDocRespondentSolTwo")).isNotNull();
         assertThat(output.get("directionOrderDocClaimant")).isNotNull();
         assertThat(output.get("directionOrderDocRespondentSol")).isNotNull();
+    }
+
+    @Test
+    void shouldStillCopyOtherDocumentsWhenTheClaimHasRemovedDocuments() throws Exception {
+        // preview 22 Dec: filtering lost the application's ccdCaseReference, so the claimant/respondent visibility
+        // check (which needs it for a without-notice application's gaAddl documents) threw and nothing was copied
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(new CaseDataBuilder().build(), true, true, true, true, Map.of("1234", "Order Made"));
+        caseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+        CaseData generalAppCaseData = new CaseDataBuilder().ccdCaseReference(1234L).build();
+        generalAppCaseData.setGaAddlDoc(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(documentWithUrl("http://dm-store/documents/new")),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(documentWithUrl("http://dm-store/documents/removed"))));
+        Map<String, Object> output = new HashMap<>();
+        UpdateFromGACaseEventTaskHandler ccdHandler = handlerWithCcdMapper();
+
+        ccdHandler.updateDocCollectionField(output, caseData, ccdHandler.withoutRemovedDocuments(generalAppCaseData, caseData),
+                                            "gaAddl");
+
+        assertThat(output.get("gaAddlDocStaff")).asList().hasSize(1);
+        assertThat(output.get("gaAddlDocClaimant")).asList().hasSize(1);
     }
 
     @Test
@@ -1305,6 +1476,19 @@ public class UpdateFromGACaseEventTaskHandlerTest {
                           .setDocumentFileName("file-name")
                           .setDocumentBinaryUrl("binary-url"));
 
+    private CaseDocument documentWithUrl(String url) {
+        return new CaseDocument()
+            .setCreatedBy("John")
+            .setDocumentName(url.substring(url.lastIndexOf('/') + 1))
+            .setDocumentSize(0L)
+            .setDocumentType(GENERAL_ORDER)
+            .setCreatedDatetime(now())
+            .setDocumentLink(new Document()
+                                 .setDocumentUrl(url)
+                                 .setDocumentFileName("file-name")
+                                 .setDocumentBinaryUrl(url + "/binary"));
+    }
+
     public final CaseDocument makeWithNoticeDocument = new CaseDocument()
         .setCreatedBy("John")
         .setDocumentName("documentName")
@@ -1342,6 +1526,49 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             handler.checkDraftDocumentsInMainCase(civilDocs, List.of(draft(ga1DraftId, "Draft_application_2026-02-20 15:59:38.pdf", 1)));
 
             assertThat(civilDocs).extracting(Element::getId).containsExactly(ga1DraftId);
+        }
+
+        @Test
+        void shouldNotAddALipDraftThatNoLongerExistsInTheDocumentStore() {
+            when(userService.getAccessToken(any(), any())).thenReturn("system-token");
+            when(documentManagementService.getDocumentMetaData("system-token", "http://dm-store/documents/" + ga1DraftId))
+                .thenThrow(new DocumentNotFoundException("http://dm-store/documents/" + ga1DraftId, null));
+            List<Element<CaseDocument>> civilDocs = newArrayList();
+
+            handler.checkDraftDocumentsInMainCase(civilDocs, List.of(draft(ga1DraftId, "Draft_application_a.pdf", 1)));
+
+            assertThat(civilDocs).isEmpty();
+        }
+
+        @Test
+        void shouldNotBringBackASupersededDraftWhenTheNewestDraftIsRemovedFromTheClaim() {
+            // GA has D1 (old) and D2 (new); an earlier sync took D1 off the claim as superseded.
+            // The caseworker removes D2 with Remove document: neither draft may be copied back.
+            UUID d1 = ga1DraftId;
+            UUID d2 = ga2NewDraftId;
+            List<Element<CaseDocument>> gaDocs = List.of(
+                draft(d1, "Draft_application_old.pdf", 1), draft(d2, "Draft_application_new.pdf", 2));
+            List<Element<CaseDocument>> civilDocs = newArrayList();
+
+            handler.checkDraftDocumentsInMainCase(civilDocs, gaDocs, 1L, Set.of("http://dm-store/documents/" + d2));
+
+            assertThat(civilDocs).isEmpty();
+        }
+
+        @Test
+        void shouldKeepTheApplicationsDraftListWholeWhenFilteringRemovedDocuments() {
+            UUID d1 = ga1DraftId;
+            UUID d2 = ga2NewDraftId;
+            CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+            gaCaseData.setGaDraftDocument(List.of(
+                draft(d1, "Draft_application_old.pdf", 1), draft(d2, "Draft_application_new.pdf", 2)));
+            CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+            civilCaseData.setRemovedDocumentUrls(List.of(
+                new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/" + d2)));
+
+            CaseData filtered = handlerWithCcdMapper().withoutRemovedDocuments(gaCaseData, civilCaseData);
+
+            assertThat(filtered.getGaDraftDocument()).extracting(Element::getId).containsExactly(d1, d2);
         }
 
         @Test
