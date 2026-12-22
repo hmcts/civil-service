@@ -61,6 +61,7 @@ public class DocumentRemovalService {
     protected static final String METADATA_CASE_ID = "case_id";
     public static final String GA_DOCUMENTS_TO_REMOVE = "gaDocumentsToRemove";
     public static final String REMOVED_DOCUMENT_URLS = "removedDocumentUrls";
+    public static final String DOCUMENTS_TO_PURGE = "documentsToPurge";
     private final ObjectMapper objectMapper;
 
     public DocumentRemovalService(ObjectMapper objectMapper, DocumentManagementService documentManagementService,
@@ -89,6 +90,20 @@ public class DocumentRemovalService {
     }
 
     public DocumentRemovalCaseDataDTO removeDocuments(CaseData caseData, Long caseId) {
+        return removeDocuments(caseData, caseId, null);
+    }
+
+    /**
+     * Removes the documents the caseworker did not keep from the claim's data (about-to-submit). If document store
+     * removal is enabled, also works out here which of them may be deleted from the document store, and records
+     * them in {@code documentsToPurge} for the submitted callback.
+     *
+     * <p>The owner has to be read now: CDAM only returns a document's metadata to a user if the owning case still
+     * lists it, and by the submitted callback it is gone from the claim and from its applications. This callback
+     * also runs for the warning pass, before the caseworker confirms, so nothing is deleted here; reading the owner
+     * twice is harmless.</p>
+     */
+    public DocumentRemovalCaseDataDTO removeDocuments(CaseData caseData, Long caseId, String userAuthorisation) {
         List<DocumentToKeepCollection> allExistingDocumentsList = getCaseDocumentsList(caseData);
 
         ArrayList<DocumentToKeepCollection> documentsUserWantsDeletedList = new ArrayList<>(allExistingDocumentsList);
@@ -122,10 +137,16 @@ public class DocumentRemovalService {
 
         ((ObjectNode) caseDataJson).remove("documentToKeepCollection");
         recordRemovedUrls((ObjectNode) caseDataJson, documentsUserWantsDeletedList);
+        List<DocumentToKeep> notCheckable = new ArrayList<>();
+        List<String> purgeable = docStoreRemovalEnabled && userAuthorisation != null
+            ? documentsSafeToPurge(caseData, caseId, documentsUserWantsDeletedList, userAuthorisation, notCheckable)
+            : List.of();
+        recordDocumentsToPurge((ObjectNode) caseDataJson, purgeable);
         return new DocumentRemovalCaseDataDTO()
             .setDocumentsMarkedForDelete(documentsUserWantsDeletedList.stream()
                 .map(DocumentToKeepCollection::getValue)
                 .toList())
+            .setDocumentsNotCheckable(notCheckable)
             .setCaseData(buildAmendedCaseDataFromRootNode(caseDataJson, caseId));
     }
 
@@ -328,8 +349,8 @@ public class DocumentRemovalService {
      *   flag and whichever case CDAM names as owner (CDAM records the last case a document was attached to, and
      *   evidence saved on the claim when an application is made is copied into the application). Each linked
      *   application is read once and updated at most once, for all removed documents together;</li>
-     *   <li>then, if document store removal is enabled, permanently deleted, unless it is already gone or CDAM says
-     *   it belongs to another case that is not a general application.</li>
+     *   <li>then, if document store removal is enabled, permanently deleted if the about-to-submit callback listed
+     *   it in {@code documentsToPurge} (CDAM named this claim or one of its applications as its owner).</li>
      * </ol>
      *
      * @return the file names of documents that could not be fully removed, for the confirmation page
@@ -361,16 +382,18 @@ public class DocumentRemovalService {
         for (String generalApplicationId : linkedApplicationIds) {
             notFullyRemoved.addAll(removeFromGeneralApplication(generalApplicationId, removed, caseId));
         }
-        Set<String> ownCaseIds = new LinkedHashSet<>(linkedApplicationIds);
-        ownCaseIds.add(String.valueOf(caseId));
         // the file is deleted even if an application could not be updated: a deleted file is skipped when the
-        // application next copies its documents to the claim, whereas a surviving one would be copied back
+        // application next copies its documents to the claim, whereas a surviving one would be copied back.
+        // Only documents the about-to-submit callback cleared for deletion (documentsToPurge) are deleted.
         if (docStoreRemovalEnabled) {
+            Set<String> purgeable = Optional.ofNullable(caseData.getDocumentsToPurge()).orElse(List.of()).stream()
+                .map(Element::getValue).filter(Objects::nonNull).collect(Collectors.toSet());
             for (DocumentToKeep document : removed) {
+                if (!purgeable.contains(document.getCaseDocumentToKeep().getDocumentUrl())) {
+                    continue;
+                }
                 try {
-                    if (!deleteFromDocumentStore(document, caseId, ownCaseIds, userAuthorisation)) {
-                        notFullyRemoved.add(describe(document));
-                    }
+                    deleteDocument(document, userAuthorisation);
                 } catch (RuntimeException e) {
                     log.error("Document {} was removed from case {} but could not be deleted from the document store",
                         document.getCaseDocumentToKeep().getDocumentUrl(), caseId, e);
@@ -382,39 +405,59 @@ public class DocumentRemovalService {
     }
 
     /**
-     * Deletes the document only if CDAM says it belongs to this claim or to one of its general applications: a
-     * document attached to any other case is still in use there and is kept.
-     *
-     * @return false if the owner could not be read, so the document was not deleted and should be reported
+     * The removed documents CDAM says belong to this claim or to one of its general applications, read while both
+     * still list them. A document attached to any other case is still in use there and is kept. A document whose
+     * owner cannot be read is kept and returned in {@code notCheckable}, so the caseworker is warned.
      */
-    private boolean deleteFromDocumentStore(DocumentToKeep document, Long caseId, Set<String> ownCaseIds,
-                                            String userAuthorisation) {
-        String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
-        String ownerCaseId;
-        try {
-            // same token as the delete below, so the check can never block a delete the caseworker is allowed
-            Document stored = documentManagementService.getDocumentMetaData(userAuthorisation, documentUrl);
-            ownerCaseId = stored == null || stored.metadata == null ? null : stored.metadata.get(METADATA_CASE_ID);
-        } catch (DocumentNotFoundException _) {
-            log.info("Document {} removed from case {} is already gone from the document store", documentUrl, caseId);
-            return true;
-        } catch (RuntimeException e) {
-            log.warn("Not deleting document {} removed from case {}: could not read its owner from the document store",
-                documentUrl, caseId, e);
-            return false;
+    private List<String> documentsSafeToPurge(CaseData caseData, Long caseId, List<DocumentToKeepCollection> removed,
+                                              String userAuthorisation, List<DocumentToKeep> notCheckable) {
+        Set<String> ownCaseIds = new LinkedHashSet<>(linkedGeneralApplicationIds(caseData));
+        ownCaseIds.add(String.valueOf(caseId));
+        List<String> purgeable = new ArrayList<>();
+        for (DocumentToKeepCollection element : removed) {
+            DocumentToKeep document = element.getValue();
+            String documentUrl = document.getCaseDocumentToKeep().getDocumentUrl();
+            String ownerCaseId;
+            try {
+                Document stored = documentManagementService.getDocumentMetaData(userAuthorisation, documentUrl);
+                ownerCaseId = stored == null || stored.metadata == null ? null : stored.metadata.get(METADATA_CASE_ID);
+            } catch (DocumentNotFoundException _) {
+                log.info("Document {} being removed from case {} is not in the document store, or not listed by its "
+                    + "owning case: nothing to delete", documentUrl, caseId);
+                continue;
+            } catch (RuntimeException e) {
+                log.warn("Will not delete document {} being removed from case {}: could not read its owner from the "
+                    + "document store", documentUrl, caseId, e);
+                notCheckable.add(document);
+                continue;
+            }
+            if (ownerCaseId == null) {
+                log.warn("Will not delete document {} being removed from case {}: the document store names no owning "
+                    + "case", documentUrl, caseId);
+                notCheckable.add(document);
+            } else if (ownCaseIds.contains(ownerCaseId)) {
+                purgeable.add(documentUrl);
+            } else {
+                log.info("Keeping document {} in the document store: it belongs to case {}, which is not case {} or "
+                    + "one of its general applications", documentUrl, ownerCaseId, caseId);
+            }
         }
-        if (ownerCaseId == null) {
-            log.warn("Not deleting document {} removed from case {}: the document store names no owning case",
-                documentUrl, caseId);
-            return false;
+        return purgeable;
+    }
+
+    /**
+     * Replaces {@code documentsToPurge} with this event's list, so an earlier event's list is never reused.
+     */
+    private void recordDocumentsToPurge(ObjectNode caseDataJson, List<String> purgeable) {
+        if (caseDataJson == null) {
+            return;
         }
-        if (!ownCaseIds.contains(ownerCaseId)) {
-            log.info("Keeping document {} in the document store: it belongs to case {}, which is not case {} or one of "
-                + "its general applications", documentUrl, ownerCaseId, caseId);
-            return true;
+        caseDataJson.remove(DOCUMENTS_TO_PURGE);
+        if (purgeable.isEmpty()) {
+            return;
         }
-        deleteDocument(document, userAuthorisation);
-        return true;
+        ArrayNode list = caseDataJson.putArray(DOCUMENTS_TO_PURGE);
+        purgeable.forEach(url -> list.addObject().put("id", UUID.randomUUID().toString()).put(VALUE_KEY, url));
     }
 
     private Set<String> linkedGeneralApplicationIds(CaseData caseData) {

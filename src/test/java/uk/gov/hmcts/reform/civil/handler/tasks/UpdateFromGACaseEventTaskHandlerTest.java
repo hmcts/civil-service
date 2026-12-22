@@ -51,6 +51,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static java.lang.Long.parseLong;
@@ -1511,6 +1512,37 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             handler.checkDraftDocumentsInMainCase(civilDocs, List.of(draft(ga1DraftId, "Draft_application_a.pdf", 1)));
 
             assertThat(civilDocs).isEmpty();
+        }
+
+        @Test
+        void shouldNotBringBackASupersededDraftWhenTheNewestDraftIsRemovedFromTheClaim() {
+            // GA has D1 (old) and D2 (new); an earlier sync took D1 off the claim as superseded.
+            // The caseworker removes D2 with Remove document: neither draft may be copied back.
+            UUID d1 = ga1DraftId;
+            UUID d2 = ga2NewDraftId;
+            List<Element<CaseDocument>> gaDocs = List.of(
+                draft(d1, "Draft_application_old.pdf", 1), draft(d2, "Draft_application_new.pdf", 2));
+            List<Element<CaseDocument>> civilDocs = newArrayList();
+
+            handler.checkDraftDocumentsInMainCase(civilDocs, gaDocs, 1L, Set.of("http://dm-store/documents/" + d2));
+
+            assertThat(civilDocs).isEmpty();
+        }
+
+        @Test
+        void shouldKeepTheApplicationsDraftListWholeWhenFilteringRemovedDocuments() {
+            UUID d1 = ga1DraftId;
+            UUID d2 = ga2NewDraftId;
+            CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+            gaCaseData.setGaDraftDocument(List.of(
+                draft(d1, "Draft_application_old.pdf", 1), draft(d2, "Draft_application_new.pdf", 2)));
+            CaseData civilCaseData = new CaseDataBuilder().atStateClaimDraft().build();
+            civilCaseData.setRemovedDocumentUrls(List.of(
+                new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/" + d2)));
+
+            CaseData filtered = handlerWithCcdMapper().withoutRemovedDocuments(gaCaseData, civilCaseData);
+
+            assertThat(filtered.getGaDraftDocument()).extracting(Element::getId).containsExactly(d1, d2);
         }
 
         @Test

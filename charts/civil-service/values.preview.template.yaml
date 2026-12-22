@@ -28,6 +28,8 @@ java:
     SCHEDULER_ACTIVE_SCHEDULERS: "JudgementBuffer,ExpiredDraftStore"
     POLLING_EVENT_EMITTER_ENABLED: true
     CASE_DOCUMENT_AM_URL:  http://${SERVICE_NAME}-cdam
+    # As in AAT and prod, so Remove document's document store deletion is exercised on previews
+    DOCSTORE_DOC_REMOVAL_ENABLED: true
     STITCHING_API_ENABLED: true
     HMC_HEARINGS_SUBSCRIPTION_ENABLED: false
     HMC_API_URL: ${PREVIEW_HMC_API_URL}

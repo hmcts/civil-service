@@ -380,6 +380,13 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
     private LocalDateTime generalAppSubmittedDateGAspec;
     private  String nextState;
     private List<Element<String>> gaDocumentsToRemove;
+    /**
+     * Read only: the parent claim's record of documents taken off it with Remove document, so
+     * {@code ParentCaseUpdateHelper} does not copy them back. Never written, so it cannot reach a GA case or be
+     * cleared on the claim by a parent update.
+     */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<Element<String>> removedDocumentUrls;
 
     public GeneralApplicationCaseData copy() {
         return new GeneralApplicationCaseData(this);
@@ -644,6 +651,7 @@ public class GeneralApplicationCaseData extends BaseCaseData implements Mappable
         this.generalAppSubmittedDateGAspec = other.generalAppSubmittedDateGAspec;
         this.nextState = other.nextState;
         this.gaDocumentsToRemove = other.gaDocumentsToRemove;
+        this.removedDocumentUrls = other.removedDocumentUrls;
     }
 
     public GeneralApplicationCaseData ccdCaseType(String ccdCaseType) {

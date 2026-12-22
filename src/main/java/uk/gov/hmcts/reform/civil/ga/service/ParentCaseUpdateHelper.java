@@ -39,8 +39,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Optional.ofNullable;
@@ -881,7 +883,7 @@ public class ParentCaseUpdateHelper {
         String civilCollectionName = type + "Doc" + role;
         List<Element<?>> gaDocs = getDocumentCollection(generalAppCaseData, gaCollectionName);
         List<Element<?>> civilDocs = getDocumentCollection(civilCaseData, civilCollectionName);
-        mergeDocumentCollections(type, civilDocs, gaDocs);
+        mergeDocumentCollections(type, civilDocs, gaDocs, removedDocumentUrls(civilCaseData));
         updateMap.put(civilCollectionName, civilDocs.isEmpty() ? null : civilDocs);
     }
 
@@ -905,30 +907,58 @@ public class ParentCaseUpdateHelper {
         return (List<Element<?>>) ofNullable(getter != null ? getter.invoke(caseData) : null).orElse(newArrayList());
     }
 
-    private void mergeDocumentCollections(String type, List<Element<?>> civilDocs, List<Element<?>> gaDocs) {
+    /**
+     * Adds the application's documents the claim is missing, except any that Remove document has taken off the
+     * claim ({@code removedDocumentUrls}). The application can still list a removed document when its own cleanup
+     * failed or has not run yet. The application's list is not filtered before this point, so the draft rule
+     * (copy only when the application has exactly one draft) still counts a removed draft.
+     */
+    private void mergeDocumentCollections(String type, List<Element<?>> civilDocs, List<Element<?>> gaDocs,
+                                          Set<String> removedUrls) {
         if (gaDocs.isEmpty()) {
             return;
         }
         if (type.equals(GA_DRAFT_FORM)) {
-            addSingleDraftDocumentIfMissing(civilDocs, gaDocs);
+            addSingleDraftDocumentIfMissing(civilDocs, gaDocs, removedUrls);
             return;
         }
-        addDocumentsByMissingId(civilDocs, gaDocs);
+        addDocumentsByMissingId(civilDocs, gaDocs, removedUrls);
     }
 
-    private void addSingleDraftDocumentIfMissing(List<Element<?>> civilDocs, List<Element<?>> gaDocs) {
-        if (gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1) {
+    private void addSingleDraftDocumentIfMissing(List<Element<?>> civilDocs, List<Element<?>> gaDocs,
+                                                 Set<String> removedUrls) {
+        if (gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isRemoved(gaDocs.getFirst(), removedUrls)) {
             civilDocs.addAll(gaDocs);
         }
     }
 
-    private void addDocumentsByMissingId(List<Element<?>> civilDocs, List<Element<?>> gaDocs) {
+    private void addDocumentsByMissingId(List<Element<?>> civilDocs, List<Element<?>> gaDocs, Set<String> removedUrls) {
         List<UUID> ids = civilDocs.stream().map(Element::getId).toList();
         for (Element<?> gaDoc : gaDocs) {
-            if (!ids.contains(gaDoc.getId())) {
+            if (!ids.contains(gaDoc.getId()) && !isRemoved(gaDoc, removedUrls)) {
                 civilDocs.add(gaDoc);
             }
         }
+    }
+
+    private static Set<String> removedDocumentUrls(GeneralApplicationCaseData civilCaseData) {
+        return ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of()).stream()
+            .map(Element::getValue).filter(Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    private boolean isRemoved(Element<?> gaDoc, Set<String> removedUrls) {
+        if (removedUrls.isEmpty() || gaDoc.getValue() == null) {
+            return false;
+        }
+        String url = gaDoc.getValue() instanceof CaseDocument caseDocument
+            ? (caseDocument.getDocumentLink() == null ? null : caseDocument.getDocumentLink().getDocumentUrl())
+            : gaDoc.getValue() instanceof Document document ? document.getDocumentUrl() : null;
+        if (url != null && removedUrls.contains(url)) {
+            log.info("Not copying document {} back to the claim: it was removed with Remove document", url);
+            return true;
+        }
+        return false;
     }
 
     protected int checkIfDocumentExists(List<Element<?>> civilCaseDocumentList,

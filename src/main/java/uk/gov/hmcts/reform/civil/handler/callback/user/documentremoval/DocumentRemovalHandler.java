@@ -98,7 +98,8 @@ public class DocumentRemovalHandler extends CallbackHandler {
             caseData.getCcdCaseReference());
 
         DocumentRemovalCaseDataDTO documentRemovalCaseDataDTO =
-            documentRemovalService.removeDocuments(caseData, caseData.getCcdCaseReference());
+            documentRemovalService.removeDocuments(caseData, caseData.getCcdCaseReference(),
+                params.getParams().get(BEARER_TOKEN).toString());
 
         return AboutToStartOrSubmitCallbackResponse.builder()
             .data(documentRemovalCaseDataDTO.getCaseData().toMap(mapper))
@@ -121,6 +122,12 @@ public class DocumentRemovalHandler extends CallbackHandler {
 
                 warnings.add(warningBuilder.toString());
             });
+        }
+        if (documentRemovalCaseDataDTO.getDocumentsNotCheckable() != null) {
+            documentRemovalCaseDataDTO.getDocumentsNotCheckable().forEach(document -> warnings.add(
+                "Document " + document.getCaseDocumentToKeep().getDocumentFilename() + " (" + document.getDocumentId()
+                    + ") will be removed from the case but not deleted from the document store, because its owner "
+                    + "could not be checked. Raise this with the Civil support team."));
         }
 
         return warnings;

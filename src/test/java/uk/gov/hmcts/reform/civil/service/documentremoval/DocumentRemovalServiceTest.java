@@ -579,7 +579,6 @@ class DocumentRemovalServiceTest {
 
         @Test
         void shouldDeleteADocumentOwnedByThisCase() {
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
 
             assertThat(purge(claimWithoutApplications())).isEmpty();
             verify(documentManagementService).deleteDocument("Auth", URL);
@@ -588,7 +587,6 @@ class DocumentRemovalServiceTest {
 
         @Test
         void shouldAskALinkedApplicationToRemoveTheDocumentThenDeleteIt() {
-            givenMetadata("888", "GENERALAPPLICATION");
             Map<String, Object> gaData = new HashMap<>();
             gaData.put("gaAddlDoc", List.of(listElement("1", URL)));
             givenApplication("888", gaData);
@@ -606,10 +604,6 @@ class DocumentRemovalServiceTest {
                 .decisionOnReconsiderationDocument(buildCaseDocument(URL, "Decision.pdf", URL + "/binary", null, "user"))
                 .respondent1GeneratedResponseDocument(buildCaseDocument(OTHER_URL, "Response.pdf", OTHER_URL + "/binary", null, "user"))
                 .build();
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
-            when(documentManagementService.getDocumentMetaData("Auth", OTHER_URL))
-                .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
-                                .metadata(Map.of("case_id", String.valueOf(CASE_ID))).build());
             Map<String, Object> gaData = new HashMap<>();
             gaData.put("gaAddlDoc", List.of(listElement("1", URL), listElement("2", OTHER_URL)));
             givenApplication("888", gaData);
@@ -622,7 +616,6 @@ class DocumentRemovalServiceTest {
 
         @Test
         void shouldNotUpdateALinkedApplicationThatDoesNotListTheDocument() {
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
             when(coreCaseDataService.getCase(888L)).thenReturn(CaseDetails.builder()
                 .data(Map.of("gaAddlDoc", List.of(listElement("2", OTHER_URL)))).build());
 
@@ -633,7 +626,6 @@ class DocumentRemovalServiceTest {
 
         @Test
         void shouldStillDeleteTheFileButReportItWhenAnApplicationCannotBeUpdated() {
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
             when(coreCaseDataService.getCase(888L)).thenReturn(CaseDetails.builder()
                 .data(Map.of("gaAddlDoc", List.of(listElement("1", URL)))).build());
             when(coreCaseDataService.startGeneralApplicationUpdate("888", UPDATE_CASE_DATA))
@@ -644,12 +636,10 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
-        void shouldStillUpdateApplicationsWhenTheFileIsAlreadyGone() {
-            when(documentManagementService.getDocumentMetaData("Auth", URL))
-                .thenThrow(new DocumentNotFoundException(URL, null));
+        void shouldStillUpdateApplicationsWhenNothingWasClearedForDeletion() {
             givenApplication("888", new HashMap<>(Map.of("gaAddlDoc", List.of(listElement("1", URL)))));
 
-            assertThat(purge(claimLinkedTo("888"))).isEmpty();
+            assertThat(purge(claimLinkedTo("888").setDocumentsToPurge(null))).isEmpty();
             verify(coreCaseDataService).submitGeneralApplicationUpdate(eq("888"), any());
             verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
         }
@@ -667,42 +657,6 @@ class DocumentRemovalServiceTest {
         }
 
         @Test
-        void shouldKeepADocumentOwnedByAnotherCaseThatIsNotAGeneralApplication() {
-            givenMetadata("555", "CIVIL");
-
-            assertThat(purge(claimWithoutApplications())).isEmpty();
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-        }
-
-        @Test
-        void shouldNotDeleteButReportADocumentWhoseOwnerCannotBeRead() {
-            when(documentManagementService.getDocumentMetaData("Auth", URL))
-                .thenThrow(new IllegalStateException("CDAM unavailable"));
-
-            assertThat(purge(claimWithoutApplications())).singleElement().asString().startsWith("Decision.pdf (");
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-        }
-
-        @Test
-        void shouldNotDeleteButReportADocumentWithNoOwningCase() {
-            when(documentManagementService.getDocumentMetaData("Auth", URL))
-                .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder().metadata(Map.of()).build());
-
-            assertThat(purge(claimWithoutApplications())).singleElement().asString().startsWith("Decision.pdf (");
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-        }
-
-        @Test
-        void shouldKeepADocumentOwnedByAGeneralApplicationOfAnotherClaim() {
-            givenMetadata("777", "GENERALAPPLICATION");
-            when(coreCaseDataService.getCase(888L)).thenReturn(CaseDetails.builder()
-                .data(Map.of("gaAddlDoc", List.of(listElement("2", OTHER_URL)))).build());
-
-            assertThat(purge(claimLinkedTo("888"))).isEmpty();
-            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
-        }
-
-        @Test
         void shouldOnlyPurgeDocumentsRecordedAsRemoved() {
             // removing the decision dropped its whole collection item, so the response document in the same item
             // also left the claim, but the caseworker only chose the decision
@@ -710,7 +664,6 @@ class DocumentRemovalServiceTest {
                 .decisionOnReconsiderationDocument(buildCaseDocument(URL, "Decision.pdf", URL + "/binary", null, "user"))
                 .respondent1GeneratedResponseDocument(buildCaseDocument(OTHER_URL, "Response.pdf", OTHER_URL + "/binary", null, "user"))
                 .build();
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
             Map<String, Object> gaData = new HashMap<>();
             gaData.put("gaAddlDoc", List.of(listElement("1", URL), listElement("2", OTHER_URL)));
             givenApplication("888", gaData);
@@ -720,13 +673,21 @@ class DocumentRemovalServiceTest {
 
             assertThat(urlsToRemove(submittedTo("888"))).containsExactly(URL);
             verify(documentManagementService).deleteDocument("Auth", URL);
-            verify(documentManagementService, never()).getDocumentMetaData("Auth", OTHER_URL);
             verify(documentManagementService, never()).deleteDocument("Auth", OTHER_URL);
         }
 
         @Test
+        void shouldOnlyDeleteDocumentsTheAboutToSubmitCallbackClearedForDeletion() {
+            // documentsToPurge lists another document (for example left by an earlier event): it is not deleted,
+            // and the removed document, not cleared for deletion, is kept too
+            assertThat(purge(claimWithoutApplications().setDocumentsToPurge(recorded("https://example1.com/999"))))
+                .isEmpty();
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+            verify(documentManagementService, never()).getDocumentMetaData(anyString(), anyString());
+        }
+
+        @Test
         void shouldReportTheApplicationNotEveryDocumentWhenItCannotBeRead() {
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
             when(coreCaseDataService.getCase(888L)).thenThrow(new IllegalStateException("CCD unavailable"));
 
             assertThat(purge(claimLinkedTo("888"))).containsExactly("general application 888 (could not be checked)");
@@ -735,7 +696,6 @@ class DocumentRemovalServiceTest {
 
         @Test
         void shouldReportADocumentThatCannotBeDeleted() {
-            givenMetadata(String.valueOf(CASE_ID), "CIVIL");
             doThrow(new DocumentDownloadException(URL, new RuntimeException("server error")))
                 .when(documentManagementService).deleteDocument(anyString(), anyString());
 
@@ -756,7 +716,8 @@ class DocumentRemovalServiceTest {
         }
 
         private CaseData claimWithoutApplications() {
-            return CaseData.builder().ccdCaseReference(CASE_ID).removedDocumentUrls(recorded(URL, OTHER_URL)).build();
+            return CaseData.builder().ccdCaseReference(CASE_ID).removedDocumentUrls(recorded(URL, OTHER_URL))
+                .documentsToPurge(recorded(URL, OTHER_URL)).build();
         }
 
         private CaseData claimLinkedTo(String generalApplicationId) {
@@ -769,6 +730,7 @@ class DocumentRemovalServiceTest {
                     .setId(UUID.randomUUID())
                     .setValue(new GeneralApplicationsDetails().setCaseLink(new CaseLink(generalApplicationId)))))
                 .removedDocumentUrls(recorded(recordedAsRemoved))
+                .documentsToPurge(recorded(URL, OTHER_URL))
                 .build();
         }
 
@@ -801,10 +763,112 @@ class DocumentRemovalServiceTest {
             return (Map<String, Object>) content.getValue().getData();
         }
 
-        private void givenMetadata(String caseId, String caseTypeId) {
+    }
+
+    @Nested
+    class OwnerCheckBeforeTheEventCommits {
+
+        private static final String URL = "https://example1.com/123";
+
+        @Test
+        void shouldClearADocumentOwnedByThisClaimForDeletion() {
+            givenOwner(String.valueOf(CASE_ID));
+
+            DocumentRemovalCaseDataDTO result = remove(caseWithDecisionDocument());
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).extracting(Element::getValue).containsExactly(URL);
+            assertThat(result.getDocumentsNotCheckable()).isEmpty();
+            verify(documentManagementService, never()).deleteDocument(anyString(), anyString());
+        }
+
+        @Test
+        void shouldClearADocumentOwnedByALinkedGeneralApplicationForDeletion() {
+            givenOwner("888");
+
+            DocumentRemovalCaseDataDTO result = remove(linkedTo("888"));
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).extracting(Element::getValue).containsExactly(URL);
+        }
+
+        @Test
+        void shouldKeepADocumentOwnedByAnotherCase() {
+            givenOwner("555");
+
+            DocumentRemovalCaseDataDTO result = remove(linkedTo("888"));
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).isNull();
+            assertThat(result.getDocumentsNotCheckable()).isEmpty();
+        }
+
+        @Test
+        void shouldNotClearButWarnAboutADocumentWhoseOwnerCannotBeRead() {
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
+                .thenThrow(new IllegalStateException("CDAM unavailable"));
+
+            DocumentRemovalCaseDataDTO result = remove(caseWithDecisionDocument());
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).isNull();
+            assertThat(result.getDocumentsNotCheckable()).extracting(d -> d.getCaseDocumentToKeep().getDocumentUrl())
+                .containsExactly(URL);
+        }
+
+        @Test
+        void shouldNotClearButWarnAboutADocumentWithNoOwningCase() {
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
+                .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder().metadata(Map.of()).build());
+
+            DocumentRemovalCaseDataDTO result = remove(caseWithDecisionDocument());
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).isNull();
+            assertThat(result.getDocumentsNotCheckable()).hasSize(1);
+        }
+
+        @Test
+        void shouldNotClearADocumentTheDocumentStoreDoesNotReturn() {
+            when(documentManagementService.getDocumentMetaData("Auth", URL))
+                .thenThrow(new DocumentNotFoundException(URL, null));
+
+            DocumentRemovalCaseDataDTO result = remove(caseWithDecisionDocument());
+
+            assertThat(result.getCaseData().getDocumentsToPurge()).isNull();
+            assertThat(result.getDocumentsNotCheckable()).isEmpty();
+        }
+
+        @Test
+        void shouldReplaceAnEarlierEventsList() {
+            givenOwner("555");
+            CaseData caseData = caseWithDecisionDocument();
+            caseData.setDocumentsToPurge(List.of(new Element<String>().setId(UUID.randomUUID()).setValue("old")));
+
+            assertThat(remove(caseData).getCaseData().getDocumentsToPurge()).isNull();
+        }
+
+        @Test
+        void shouldNotReadOwnersWhenDocumentStoreRemovalIsDisabled() {
+            DocumentRemovalService disabled = new DocumentRemovalService(
+                objectMapper, documentManagementService, coreCaseDataService, false);
+
+            assertThat(disabled.removeDocuments(caseWithDecisionDocument(), CASE_ID, "Auth").getCaseData()
+                           .getDocumentsToPurge()).isNull();
+            verify(documentManagementService, never()).getDocumentMetaData(anyString(), anyString());
+        }
+
+        private DocumentRemovalCaseDataDTO remove(CaseData caseData) {
+            return documentRemovalService.removeDocuments(caseData, CASE_ID, "Auth");
+        }
+
+        private CaseData linkedTo(String generalApplicationId) {
+            CaseData caseData = caseWithDecisionDocument();
+            caseData.setGaDetailsMasterCollection(List.of(new Element<GeneralApplicationsDetails>()
+                .setId(UUID.randomUUID())
+                .setValue(new GeneralApplicationsDetails().setCaseLink(new CaseLink(generalApplicationId)))));
+            return caseData;
+        }
+
+        private void givenOwner(String caseId) {
             when(documentManagementService.getDocumentMetaData("Auth", URL))
                 .thenReturn(uk.gov.hmcts.reform.ccd.document.am.model.Document.builder()
-                                .metadata(Map.of("case_id", caseId, "case_type_id", caseTypeId)).build());
+                                .metadata(Map.of("case_id", caseId)).build());
         }
     }
 

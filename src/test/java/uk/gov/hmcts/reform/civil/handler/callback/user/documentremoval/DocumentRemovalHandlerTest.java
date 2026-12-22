@@ -125,8 +125,8 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
             documentRemovalCaseDataDTO.setCaseData(caseData);
             documentRemovalCaseDataDTO.setDocumentsMarkedForDelete(new ArrayList<>());
 
-            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
-            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
@@ -161,7 +161,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
@@ -173,6 +173,30 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             var expectedData = caseData.toMap(mapper);
             assertEquals(expectedData, response.getData());
+        }
+
+        @Test
+        void shouldWarnThatADocumentWhoseOwnerCouldNotBeCheckedWillNotBeDeleted() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            CaseDocumentToKeep file = new CaseDocumentToKeep();
+            file.setDocumentFilename("Evidence.pdf");
+            DocumentToKeep document = new DocumentToKeep();
+            document.setCaseDocumentToKeep(file);
+            document.setDocumentId("789");
+            document.setSystemGenerated(YesOrNo.NO);
+            DocumentRemovalCaseDataDTO dto = new DocumentRemovalCaseDataDTO();
+            dto.setCaseData(caseData);
+            dto.setDocumentsMarkedForDelete(List.of(document));
+            dto.setDocumentsNotCheckable(List.of(document));
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(dto);
+
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getWarnings()).contains(
+                "Document Evidence.pdf (789) will be removed from the case but not deleted from the document store, "
+                    + "because its owner could not be checked. Raise this with the Civil support team.");
         }
 
         @Test
@@ -213,7 +237,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 

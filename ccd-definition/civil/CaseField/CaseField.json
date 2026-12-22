@@ -3423,6 +3423,15 @@
   },
   {
     "CaseTypeID": "CIVIL",
+    "ID": "documentsToPurge",
+    "Label": "Documents Remove document may delete from the document store (system use only)",
+    "FieldType": "Collection",
+    "FieldTypeParameter": "Text",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "CIVIL",
     "ID": "headingDefendantResponse",
     "Label": "## Defendant response",
     "FieldType": "Label",

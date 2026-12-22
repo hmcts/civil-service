@@ -175,6 +175,10 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
      * for example when this sync runs before the submitted callback has cleaned the application, or if cleaning
      * it failed; the claim's {@code removedDocumentUrls} is the record of what was removed. Only the application's
      * documents are filtered, before they are merged: the claim's own data is left as it is.
+     *
+     * <p>The application's draft list ({@code gaDraftDocument}) is left whole, because which drafts are superseded
+     * is worked out from it: filtering out a removed newest draft would make the previous draft current again and
+     * copy it back. A removed draft is instead skipped when deciding what to add.</p>
      */
     protected CaseData withoutRemovedDocuments(CaseData generalAppCaseData, CaseData civilCaseData) {
         List<String> removedUrls = Optional.ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of())
@@ -184,8 +188,13 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         }
         log.info("Not copying document(s) removed with Remove document from general application {} back to case {}",
             generalAppCaseData.getCcdCaseReference(), civilCaseData.getCcdCaseReference());
-        return mapper.convertValue(
-            documentRemovalService.removeDocumentUrls(generalAppCaseData.toMap(mapper), removedUrls), CaseData.class);
+        Map<String, Object> gaData = generalAppCaseData.toMap(mapper);
+        Object drafts = gaData.remove(GA_DRAFT_DOCUMENT);
+        Map<String, Object> filtered = documentRemovalService.removeDocumentUrls(gaData, removedUrls);
+        if (drafts != null) {
+            filtered.put(GA_DRAFT_DOCUMENT, drafts);
+        }
+        return mapper.convertValue(filtered, CaseData.class);
     }
 
     protected CaseData mergeBundle(CaseData generalAppCaseData) {
@@ -302,17 +311,22 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
      * from it can no longer be opened from either case. Current GA drafts not yet on the main case are added.</p>
      */
     protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs) {
-        return checkDraftDocumentsInMainCase(civilDocs, gaDocs, null);
+        return checkDraftDocumentsInMainCase(civilDocs, gaDocs, null, Set.of());
     }
 
+    /**
+     * As above. {@code gaDocs} is the application's whole draft list, including any draft removed from the claim,
+     * so a removed newest draft still supersedes the older ones; the removed draft itself is not added back.
+     */
     protected <T> List<Element<T>> checkDraftDocumentsInMainCase(List<Element<T>> civilDocs, List<Element<T>> gaDocs,
-                                                                 Long gaCaseReference) {
+                                                                 Long gaCaseReference, Set<String> removedUrls) {
         Set<UUID> supersededIds = findSupersededDraftIds(gaDocs);
         civilDocs.removeIf(civilDoc -> supersededIds.contains(civilDoc.getId()));
 
         Set<UUID> civilIds = civilDocs.stream().map(Element::getId).collect(Collectors.toSet());
         for (Element<T> gaDoc : gaDocs) {
             if (!supersededIds.contains(gaDoc.getId()) && !civilIds.contains(gaDoc.getId())
+                && !isRemovedFromClaim(gaDoc.getValue(), removedUrls)
                 && !isMissingFromDocumentStore(gaDoc.getValue(), gaCaseReference)) {
                 civilDocs.add(gaDoc);
             }
@@ -372,8 +386,10 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
             addMissingCaseDocuments(generalAppCaseData, toCivilList, civilDocs, gaDocs);
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference(),
+                removedDocumentUrls(civilCaseData));
         } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isRemovedFromClaim(gaDocs.getFirst().getValue(), removedDocumentUrls(civilCaseData))
             && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
@@ -396,8 +412,10 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (gaDocs != null && !fromGaList.equals(GA_DRAFT_DOCUMENT)) {
             addMissingDocumentsById(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
         } else if (gaDocs != null && isDraftDocumentUpdate(civilCaseData, fromGaList)) {
-            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference());
+            checkDraftDocumentsInMainCase(civilDocs, gaDocs, generalAppCaseData.getCcdCaseReference(),
+                removedDocumentUrls(civilCaseData));
         } else if (gaDocs != null && gaDocs.size() == 1 && checkIfDocumentExists(civilDocs, gaDocs) < 1
+            && !isRemovedFromClaim(gaDocs.getFirst().getValue(), removedDocumentUrls(civilCaseData))
             && !isMissingFromDocumentStore(gaDocs.getFirst().getValue(), generalAppCaseData.getCcdCaseReference())) {
             civilDocs.addAll(gaDocs);
         }
@@ -462,6 +480,16 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
                 + "parent case as before", documentUrl, gaCaseReference, e);
             return false;
         }
+    }
+
+    private static Set<String> removedDocumentUrls(CaseData civilCaseData) {
+        return Optional.ofNullable(civilCaseData.getRemovedDocumentUrls()).orElse(List.of()).stream()
+            .map(Element::getValue).filter(Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    private boolean isRemovedFromClaim(Object document, Set<String> removedUrls) {
+        String documentUrl = documentUrlOf(document);
+        return documentUrl != null && removedUrls.contains(documentUrl);
     }
 
     private String documentUrlOf(Object document) {

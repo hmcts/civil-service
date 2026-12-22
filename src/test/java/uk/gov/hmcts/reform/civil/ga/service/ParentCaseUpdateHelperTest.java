@@ -212,6 +212,43 @@ class ParentCaseUpdateHelperTest {
     }
 
     @Test
+    void updateCaseDocumentByType_shouldNotCopyBackADocumentRemovedFromTheClaim() throws Exception {
+        GeneralApplicationCaseData gaCase = getCaseWithApplicationDataAndGeneralOrder();
+        String removedUrl = gaCase.getDirectionOrderDocument().getFirst().getValue().getDocumentLink().getDocumentUrl();
+        GeneralApplicationCaseData civilCase = getCaseWithApplicationData(false);
+        civilCase.setRemovedDocumentUrls(List.of(element(removedUrl)));
+        Map<String, Object> updateMap = new HashMap<>();
+
+        parentCaseUpdateHelper.updateCaseDocumentByType(updateMap, "directionOrder", "RespondentSol", civilCase, gaCase);
+
+        assertThat(updateMap.get("directionOrderDocRespondentSol")).isNull();
+    }
+
+    @Test
+    void updateCaseDocumentByType_shouldNotCopyBackARemovedDraftDocument() throws Exception {
+        GeneralApplicationCaseData gaCase = getCaseWithDraftDocument();
+        String removedUrl = gaCase.getGaDraftDocument().getFirst().getValue().getDocumentLink().getDocumentUrl();
+        GeneralApplicationCaseData civilCase = getCaseWithApplicationData(false);
+        civilCase.setRemovedDocumentUrls(List.of(element(removedUrl)));
+        Map<String, Object> updateMap = new HashMap<>();
+
+        parentCaseUpdateHelper.updateCaseDocumentByType(updateMap, "gaDraft", "Claimant", civilCase, gaCase);
+
+        assertThat(updateMap.get("gaDraftDocClaimant")).isNull();
+    }
+
+    @Test
+    void removedDocumentUrlsIsReadFromTheClaimButNeverWritten() {
+        GeneralApplicationCaseData civilCase = objectMapper.convertValue(
+            Map.of("removedDocumentUrls", List.of(Map.of("id", "0f0a0b0c-0000-4000-b000-000000000001", "value", "http://dm-store/documents/x"))),
+            GeneralApplicationCaseData.class);
+
+        assertThat(civilCase.getRemovedDocumentUrls()).extracting(Element::getValue)
+            .containsExactly("http://dm-store/documents/x");
+        assertThat(civilCase.toMap(objectMapper)).doesNotContainKey("removedDocumentUrls");
+    }
+
+    @Test
     void updateCaseDocumentByType_shouldAddMissingDraftDocument() {
         GeneralApplicationCaseData gaCase = getCaseWithDraftDocument();
         GeneralApplicationCaseData civilCase = getCaseWithApplicationData(false);
