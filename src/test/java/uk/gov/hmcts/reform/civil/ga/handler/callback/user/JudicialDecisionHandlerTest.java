@@ -3380,6 +3380,48 @@ public class JudicialDecisionHandlerTest extends GeneralApplicationBaseCallbackH
         }
 
         @Test
+        void shouldMarkRespondentRepresented_whenRespondentsWereAssignedAsSolicitors() {
+            String caseId = GeneralApplicationCaseDataBuilder.CASE_ID.toString();
+            GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
+                .judicialDecisionWithUncloakRequestForInformationApplication(SEND_APP_TO_OTHER_PARTY, NO, YES)
+                .generalAppApplnSolicitor(new GASolicitorDetailsGAspec()
+                                              .setId("id")
+                                              .setEmail("test@gmail.com")
+                                              .setOrganisationIdentifier("org1"))
+                .generalAppRespondentSolicitors(getRespondentSolicitors())
+                .isGaRespondentOneLip(YES)
+                .isGaApplicantLip(NO)
+                .isGaRespondentTwoLip(NO)
+                .build();
+            when(assignCaseToResopondentSolHelper.assignCaseToRespondentSolicitor(caseData, caseId)).thenReturn(true);
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
+            assertThat(responseCaseData.getIsGaRespondentOneLip()).isEqualTo(NO);
+        }
+
+        @Test
+        void shouldKeepRespondentLip_whenRespondentWasAssignedAsCitizen() {
+            GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
+                .judicialDecisionWithUncloakRequestForInformationApplication(SEND_APP_TO_OTHER_PARTY, NO, YES)
+                .generalAppApplnSolicitor(new GASolicitorDetailsGAspec()
+                                              .setId("id")
+                                              .setEmail("test@gmail.com")
+                                              .setOrganisationIdentifier("org1"))
+                .generalAppRespondentSolicitors(getRespondentSolicitors())
+                .isGaRespondentOneLip(YES)
+                .isGaApplicantLip(NO)
+                .isGaRespondentTwoLip(NO)
+                .build();
+
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            GeneralApplicationCaseData responseCaseData = objectMapper.convertValue(response.getData(), GeneralApplicationCaseData.class);
+            assertThat(responseCaseData.getIsGaRespondentOneLip()).isEqualTo(YES);
+        }
+
+        @Test
         void shouldThrowExceptionIfSolicitorsAreNull() {
             GeneralApplicationCaseData caseData = GeneralApplicationCaseDataBuilder.builder()
                 .judicialDecisionWithUncloakRequestForInformationApplication(SEND_APP_TO_OTHER_PARTY, NO, YES)

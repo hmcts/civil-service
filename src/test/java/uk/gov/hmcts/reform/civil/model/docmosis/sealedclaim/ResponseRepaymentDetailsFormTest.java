@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.civil.model.docmosis.sealedclaim;
 
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.civil.enums.PaymentFrequencyLRspec;
+import uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTimeLRspec;
 import uk.gov.hmcts.reform.civil.enums.RespondentResponseTypeSpec;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.model.CaseData;
@@ -2163,6 +2164,20 @@ class ResponseRepaymentDetailsFormTest {
         ResponseRepaymentDetailsForm form = ResponseRepaymentDetailsForm.toSealedClaimResponseCommonContent(caseData);
 
         assertThat(form.whyReject()).isNull();
+        assertThat(form.amountToPay()).isEqualTo("500.00");
+    }
+
+    @Test
+    void shouldUseRespondent2OwingAmount_when1v2SameSolicitorAndOnlyRespondent2HasResponded() {
+        CaseData caseData = oneVTwoDifferentSolicitorsRespondent2RespondedFirst();
+        caseData.setRespondent2SameLegalRepresentative(YesOrNo.YES);
+        caseData.setRespondent2ClaimResponseTypeForSpec(RespondentResponseTypeSpec.PART_ADMISSION);
+        caseData.setDefenceAdmitPartPaymentTimeRouteRequired2(RespondentResponsePartAdmissionPaymentTimeLRspec.IMMEDIATELY);
+        caseData.setSpecDefenceAdmitted2Required(YesOrNo.NO);
+        caseData.setRespondToAdmittedClaimOwingAmount2(new BigDecimal("50000"));
+
+        ResponseRepaymentDetailsForm form = ResponseRepaymentDetailsForm.toSealedClaimResponseCommonContent(caseData);
+
         assertThat(form.amountToPay()).isEqualTo("500.00");
     }
 

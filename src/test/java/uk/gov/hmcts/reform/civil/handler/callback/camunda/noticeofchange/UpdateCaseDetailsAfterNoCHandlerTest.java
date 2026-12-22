@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.callback.CallbackType;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.enums.CaseCategory;
+import uk.gov.hmcts.reform.civil.enums.CaseRole;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.IdamUserDetails;
@@ -28,11 +29,15 @@ import uk.gov.hmcts.reform.civil.service.CoreCaseUserService;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.OrganisationService;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
 import static uk.gov.hmcts.reform.civil.documentmanagement.model.DocumentType.CLAIMANT_CLAIM_FORM;
@@ -784,6 +789,89 @@ public class UpdateCaseDetailsAfterNoCHandlerTest extends BaseCallbackHandlerTes
         }
 
         @Test
+        void shouldKeepTwoLegalReps_whenRespondent2SolicitorTakesRespondent1AfterOnlyRespondent2HasRespondedSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+            caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(NO);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_TWO_LEGAL_REP);
+            assertThat(updatedCaseData.getRespondentSolicitor1EmailAddress()).isEqualTo("requester@example.com");
+        }
+
+        @Test
+        void shouldKeepTwoLegalReps_whenRespondent1SolicitorTakesRespondent2AfterOnlyRespondent1HasRespondedSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, true, "QWERTY R", "QWERTY R2", null)
+                .changeOrganisationRequestField(false, true, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, true, "QWERTY R")
+                .build();
+            caseData.setRespondent1ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(NO);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_TWO_LEGAL_REP);
+        }
+
+        @Test
+        void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1AfterOnlyRespondent2HasRespondedUnspec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+            caseData.setRespondent2ResponseDate(LocalDateTime.now());
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldSwitchToSameLegalRep_whenRespondent2SolicitorTakesRespondent1BeforeAnyResponseSpec() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .multiPartyClaimTwoDefendantSolicitors()
+                .changeOfRepresentation(false, false, "QWERTY R2", "QWERTY R", null)
+                .changeOrganisationRequestField(false, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, false, "QWERTY R2")
+                .build();
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+
+            assertThat(updatedCaseData.getRespondent2SameLegalRepresentative()).isEqualTo(YES);
+            assertThat(getMultiPartyScenario(updatedCaseData)).isEqualTo(ONE_V_TWO_ONE_LEGAL_REP);
+        }
+
+        @Test
         void shouldUpdateSolicitorDetails_afterNoCSubmittedByRespondentSolicitor2In1v2SameSolicitorToDiffSolicitorSpec() {
             CaseData caseData = CaseDataBuilder.builder()
                 .caseAccessCategory(CaseCategory.SPEC_CLAIM)
@@ -886,6 +974,114 @@ public class UpdateCaseDetailsAfterNoCHandlerTest extends BaseCallbackHandlerTes
             assertThat(updatedCaseData.getRespondent1LRIndividuals()).isNull();
             assertThat(updatedCaseData.getRespondent2LRIndividuals()).isNull();
             assertThat(updatedCaseData.getAnyRepresented()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldUnassignEveryDefendantCitizen_afterNoCForDefendantLipWithoutDefendantUserDetails() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued1v1LiP()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .changeOfRepresentation(false, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.DEFENDANT))
+                .thenReturn(List.of("citizen1", "citizen2"));
+
+            handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            verify(coreCaseUserService).unassignCase(caseId, "citizen1", null, CaseRole.DEFENDANT);
+            verify(coreCaseUserService).unassignCase(caseId, "citizen2", null, CaseRole.DEFENDANT);
+        }
+
+        @Test
+        void shouldUnassignClaimantCitizen_afterNoCForClaimantLip() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .changeOfRepresentation(true, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .claimantUserDetails(new IdamUserDetails().setEmail("xyz@hmcts.com").setId("1234"))
+                .applicant1Represented(NO)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.CLAIMANT))
+                .thenReturn(List.of("claimantCitizen"));
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            verify(coreCaseUserService).unassignCase(caseId, "claimantCitizen", null, CaseRole.CLAIMANT);
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updatedCaseData.getApplicant1Represented()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldUnassignClaimantCitizenAndMarkRepresented_afterNoCForClaimantLipWithoutClaimantUserDetails() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued()
+                .caseAccessCategory(CaseCategory.SPEC_CLAIM)
+                .changeOfRepresentation(true, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .applicant1Represented(NO)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.CLAIMANT))
+                .thenReturn(List.of("claimantCitizen"));
+
+            AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler
+                .handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(caseData.getClaimantUserDetails()).isNull();
+            verify(coreCaseUserService).unassignCase(caseId, "claimantCitizen", null, CaseRole.CLAIMANT);
+            CaseData updatedCaseData = mapper.convertValue(response.getData(), CaseData.class);
+            assertThat(updatedCaseData.getApplicant1Represented()).isEqualTo(YES);
+        }
+
+        @Test
+        void shouldFailEvent_whenCitizenRoleLookupFails() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .atStateClaimIssued1v1LiP()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .changeOfRepresentation(false, false, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(true, false, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(true, false, NEW_ORG_ID)
+                .anyRepresented(NO)
+                .build();
+            String caseId = caseData.getCcdCaseReference().toString();
+            RuntimeException ccdFailure = new RuntimeException("CCD unavailable");
+            when(coreCaseUserService.getUserIdsWithCaseRoles(caseId, CaseRole.DEFENDANT)).thenThrow(ccdFailure);
+            CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+
+            assertThatThrownBy(() -> handler.handle(params)).isSameAs(ccdFailure);
+            verify(coreCaseUserService, never()).unassignCase(any(), any(), any(), any());
+        }
+
+        @Test
+        void shouldKeepRespondent1Citizen_afterNoCForRespondent2() {
+            CaseData caseData = CaseDataBuilder.builder()
+                .caseAccessCategory(CaseCategory.UNSPEC_CLAIM)
+                .multiPartyClaimTwoDefendantsLiP()
+                .atStateClaimIssued1v2Respondent2LiP()
+                .atStateClaimIssued1v1LiP()
+                .changeOfRepresentation(false, true, NEW_ORG_ID, null, null)
+                .changeOrganisationRequestField(false, true, null, null, "requester@example.com")
+                .updateOrgPolicyAfterNoC(false, true, NEW_ORG_ID)
+                .anyRepresented(NO)
+                .build();
+
+            handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(caseData.isRespondent1LiP()).isTrue();
+            verify(coreCaseUserService, never())
+                .getUserIdsWithCaseRoles(caseData.getCcdCaseReference().toString(), CaseRole.DEFENDANT);
+            verify(coreCaseUserService, never()).unassignCase(any(), any(), any(), any());
         }
 
         @Test
