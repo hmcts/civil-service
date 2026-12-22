@@ -194,7 +194,12 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         if (drafts != null) {
             filtered.put(GA_DRAFT_DOCUMENT, drafts);
         }
-        return mapper.convertValue(filtered, CaseData.class);
+        CaseData result = mapper.convertValue(filtered, CaseData.class);
+        // not serialised (WRITE_ONLY / JsonIgnore), so lost in the round trip; the merge needs the reference
+        result.setCcdCaseReference(generalAppCaseData.getCcdCaseReference());
+        result.setCcdState(generalAppCaseData.getCcdState());
+        result.setCcdCaseType(generalAppCaseData.getCcdCaseType());
+        return result;
     }
 
     protected CaseData mergeBundle(CaseData generalAppCaseData) {

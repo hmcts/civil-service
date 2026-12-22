@@ -382,6 +382,7 @@ public class UpdateFromGACaseEventTaskHandlerTest {
         CaseDocument removedDocument = documentWithUrl("http://dm-store/documents/removed");
         CaseDocument keptDocument = documentWithUrl("http://dm-store/documents/kept");
         CaseData gaCaseData = caseDataAtStateClaimDraftWithBusinessProcessStatusReady();
+        gaCaseData.setCcdCaseReference(1234L);
         gaCaseData.setDirectionOrderDocument(List.of(
             new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(removedDocument),
             new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(keptDocument)));
@@ -393,6 +394,9 @@ public class UpdateFromGACaseEventTaskHandlerTest {
 
         assertThat(filtered.getDirectionOrderDocument()).extracting(Element::getValue).containsExactly(keptDocument);
         assertThat(gaCaseData.getDirectionOrderDocument()).hasSize(2);
+        // the merge reads these, and they are not serialised, so the round trip must keep them
+        assertThat(filtered.getCcdCaseReference()).isNotNull().isEqualTo(gaCaseData.getCcdCaseReference());
+        assertThat(filtered.getCcdState()).isEqualTo(gaCaseData.getCcdState());
     }
 
     @Test
@@ -723,6 +727,28 @@ public class UpdateFromGACaseEventTaskHandlerTest {
         assertThat(output.get("directionOrderDocRespondentSolTwo")).isNotNull();
         assertThat(output.get("directionOrderDocClaimant")).isNotNull();
         assertThat(output.get("directionOrderDocRespondentSol")).isNotNull();
+    }
+
+    @Test
+    void shouldStillCopyOtherDocumentsWhenTheClaimHasRemovedDocuments() throws Exception {
+        // preview 22 Dec: filtering lost the application's ccdCaseReference, so the claimant/respondent visibility
+        // check (which needs it for a without-notice application's gaAddl documents) threw and nothing was copied
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(new CaseDataBuilder().build(), true, true, true, true, Map.of("1234", "Order Made"));
+        caseData.setRemovedDocumentUrls(List.of(
+            new Element<String>().setId(UUID.randomUUID()).setValue("http://dm-store/documents/removed")));
+        CaseData generalAppCaseData = new CaseDataBuilder().ccdCaseReference(1234L).build();
+        generalAppCaseData.setGaAddlDoc(List.of(
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(documentWithUrl("http://dm-store/documents/new")),
+            new Element<CaseDocument>().setId(UUID.randomUUID()).setValue(documentWithUrl("http://dm-store/documents/removed"))));
+        Map<String, Object> output = new HashMap<>();
+        UpdateFromGACaseEventTaskHandler ccdHandler = handlerWithCcdMapper();
+
+        ccdHandler.updateDocCollectionField(output, caseData, ccdHandler.withoutRemovedDocuments(generalAppCaseData, caseData),
+                                            "gaAddl");
+
+        assertThat(output.get("gaAddlDocStaff")).asList().hasSize(1);
+        assertThat(output.get("gaAddlDocClaimant")).asList().hasSize(1);
     }
 
     @Test
