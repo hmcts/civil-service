@@ -32,6 +32,16 @@
   ],
   "packageRules": [
     {
+      "description": "Keep routine npm updates outside the seven-day package cool-off period",
+      "matchDatasources": [
+        "npm"
+      ],
+      "minimumReleaseAge": "8 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
+      "internalChecksFilter": "strict",
+      "prCreation": "not-pending"
+    },
+    {
       "matchPackageNames": [
         "/^com\\.github\\.hmcts:/"
       ],
