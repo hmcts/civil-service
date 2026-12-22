@@ -33,6 +33,8 @@ import static uk.gov.hmcts.reform.civil.enums.MultiPartyScenario.getMultiPartySc
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CASEMAN_REF;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIMANT_V_DEFENDANT;
+import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_16_DIGIT_NUMBER;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_LEGAL_ORG_NAME_SPEC;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CLAIM_REFERENCE_NUMBER;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.CNBC_CONTACT;
@@ -51,6 +53,7 @@ import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.No
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.RESPONDENT_TWO_NAME;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.RESPONDENT_TWO_RESPONSE;
 import static uk.gov.hmcts.reform.civil.handler.callback.camunda.notification.NotificationData.SPEC_UNSPEC_CONTACT;
+import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getAllPartyNames;
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getPartyNameBasedOnType;
 
 @Slf4j
@@ -197,18 +200,18 @@ public class NotificationUtils {
 
         if (isRespondent1) {
 
-            if (caseData.getRespondent1OrganisationPolicy().getOrganisation() != null
-                && caseData.getRespondent1OrganisationPolicy().getOrganisation().getOrganisationID() != null) {
-                id = caseData.getRespondent1OrganisationPolicy().getOrganisation().getOrganisationID();
+            String policyOrgId = getOrganisationId(caseData.getRespondent1OrganisationPolicy());
+            if (policyOrgId != null) {
+                id = policyOrgId;
             } else if (caseData.getRespondent1OrganisationIDCopy() != null) {
                 id = caseData.getRespondent1OrganisationIDCopy();
             }
 
         } else {
 
-            if (caseData.getRespondent2OrganisationPolicy().getOrganisation() != null
-                && caseData.getRespondent2OrganisationPolicy().getOrganisation().getOrganisationID() != null) {
-                id = caseData.getRespondent2OrganisationPolicy().getOrganisation().getOrganisationID();
+            String policyOrgId = getOrganisationId(caseData.getRespondent2OrganisationPolicy());
+            if (policyOrgId != null) {
+                id = policyOrgId;
             } else if (caseData.getRespondent2OrganisationIDCopy() != null) {
                 id = caseData.getRespondent2OrganisationIDCopy();
             }
@@ -224,6 +227,13 @@ public class NotificationUtils {
             }
         }
         return legalOrganisationName;
+    }
+
+    private static String getOrganisationId(OrganisationPolicy organisationPolicy) {
+        return Optional.ofNullable(organisationPolicy)
+            .map(OrganisationPolicy::getOrganisation)
+            .map(uk.gov.hmcts.reform.ccd.model.Organisation::getOrganisationID)
+            .orElse(null);
     }
 
     public static String getApplicantEmail(CaseData caseData, boolean isApplicantLip) {
@@ -290,6 +300,15 @@ public class NotificationUtils {
 
         }
         return stringBuilder.toString();
+    }
+
+    public static Map<String, String> addLipSubjectProperties(CaseData caseData, Map<String, String> properties) {
+        String claimNumber = caseData.getCcdCaseReference().toString();
+        properties.put(CLAIM_16_DIGIT_NUMBER, claimNumber);
+        properties.putIfAbsent(CLAIM_REFERENCE_NUMBER, claimNumber);
+        properties.put(CASEMAN_REF, caseData.getLegacyCaseReference());
+        properties.put(CLAIMANT_V_DEFENDANT, getAllPartyNames(caseData));
+        return properties;
     }
 
     public static String buildClaimantReferenceEmailSubject(CaseData caseData) {

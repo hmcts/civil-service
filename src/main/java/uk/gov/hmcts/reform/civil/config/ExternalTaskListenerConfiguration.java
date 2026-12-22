@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import uk.gov.hmcts.reform.authorisation.filters.ServiceAuthFilter;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.civil.config.properties.EventProperties;
+import uk.gov.hmcts.reform.civil.handler.tasks.GuardedTopicRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -169,7 +170,7 @@ public class ExternalTaskListenerConfiguration {
      * router and the scheduler client in its place.
      */
     @Bean
-    public CaseDrivenExternalTaskClients caseDrivenExternalTaskClients() {
+    public CaseDrivenExternalTaskClients caseDrivenExternalTaskClients(GuardedTopicRegistry guardedTopicRegistry) {
         int count = eventProperties.getCaseDrivenClients();
         if (count < 1) {
             throw new IllegalStateException(
@@ -177,14 +178,14 @@ public class ExternalTaskListenerConfiguration {
         }
         List<ExternalTaskClient> clients = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            clients.add(buildClient(newBackoffStrategy(), eventProperties.getCaseDrivenMaxTasks()));
+            clients.add(buildClient(newBackoffStrategy(), guardedTopicRegistry, eventProperties.getCaseDrivenMaxTasks()));
         }
         return new CaseDrivenExternalTaskClients(clients);
     }
 
     @Bean("schedulerExternalTaskClient")
-    public ExternalTaskClient schedulerExternalTaskClient() {
-        return buildClient(newBackoffStrategy(), eventProperties.getSchedulerMaxTasks());
+    public ExternalTaskClient schedulerExternalTaskClient(GuardedTopicRegistry guardedTopicRegistry) {
+        return buildClient(newBackoffStrategy(), guardedTopicRegistry, eventProperties.getSchedulerMaxTasks());
     }
 
     /**
@@ -195,8 +196,10 @@ public class ExternalTaskListenerConfiguration {
      * {@code NoHttpResponseException}. Any response timeout set here must be well
      * above the long-poll {@code asyncResponseTimeout} (20000ms), or it would race it (EXC-CS-105).
      */
-    private ExternalTaskClient buildClient(BackoffStrategy externalTaskBackoffStrategy, int maxTasks) {
-        return ExternalTaskClient.create()
+    private ExternalTaskClient buildClient(BackoffStrategy externalTaskBackoffStrategy,
+                                           GuardedTopicRegistry guardedTopicRegistry,
+                                           int maxTasks) {
+        ExternalTaskClient client = ExternalTaskClient.create()
             .addInterceptor(new ServiceAuthProvider())
             .asyncResponseTimeout(eventProperties.getResponseTimeout())
             .maxTasks(maxTasks)
@@ -216,6 +219,8 @@ public class ExternalTaskListenerConfiguration {
                 .addResponseInterceptorLast(new NonJsonCamundaErrorResponseInterceptor())
                 .setRetryStrategy(new CamundaStaleConnectionRetryStrategy()))
             .build();
+        // records each topic and its handler so the hourly incident retry can find the guarded topics
+        return TopicRecordingExternalTaskClient.wrap(client, guardedTopicRegistry);
     }
 
     public class ServiceAuthProvider implements ClientRequestInterceptor {

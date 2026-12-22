@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.civil.utils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.reform.civil.enums.MultiPartyScenario;
-import uk.gov.hmcts.reform.civil.enums.ResponseIntention;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.LitigationFriend;
 import uk.gov.hmcts.reform.civil.model.Party;
@@ -19,6 +18,7 @@ import static java.lang.String.format;
 import static java.util.Optional.ofNullable;
 import static uk.gov.hmcts.reform.civil.enums.MultiPartyScenario.ONE_V_TWO_TWO_LEGAL_REP;
 import static uk.gov.hmcts.reform.civil.enums.MultiPartyScenario.getMultiPartyScenario;
+import static uk.gov.hmcts.reform.civil.enums.ResponseIntention.labelOrEmpty;
 
 @Slf4j
 public class DocmosisTemplateDataUtils {
@@ -180,12 +180,6 @@ public class DocmosisTemplateDataUtils {
                 return responseIntentions;
         }
         return responseIntentions;
-    }
-
-    private static String labelOrEmpty(ResponseIntention responseIntention) {
-        return ofNullable(responseIntention)
-            .map(ResponseIntention::getLabel)
-            .orElse("");
     }
 
     public static boolean isRespondent2Acknowledgement(CaseData caseData) {

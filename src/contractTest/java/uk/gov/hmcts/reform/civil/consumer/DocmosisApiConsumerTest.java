@@ -3,10 +3,16 @@ package uk.gov.hmcts.reform.civil.consumer;
 import au.com.dius.pact.consumer.dsl.PactDslWithProvider;
 import au.com.dius.pact.consumer.junit.MockServerConfig;
 import au.com.dius.pact.consumer.junit5.PactTestFor;
-import au.com.dius.pact.core.model.RequestResponsePact;
+import au.com.dius.pact.core.model.PactSpecVersion;
+import au.com.dius.pact.core.model.V4Pact;
 import au.com.dius.pact.core.model.annotations.Pact;
 import org.apache.http.HttpStatus;
-import org.json.JSONException;
+import org.apache.hc.client5.http.entity.mime.ByteArrayBody;
+import org.apache.hc.client5.http.entity.mime.FormBodyPart;
+import org.apache.hc.client5.http.entity.mime.FormBodyPartBuilder;
+import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.client5.http.entity.mime.StringBody;
+import org.apache.hc.core5.http.ContentType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,9 +23,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.context.TestPropertySource;
 import uk.gov.hmcts.reform.civil.documentmanagement.DocumentManagementService;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.Document;
-import uk.gov.hmcts.reform.civil.client.DocmosisApiClient;
+import uk.gov.hmcts.reform.civil.config.DocmosisConfiguration;
 import uk.gov.hmcts.reform.civil.helpers.ResourceReader;
-import uk.gov.hmcts.reform.civil.model.docmosis.DocmosisRequest;
+import uk.gov.hmcts.reform.civil.service.docmosis.DocmosisTemplates;
+import uk.gov.hmcts.reform.civil.service.docmosis.DocumentGeneratorService;
 import uk.gov.hmcts.reform.civil.service.DocumentConversionService;
 
 import java.io.IOException;
@@ -32,10 +39,10 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.Mockito.when;
 
-@Import({DocumentConversionService.class})
-@PactTestFor(providerName = "docmosis_render")
+@Import({DocumentConversionService.class, DocumentGeneratorService.class, DocmosisConfiguration.class})
+@PactTestFor(providerName = "docmosis_render", pactVersion = PactSpecVersion.V4)
 @MockServerConfig(hostInterface = "localhost", port = "6660")
-@TestPropertySource(properties = "docmosis.tornado.key=accessKey")
+@TestPropertySource(properties = {"docmosis.tornado.key=accessKey", "docmosis.tornado.url=http://localhost:6660"})
 public class DocmosisApiConsumerTest extends BaseContractTest {
 
     public static final String ENDPOINT = "/rs/render";
@@ -44,8 +51,15 @@ public class DocmosisApiConsumerTest extends BaseContractTest {
     private static final String CONVERTED_FILE_NAME = "source-document.pdf";
     private static final String DOCUMENT_URL = "http://dm-store/documents/document-id";
 
+    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private static final DocmosisTemplates TEMPLATE = DocmosisTemplates.BLANK_TEMPLATE_BEFORE_HEARING_DOCX;
+    private static final Map<String, Object> TEMPLATE_DATA = Map.of(
+        "caseNumber", "1712345678901234", "claimant1Name", "Alex Example", "defendant1Name", "Sam Example",
+        "courtName", "Example County Court", "judgeNameTitle", "District Judge Example"
+    );
+
     @Autowired
-    private DocmosisApiClient docmosisApiClient;
+    private DocumentGeneratorService documentGeneratorService;
 
     @Autowired
     private DocumentConversionService documentConversionService;
@@ -54,22 +68,39 @@ public class DocmosisApiConsumerTest extends BaseContractTest {
     private DocumentManagementService documentManagementService;
 
     @Pact(consumer = "civil_service")
-    public RequestResponsePact postCreateDocumentRequest(PactDslWithProvider builder)
-        throws JSONException, IOException {
-        return buildCreateDocumentResponsePact(builder);
+    public V4Pact postCreateDocumentRequest(PactDslWithProvider builder)
+        throws IOException {
+        return renderPact(builder, "pdf", "application/pdf", getResponse());
     }
 
     @Pact(consumer = "civil_service")
-    public RequestResponsePact postConvertDocumentRequest(PactDslWithProvider builder) throws IOException {
+    public V4Pact renderWordDocument(PactDslWithProvider builder) throws IOException {
+        return renderPact(builder, "docx", DOCX, sourceDocumentBytes());
+    }
+
+    @Pact(consumer = "civil_service")
+    public V4Pact postConvertDocumentRequest(PactDslWithProvider builder) throws IOException {
         return builder
             .uponReceiving("a convert document request")
             .path(CONVERT_ENDPOINT)
             .method(HttpMethod.POST.toString())
-            .matchHeader(HttpHeaders.CONTENT_TYPE, "multipart/form-data.*", "multipart/form-data")
+            .body(MultipartEntityBuilder.create()
+                      .setBoundary("civil-docmosis-pact")
+                      .addPart(textPart("accessKey", "accessKey"))
+                      .addPart(textPart("outputName", CONVERTED_FILE_NAME))
+                      .addPart(FormBodyPartBuilder.create("file", new ByteArrayBody(
+                          sourceDocumentBytes(), ContentType.APPLICATION_PDF, CONVERTED_FILE_NAME))
+                                   .setField(HttpHeaders.CONTENT_TYPE, "application/pdf").build()))
             .willRespondWith()
             .withBinaryData(getResponse(), "application/pdf")
             .status(HttpStatus.SC_OK)
-            .toPact();
+            .toPact(V4Pact.class);
+    }
+
+    private static FormBodyPart textPart(String name, String value) {
+        return FormBodyPartBuilder.create(name, new StringBody(value, ContentType.TEXT_PLAIN))
+            .setField(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8")
+            .build();
     }
 
     @AfterEach
@@ -80,7 +111,7 @@ public class DocmosisApiConsumerTest extends BaseContractTest {
     @Test
     @PactTestFor(pactMethod = "postCreateDocumentRequest")
     public void verifyCreateDocumentRequest() throws IOException {
-        byte[] response = docmosisApiClient.createDocument(getDocmosisRequest());
+        byte[] response = documentGeneratorService.generateDocmosisDocument(TEMPLATE_DATA, TEMPLATE, "pdf").getBytes();
 
         assertThat(
             response,
@@ -89,10 +120,17 @@ public class DocmosisApiConsumerTest extends BaseContractTest {
     }
 
     @Test
+    @PactTestFor(pactMethod = "renderWordDocument")
+    void verifyRenderWordDocument() throws IOException {
+        byte[] response = documentGeneratorService.generateDocmosisDocument(TEMPLATE_DATA, TEMPLATE, "docx").getBytes();
+        assertThat(response, is(equalTo(sourceDocumentBytes())));
+    }
+
+    @Test
     @PactTestFor(pactMethod = "postConvertDocumentRequest")
     public void verifyConvertDocumentRequest() throws IOException {
         when(documentManagementService.downloadDocument(AUTHORIZATION_TOKEN, DOCUMENT_URL))
-            .thenReturn("source document".getBytes());
+            .thenReturn(sourceDocumentBytes());
 
         byte[] response = documentConversionService.convert(getSourceDocument(), 1712345678901234L, AUTHORIZATION_TOKEN);
 
@@ -102,29 +140,27 @@ public class DocmosisApiConsumerTest extends BaseContractTest {
         );
     }
 
-    private RequestResponsePact buildCreateDocumentResponsePact(PactDslWithProvider builder) throws IOException {
+    private V4Pact renderPact(PactDslWithProvider builder, String format, String contentType,
+                                           byte[] example) throws IOException {
         return builder
-            .uponReceiving("a render document request")
+            .uponReceiving("a request to render a " + format + " document")
             .path(ENDPOINT)
             .method(HttpMethod.POST.toString())
-            .body(createJsonObject(getDocmosisRequest()))
+            .headers(HttpHeaders.CONTENT_TYPE, "application/json")
+            .body(createJsonObject(Map.of("accessKey", "accessKey", "templateName", TEMPLATE.getTemplate(),
+                                          "outputFormat", format, "outputName", "IGNORED", "data", TEMPLATE_DATA)))
             .willRespondWith()
-            .withBinaryData(getResponse(), "application/pdf")
+            .withBinaryData(example, contentType)
             .status(HttpStatus.SC_OK)
-            .toPact();
+            .toPact(V4Pact.class);
     }
 
     private static byte[] getResponse() throws IOException {
         return ResourceReader.readBytes("/TEST_DOCUMENT_1.pdf");
     }
 
-    private DocmosisRequest getDocmosisRequest() {
-        return new DocmosisRequest()
-            .setAccessKey("accessKey")
-            .setTemplateName("templateName")
-            .setOutputFormat("outputFormat")
-            .setOutputName("outputName")
-            .setData(Map.of("data", "dataV"));
+    private static byte[] sourceDocumentBytes() throws IOException {
+        return ResourceReader.readBytes("/docmosis-source.docx");
     }
 
     private Document getSourceDocument() {

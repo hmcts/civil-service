@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +33,7 @@ import uk.gov.hmcts.reform.civil.stateflow.model.State;
 
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -130,6 +132,90 @@ class GaSpecExternalCaseEventTaskHandlerTest {
         }
 
         @Test
+        void shouldStampProcessInstanceIdAndActivityId_whenNoProcessInstanceIdWasStoredPreviously() {
+            BusinessProcess businessProcess = new BusinessProcess()
+                .setStatus(BusinessProcessStatus.READY);
+            GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
+                .businessProcess(businessProcess)
+                .build();
+            CaseDetails caseDetails = CaseDetailsBuilder.builder().data(caseData).build();
+
+            when(mockTask.getProcessInstanceId()).thenReturn("process-id");
+            when(mockTask.getActivityId()).thenReturn("activity-id");
+            when(caseDetailsConverter.toGeneralApplicationCaseData(any(CaseDetails.class))).thenReturn(caseData);
+            when(coreCaseDataService.startGaUpdate(CASE_ID, INITIATE_GENERAL_APPLICATION))
+                .thenReturn(StartEventResponse.builder().caseDetails(caseDetails).build());
+            when(coreCaseDataService.submitGaUpdate(eq(CASE_ID), any(CaseDataContent.class))).thenReturn(caseData);
+
+            gaSpecCaseEventTaskHandler.execute(mockTask, externalTaskService);
+
+            ArgumentCaptor<CaseDataContent> contentCaptor = ArgumentCaptor.forClass(CaseDataContent.class);
+            verify(coreCaseDataService).submitGaUpdate(eq(CASE_ID), contentCaptor.capture());
+            BusinessProcess submitted = (BusinessProcess) ((Map<?, ?>) contentCaptor.getValue().getData())
+                .get("businessProcess");
+            assertThat(submitted.getProcessInstanceId()).isEqualTo("process-id");
+            assertThat(submitted.getActivityId()).isEqualTo("activity-id");
+            assertThat(businessProcess.getProcessInstanceId()).isNull();
+        }
+
+        @Test
+        void shouldReplaceDifferentProcessInstanceId_whenSubmitting() {
+            BusinessProcess businessProcess = new BusinessProcess()
+                .setStatus(BusinessProcessStatus.READY)
+                .setProcessInstanceId("other-id")
+                .setActivityId("other-activity");
+            GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
+                .businessProcess(businessProcess)
+                .build();
+            CaseDetails caseDetails = CaseDetailsBuilder.builder().data(caseData).build();
+
+            when(mockTask.getProcessInstanceId()).thenReturn("process-id");
+            when(mockTask.getActivityId()).thenReturn("activity-id");
+            when(caseDetailsConverter.toGeneralApplicationCaseData(any(CaseDetails.class))).thenReturn(caseData);
+            when(coreCaseDataService.startGaUpdate(CASE_ID, INITIATE_GENERAL_APPLICATION))
+                .thenReturn(StartEventResponse.builder().caseDetails(caseDetails).build());
+            when(coreCaseDataService.submitGaUpdate(eq(CASE_ID), any(CaseDataContent.class))).thenReturn(caseData);
+
+            gaSpecCaseEventTaskHandler.execute(mockTask, externalTaskService);
+
+            ArgumentCaptor<CaseDataContent> contentCaptor = ArgumentCaptor.forClass(CaseDataContent.class);
+            verify(coreCaseDataService).submitGaUpdate(eq(CASE_ID), contentCaptor.capture());
+            BusinessProcess submitted = (BusinessProcess) ((Map<?, ?>) contentCaptor.getValue().getData())
+                .get("businessProcess");
+            assertThat(submitted.getProcessInstanceId()).isEqualTo("process-id");
+            assertThat(submitted.getActivityId()).isEqualTo("activity-id");
+        }
+
+        @Test
+        void shouldNotReplaceProcessInstanceIdOfAnotherStartedProcess_whenSubmitting() {
+            BusinessProcess businessProcess = new BusinessProcess()
+                .setStatus(BusinessProcessStatus.STARTED)
+                .setProcessInstanceId("claim-process-id")
+                .setActivityId("claim-activity");
+            GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
+                .businessProcess(businessProcess)
+                .build();
+            CaseDetails caseDetails = CaseDetailsBuilder.builder().data(caseData).build();
+
+            when(mockTask.getProcessInstanceId()).thenReturn("process-id");
+            when(mockTask.getActivityId()).thenReturn("activity-id");
+            when(caseDetailsConverter.toGeneralApplicationCaseData(any(CaseDetails.class))).thenReturn(caseData);
+            when(coreCaseDataService.startGaUpdate(CASE_ID, INITIATE_GENERAL_APPLICATION))
+                .thenReturn(StartEventResponse.builder().caseDetails(caseDetails).build());
+            when(coreCaseDataService.submitGaUpdate(eq(CASE_ID), any(CaseDataContent.class))).thenReturn(caseData);
+
+            gaSpecCaseEventTaskHandler.execute(mockTask, externalTaskService);
+
+            ArgumentCaptor<CaseDataContent> contentCaptor = ArgumentCaptor.forClass(CaseDataContent.class);
+            verify(coreCaseDataService).submitGaUpdate(eq(CASE_ID), contentCaptor.capture());
+            BusinessProcess submitted = (BusinessProcess) ((Map<?, ?>) contentCaptor.getValue().getData())
+                .get("businessProcess");
+            assertThat(submitted.getProcessInstanceId()).isEqualTo("claim-process-id");
+            assertThat(submitted.getStatus()).isEqualTo(BusinessProcessStatus.STARTED);
+            assertThat(submitted.getActivityId()).isEqualTo("activity-id");
+        }
+
+        @Test
         void shouldNotTriggerCCDEvent_whenEventIsAlreadyProcessed() {
             String processInstanceId = "process-id";
             String activityId = "activity-id";
@@ -158,5 +244,10 @@ class GaSpecExternalCaseEventTaskHandlerTest {
             verify(coreCaseDataService, never()).submitGaUpdate(any(), any());
             verify(externalTaskService).complete(mockTask, variables);
         }
+    }
+
+    @Test
+    void shouldBeRetryGuarded() {
+        assertThat(gaSpecCaseEventTaskHandler.isRetryGuarded()).isTrue();
     }
 }

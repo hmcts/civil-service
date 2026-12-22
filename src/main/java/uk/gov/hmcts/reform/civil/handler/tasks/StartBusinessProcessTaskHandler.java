@@ -64,6 +64,16 @@ public class StartBusinessProcessTaskHandler extends BaseExternalTaskHandler {
         return externalTaskData.getVariables();
     }
 
+    /**
+     * Guarded: on a re-run after a timeout, a STARTED business process with this task's
+     * {@code processInstanceId} means the earlier submit succeeded, and {@code startBusinessProcess}
+     * returns without writing again.
+     */
+    @Override
+    protected boolean isRetryGuarded() {
+        return true;
+    }
+
     private CaseData startBusinessProcess(ExternalTask externalTask) {
         ExternalTaskInput externalTaskInput = mapper.convertValue(externalTask.getAllVariables(),
                                                                         ExternalTaskInput.class);

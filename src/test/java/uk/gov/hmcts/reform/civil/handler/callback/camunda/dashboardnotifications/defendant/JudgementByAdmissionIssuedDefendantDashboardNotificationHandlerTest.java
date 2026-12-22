@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.civil.handler.callback.camunda.dashboardnotification
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -11,6 +13,7 @@ import uk.gov.hmcts.reform.civil.enums.RespondentResponsePartAdmissionPaymentTim
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
 import uk.gov.hmcts.reform.civil.model.CaseData;
+import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.common.DynamicList;
 import uk.gov.hmcts.reform.civil.model.common.DynamicListElement;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
@@ -169,8 +172,9 @@ class JudgementByAdmissionIssuedDefendantDashboardNotificationHandlerTest extend
         );
     }
 
-    @Test
-    void shouldCreateDashboardNotifications_WhenLipvsLipIndividualOrSoleTraderWithJoIssued() {
+    @ParameterizedTest
+    @EnumSource(Party.Type.class)
+    void shouldRecordIssuedJudgmentForEachDefendantType(Party.Type type) {
         params.put("ccdCaseReference", "123");
 
         when(dashboardNotificationsParamsMapper.mapCaseDataToParams(any())).thenReturn(params);
@@ -191,9 +195,10 @@ class JudgementByAdmissionIssuedDefendantDashboardNotificationHandlerTest extend
         caseData.setRespondent1Represented(YesOrNo.NO);
         caseData.setApplicant1Represented(YesOrNo.NO);
         caseData.setDefenceAdmitPartPaymentTimeRouteRequired(RespondentResponsePartAdmissionPaymentTimeLRspec.BY_SET_DATE);
-        caseData.setApplicant1AcceptPartAdmitPaymentPlanSpec(YesOrNo.YES);
         caseData.setDefendantDetailsSpec(defendantDetailsSpec);
-        caseData.setRespondent1(new PartyBuilder().individual().build());
+        Party respondent = new Party();
+        respondent.setType(type);
+        caseData.setRespondent1(respondent);
         caseData.setActiveJudgment(activeJudgment);
 
         CallbackParams callbackParams = CallbackParamsBuilder.builder()

@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Fee;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentAddress;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentDetails;
+import uk.gov.hmcts.reform.civil.model.judgmentonline.JudgmentState;
 import uk.gov.hmcts.reform.civil.model.judgmentonline.PaymentPlanSelection;
 import uk.gov.hmcts.reform.civil.model.robotics.RoboticsAddress;
 import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
@@ -89,6 +90,36 @@ public class JudgmentsOnlineHelper {
     public static boolean isDefaultJudgmentRequested(CaseData caseData) {
         return caseData != null
             && CaseState.JUDGMENT_REQUESTED.equals(caseData.getCcdState());
+    }
+
+    /**
+     * Whether a default judgment should be withheld from downstream consumers because it has not been
+     * made, or was withdrawn before it ever was.
+     *
+     * <p>Only two situations qualify, and everything else reports:</p>
+     * <ul>
+     *   <li>The judgment buffer is holding it, so the judgment sits in PENDING_ISSUE.</li>
+     *   <li>The judgment was cancelled, typically by the defendant filing a defence inside the buffer
+     *       window. {@link #clearJOCaseData} nulls activeJudgment and joDJCreatedDate together, so both
+     *       being absent is the signature of a cancellation. defendantDetailsSpec is deliberately not
+     *       used, because it only records that the claimant started the request journey and survives a
+     *       cancellation, which is what caused the original defect.</li>
+     * </ul>
+     *
+     * <p>Deliberately reports in three cases that an earlier, stricter version wrongly withheld:
+     * a divergent judgment, whose terminal state is REQUESTED rather than ISSUED; a judgment set aside,
+     * where activeJudgment moves to historicJudgment leaving it null; and older cases that carry no
+     * judgment record at all. In each the judgment was genuinely made.</p>
+     */
+    public static boolean isJudgmentWithheld(CaseData caseData) {
+        if (caseData == null) {
+            return false;
+        }
+        JudgmentDetails activeJudgment = caseData.getActiveJudgment();
+        if (activeJudgment != null) {
+            return JudgmentState.PENDING_ISSUE.equals(activeJudgment.getState());
+        }
+        return caseData.getJoDJCreatedDate() == null;
     }
 
     public static BigDecimal getClaimFeeOfJudgmentForDJ(CaseData data) {
