@@ -39,26 +39,55 @@ public class HmcMessageHandler {
             return;
         }
 
-        if (NEXT_HEARING_DETAILS_UPDATE_STATUSES.contains(hmcMessage.getHearingUpdate().getHmcStatus())) {
-            triggerCaseEvent(UPDATE_NEXT_HEARING_DETAILS, hmcMessage.getCaseId(), hmcMessage.getHearingId());
-        } else if (EXCEPTION.equals(hmcMessage.getHearingUpdate().getHmcStatus())) {
-            triggerCaseEvent(REVIEW_HEARING_EXCEPTION, hmcMessage.getCaseId(), hmcMessage.getHearingId());
-        } else {
-            log.info("HMC message status {} is not supported by handler.", hmcMessage.getHearingUpdate().getHmcStatus());
+        HmcStatus status = hmcMessage.getHearingUpdate().getHmcStatus();
+        boolean updatesNextHearing = NEXT_HEARING_DETAILS_UPDATE_STATUSES.contains(status);
+
+        if (!updatesNextHearing && !EXCEPTION.equals(status)) {
+            log.info("HMC message status {} is not supported by handler.", status);
+            return;
         }
+
+        // Resolve the case type only once there is something to raise: a general application
+        // shares its parent claim's service code, so these messages are indistinguishable from
+        // main case ones until the case is read. See DTSCCI-7333.
+        if (isGeneralApplicationCase(hmcMessage.getCaseId())) {
+            handleGeneralApplicationMessage(hmcMessage);
+            return;
+        }
+
+        if (updatesNextHearing) {
+            triggerCaseEvent(UPDATE_NEXT_HEARING_DETAILS, hmcMessage.getCaseId(), hmcMessage.getHearingId());
+        } else {
+            triggerCaseEvent(REVIEW_HEARING_EXCEPTION, hmcMessage.getCaseId(), hmcMessage.getHearingId());
+        }
+    }
+
+    /**
+     * Handle an HMC message for a general application.
+     *
+     * <p>A GA shares its parent claim's HMCTS service code, so these messages arrive here
+     * indistinguishable from main case ones. They cannot be handled the main case way: the
+     * GENERALAPPLICATION case type has no <code>nextHearingDetails</code> field and neither the
+     * <code>UPDATE_NEXT_HEARING_DETAILS</code> nor the <code>REVIEW_HEARING_EXCEPTION</code> event,
+     * so routing those to it fails.</p>
+     *
+     * <p>Nothing is triggered yet. What a GA should do on each status is still to be agreed, and
+     * doing nothing deliberately is safer than raising an event that does not exist. The message
+     * is logged so the traffic is visible. See DTSCCI-7333.</p>
+     */
+    private void handleGeneralApplicationMessage(HmcMessage hmcMessage) {
+        log.info("HMC message for general application case {} hearing {} with status {}. "
+                     + "No action is defined for general applications yet, see DTSCCI-7333.",
+                 hmcMessage.getCaseId(),
+                 hmcMessage.getHearingId(),
+                 hmcMessage.getHearingUpdate().getHmcStatus());
     }
 
     private void triggerCaseEvent(CaseEvent event, Long caseId, String hearingId) {
         // trigger event for WA
         try {
             log.info("Triggering {} event for Case ID {} and Hearing ID {}.", event.name(), caseId, hearingId);
-            if (isGeneralApplicationCase(caseId)) {
-                log.info("Case ID {} is a general application, triggering against {}.",
-                         caseId, GENERALAPPLICATION_CASE_TYPE);
-                coreCaseDataService.triggerGeneralApplicationEvent(caseId, event);
-            } else {
-                coreCaseDataService.triggerEvent(caseId, event);
-            }
+            coreCaseDataService.triggerEvent(caseId, event);
         } catch (Exception e) {
             log.error("Error triggering {} event: {}", event, e.getMessage());
             throw e;
