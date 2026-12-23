@@ -21,9 +21,12 @@ import org.mockito.Mock;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
+import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeMessageVars;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeSchedulerVars;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
@@ -59,6 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.HEARING_SCHEDULED_GA;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -90,6 +94,12 @@ class HearingNoticeSchedulerEventHandlerTest {
 
     @Mock
     private CoreCaseDataService coreCaseDataService;
+
+    @Mock
+    private GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
+
+    @Mock
+    private PaymentsConfiguration paymentsConfiguration;
 
     @InjectMocks
     private HearingNoticeSchedulerEventHandler handler;
@@ -690,5 +700,84 @@ class HearingNoticeSchedulerEventHandlerTest {
                             .setHearingEndDateTime(HEARING_DATE.plusHours(1))
                             .setHearingVenueId(VENUE_ID)
                     )));
+    }
+
+    @Test
+    void shouldRaiseTheGeneralApplicationEvent_whenTheListedCaseIsAGeneralApplication() {
+        when(hearingsService.getHearingResponse(anyString(), anyString()))
+            .thenReturn(createHearing(ListAssistCaseStatus.LISTED));
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("GENERALAPPLICATION").state("LISTING_FOR_A_HEARING").build());
+        when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
+        GAHearingNoticeDetail detail = new GAHearingNoticeDetail();
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
+            .thenReturn(detail);
+
+        handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
+
+        verify(coreCaseDataService).triggerGeneralApplicationEvent(
+            Long.parseLong(CASE_ID), HEARING_SCHEDULED_GA, Map.of("gaHearingNoticeDetail", detail));
+        // The main case notice workflow raises events GENERALAPPLICATION does not have.
+        verify(camundaRuntimeClient, times(0)).correlateStartMessage(eq(MESSAGE_ID), any(), any());
+    }
+
+    @Test
+    void shouldAcknowledgeToHmc_afterRaisingTheGeneralApplicationEvent() {
+        when(hearingsService.getHearingResponse(anyString(), anyString()))
+            .thenReturn(createHearing(ListAssistCaseStatus.LISTED));
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("GENERALAPPLICATION").state("ORDER_MADE").build());
+        when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
+            .thenReturn(new GAHearingNoticeDetail());
+
+        handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
+
+        verify(hearingsService, times(1)).updatePartiesNotifiedResponse(
+            eq(AUTH_TOKEN), eq(HEARING_ID), eq(VERSION), eq(RECEIVED_DATETIME), any(PartiesNotified.class));
+    }
+
+    @Test
+    void shouldNotAcknowledgeToHmc_whenTheGeneralApplicationEventFails() {
+        when(hearingsService.getHearingResponse(anyString(), anyString()))
+            .thenReturn(createHearing(ListAssistCaseStatus.LISTED));
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("GENERALAPPLICATION").state("ORDER_MADE").build());
+        when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
+            .thenThrow(new IllegalStateException("HMC hearing response has no listed start day"));
+
+        handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
+
+        // Leaving parties notified alone makes HMC resend, so the next poll retries rather than
+        // acknowledging a hearing whose notice was never produced.
+        verify(hearingsService, times(0)).updatePartiesNotifiedResponse(
+            anyString(), anyString(), anyInt(), any(), any());
+        verify(coreCaseDataService, times(0)).triggerGeneralApplicationEvent(anyLong(), any(), any());
+    }
+
+    @Test
+    void shouldStillUseTheMainCaseWorkflow_whenTheListedCaseIsAMainClaim() {
+        when(hearingsService.getHearingResponse(anyString(), anyString()))
+            .thenReturn(createHearing(ListAssistCaseStatus.LISTED));
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("CIVIL").state("HEARING_READINESS").build());
+
+        handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
+
+        verify(camundaRuntimeClient).correlateStartMessage(eq(MESSAGE_ID), any(), any());
+        verify(coreCaseDataService, times(0)).triggerGeneralApplicationEvent(anyLong(), any(), any());
     }
 }
