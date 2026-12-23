@@ -15,6 +15,8 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.enums.hearing.PartyType;
 import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
+import uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil;
+import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
@@ -366,6 +368,11 @@ public class HearingValuesService {
         if (caseData.getGeneralAppApplnSolicitor() != null) {
             parties.add(toGeneralApplicationParty(caseData.getGeneralAppApplnSolicitor(), "APPL"));
         }
+        if (!isWithNoticeOrConsent(caseData)) {
+            log.info("General application {} is without notice, respondent solicitors are not sent to HMC",
+                     caseData.getCcdCaseReference());
+            return parties;
+        }
         if (caseData.getGeneralAppRespondentSolicitors() != null) {
             caseData.getGeneralAppRespondentSolicitors().stream()
                 .filter(Objects::nonNull)
@@ -374,6 +381,20 @@ public class HearingValuesService {
                 .forEach(solicitor -> parties.add(toGeneralApplicationParty(solicitor, "RESP")));
         }
         return parties;
+    }
+
+    /**
+     * Whether the respondent may be told about this application.
+     *
+     * <p>A general application can be made without notice, meaning the other side is not told.
+     * Sending their details to HMC would put them on the hearing and potentially on the notice,
+     * so respondent parties are only included when the application is with notice or by consent.
+     * Uses the same predicate as the rest of the GA code, which also accounts for a judge
+     * uncloaking an application after the event. See DTSCCI-7333.</p>
+     */
+    private boolean isWithNoticeOrConsent(GeneralApplicationCaseData caseData) {
+        return JudicialDecisionNotificationUtil.isWithNotice(caseData)
+            || YesOrNo.YES.equals(caseData.getGeneralAppConsentOrder());
     }
 
     private PartyDetailsModel toGeneralApplicationParty(GASolicitorDetailsGAspec solicitor, String partyRole) {

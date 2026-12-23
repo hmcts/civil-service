@@ -49,6 +49,7 @@ import uk.gov.hmcts.reform.civil.model.hearingvalues.IndividualDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.JudiciaryModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
+import uk.gov.hmcts.reform.civil.model.genapplication.GAInformOtherParty;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
@@ -855,6 +856,7 @@ public class HearingValuesServiceTest {
             caseData.setParentCaseReference(PARENT_CASE_REFERENCE);
             caseData.setClaimant1PartyName("Test Inc");
             caseData.setDefendant1PartyName("Sir John Doe");
+            caseData.setGeneralAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(YesOrNo.YES));
             caseData.setGeneralAppType(new GAApplicationType()
                 .setTypes(List.of(GeneralApplicationTypes.STRIKE_OUT, GeneralApplicationTypes.EXTEND_TIME)));
             caseData.setGeneralAppApplnSolicitor(applicant);
@@ -1044,6 +1046,57 @@ public class HearingValuesServiceTest {
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
             assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe, Jane Roe");
+        }
+
+        @Test
+        void shouldNotSendRespondentSolicitors_whenTheApplicationIsWithoutNotice() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of(element(solicitor("res-1", "Respondent", "One", "res1@example.com",
+                                          RESPONDENT_ONE_ORG_ID))));
+            caseData.setGeneralAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(YesOrNo.NO));
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getParties()).hasSize(1);
+            assertThat(result.getParties().get(0).getPartyRole()).isEqualTo("APPL");
+        }
+
+        @Test
+        void shouldSendRespondentSolicitors_whenTheApplicationIsByConsent() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of(element(solicitor("res-1", "Respondent", "One", "res1@example.com",
+                                          RESPONDENT_ONE_ORG_ID))));
+            caseData.setGeneralAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(YesOrNo.NO));
+            caseData.setGeneralAppConsentOrder(YesOrNo.YES);
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getParties()).hasSize(2);
+        }
+
+        @Test
+        void shouldSendRespondentSolicitors_whenAnUncloakedApplicationWasWithoutNotice() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of(element(solicitor("res-1", "Respondent", "One", "res1@example.com",
+                                          RESPONDENT_ONE_ORG_ID))));
+            caseData.setGeneralAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(YesOrNo.NO));
+            caseData.setApplicationIsUncloakedOnce(YesOrNo.YES);
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getParties()).hasSize(2);
         }
 
     }
