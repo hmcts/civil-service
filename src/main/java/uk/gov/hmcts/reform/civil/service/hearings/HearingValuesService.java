@@ -77,6 +77,7 @@ import static uk.gov.hmcts.reform.civil.utils.UnavailabilityDatesUtils.updateMis
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -413,7 +414,11 @@ public class HearingValuesService {
 
     private String generalApplicationPartyName(GASolicitorDetailsGAspec solicitor) {
         String forename = solicitor.getForename() != null ? solicitor.getForename() : "";
-        String surname = solicitor.getSurname() != null ? solicitor.getSurname().orElse("") : "";
+        // The surname field is a bare Optional with a no-args constructor behind it, so the
+        // Optional itself can be null when CCD omits the property. requireNonNullElse keeps that
+        // safe without null-checking an Optional, which Sonar reports as a bug.
+        String surname = Objects.requireNonNullElse(solicitor.getSurname(), Optional.<String>empty())
+            .orElse("");
         String name = (forename + " " + surname).trim();
         return name.isEmpty() ? solicitor.getEmail() : name;
     }

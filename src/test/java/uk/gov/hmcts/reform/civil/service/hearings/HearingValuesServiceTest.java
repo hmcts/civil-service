@@ -884,6 +884,29 @@ public class HearingValuesServiceTest {
         }
 
         @Test
+        void shouldFallBackToTheEmail_whenTheSurnameOptionalItselfIsNull() throws Exception {
+            // The surname field is a bare Optional behind a no-args constructor, so CCD omitting
+            // the property leaves the Optional null rather than empty.
+            GASolicitorDetailsGAspec applicant = new GASolicitorDetailsGAspec()
+                .setId("app-1")
+                .setForename(null)
+                .setSurname(null)
+                .setEmail("app@example.com")
+                .setOrganisationIdentifier(APPLICANT_ORG_ID);
+
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(applicant, List.of());
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(values.getParties()).isNotEmpty();
+            assertThat(values.getParties().get(0).getOrganisationDetails().getName())
+                .isEqualTo("app@example.com");
+        }
+
+        @Test
         void shouldBuildHearingValuesForGeneralApplication_whenCaseTypeIsGeneralApplication() throws Exception {
             CaseDetails details = gaCaseDetails();
             GeneralApplicationCaseData caseData = gaCaseData(
