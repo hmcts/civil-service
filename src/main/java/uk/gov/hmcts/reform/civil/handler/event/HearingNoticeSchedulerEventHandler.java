@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.hmc.service.HearingsService;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
@@ -39,6 +40,8 @@ import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_DISMISSED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_SETTLED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_STAYED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CLOSED;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.LISTING_FOR_A_HEARING;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.ORDER_MADE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.PROCEEDS_IN_HERITAGE_SYSTEM;
 
 @Slf4j
@@ -54,6 +57,10 @@ public class HearingNoticeSchedulerEventHandler {
     private final CoreCaseDataService coreCaseDataService;
     private final GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
     private final PaymentsConfiguration paymentsConfiguration;
+    /** The only states HEARING_SCHEDULED_GA accepts, per the GENERALAPPLICATION case definition. */
+    static final List<String> GA_HEARING_NOTICE_STATES =
+        List.of(LISTING_FOR_A_HEARING.name(), ORDER_MADE.name());
+
     static final CaseState[] DISALLOWED_CASE_STATES = {
         CASE_SETTLED,
         PROCEEDS_IN_HERITAGE_SYSTEM,
@@ -139,7 +146,8 @@ public class HearingNoticeSchedulerEventHandler {
         // Without this branch a GA would be sent down the main case notice workflow, which raises
         // events the GENERALAPPLICATION case type does not have. See DTSCCI-7333.
         if (GENERALAPPLICATION_CASE_TYPE.equals(caseDetails.getCaseTypeId())) {
-            processGeneralApplicationHearing(hearingId, hearing, caseReference, notifiedServiceData);
+            processGeneralApplicationHearing(
+                hearingId, hearing, caseReference, caseDetails.getState(), notifiedServiceData);
             return;
         }
 
@@ -168,7 +176,20 @@ public class HearingNoticeSchedulerEventHandler {
     private void processGeneralApplicationHearing(String hearingId,
                                                   HearingGetResponse hearing,
                                                   String caseReference,
+                                                  String caseState,
                                                   PartiesNotifiedServiceData notifiedServiceData) {
+        // HEARING_SCHEDULED_GA only fires from LISTING_FOR_A_HEARING or ORDER_MADE. Raising it from
+        // any other state is rejected by CCD, and because a rejection leaves parties notified unsent
+        // HMC would resend the same hearing indefinitely. Acknowledge instead, as the main case path
+        // does for its own disallowed states.
+        if (!GA_HEARING_NOTICE_STATES.contains(caseState)) {
+            log.info("General application {} is in state {}, which cannot raise {}. "
+                         + "Acknowledging hearing {} without a notice.",
+                     caseReference, caseState, HEARING_SCHEDULED_GA, hearingId);
+            notifyHmc(hearingId, hearing, notifiedServiceData);
+            return;
+        }
+
         try {
             GAHearingNoticeDetail detail = gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(
                 hearing,

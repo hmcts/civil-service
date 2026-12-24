@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -763,6 +764,28 @@ class HearingNoticeSchedulerEventHandlerTest {
         verify(hearingsService, times(0)).updatePartiesNotifiedResponse(
             anyString(), anyString(), anyInt(), any(), any());
         verify(coreCaseDataService, times(0)).triggerGeneralApplicationEvent(anyLong(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION", "APPLICATION_DISMISSED",
+        "AWAITING_APPLICATION_PAYMENT", "AWAITING_RESPONDENT_RESPONSE", "APPLICATION_CLOSED"})
+    void shouldAcknowledgeWithoutRaisingTheEvent_whenTheGeneralApplicationStateCannotScheduleAHearing(
+        String state) {
+        when(hearingsService.getHearingResponse(anyString(), anyString()))
+            .thenReturn(createHearing(ListAssistCaseStatus.LISTED));
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("GENERALAPPLICATION").state(state).build());
+
+        handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
+
+        // HEARING_SCHEDULED_GA only fires from LISTING_FOR_A_HEARING or ORDER_MADE. Raising it
+        // elsewhere is rejected, and not acknowledging would make HMC resend forever.
+        verify(coreCaseDataService, times(0)).triggerGeneralApplicationEvent(anyLong(), any(), any());
+        verify(hearingsService, times(1)).updatePartiesNotifiedResponse(
+            eq(AUTH_TOKEN), eq(HEARING_ID), eq(VERSION), eq(RECEIVED_DATETIME), any(PartiesNotified.class));
     }
 
     @Test
