@@ -184,28 +184,28 @@ class GaHearingNoticeDetailMapperTest {
     }
 
     @Test
-    void shouldLeaveTheLocationUnsetWhenReferenceDataHasNoMatch() {
+    void shouldFailWhenReferenceDataHasNoMatchForTheVenue() {
         when(locationRefDataService.getCourtLocationsByEpimmsId(anyString(), anyString(), anyString()))
             .thenReturn(List.of());
 
-        GAHearingNoticeDetail detail = mapper.mapToHearingNoticeDetail(
+        // The notice tells the parties where to attend. Leaving the location unset crashes
+        // GaHearingFormGenerator, which dereferences it, so no notice is better than a broken run.
+        assertThatThrownBy(() -> mapper.mapToHearingNoticeDetail(
             hearing(LocalDateTime.of(2027, 2, 14, 9, 0), 30, List.of(attendee(HearingSubChannel.INTER))),
-            TOKEN, SERVICE_ID);
-
-        // Better a notice naming no court than one naming the wrong court.
-        assertThat(detail.getHearingLocation()).isNull();
-        assertThat(detail.getHearingDate()).isEqualTo(LocalDate.of(2027, 2, 14));
+            TOKEN, SERVICE_ID))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("No location reference data for HMC venue");
     }
 
     @Test
-    void shouldLeaveTheLocationUnsetWhenHmcSendsNoVenue() {
+    void shouldFailWhenHmcSendsNoVenue() {
         HearingGetResponse response = hearing(LocalDateTime.of(2027, 2, 14, 9, 0), 30,
                                               List.of(attendee(HearingSubChannel.INTER)));
         response.getHearingResponse().getHearingDaySchedule().get(0).setHearingVenueId(null);
 
-        GAHearingNoticeDetail detail = mapper.mapToHearingNoticeDetail(response, TOKEN, SERVICE_ID);
-
-        assertThat(detail.getHearingLocation()).isNull();
+        assertThatThrownBy(() -> mapper.mapToHearingNoticeDetail(response, TOKEN, SERVICE_ID))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("no venue");
     }
 
     @Test

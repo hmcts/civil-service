@@ -150,12 +150,15 @@ public class GaHearingNoticeDetailMapper {
 
     private DynamicList resolveLocation(String venueId, String bearerToken, String serviceId) {
         if (venueId == null) {
-            return null;
+            throw new IllegalStateException("HMC hearing response has no venue, cannot build a hearing notice");
         }
         List<LocationRefData> locations = locationRefDataService.getCourtLocationsByEpimmsId(bearerToken, venueId, serviceId);
         if (locations == null || locations.isEmpty()) {
-            log.warn("No location reference data for HMC venue {}, the hearing notice will name no court", venueId);
-            return null;
+            // The notice tells the parties where to attend, so a hearing whose venue cannot be
+            // resolved must not produce one. Failing here leaves parties notified unsent, so HMC
+            // resends and the next poll retries once reference data has the venue.
+            throw new IllegalStateException(
+                "No location reference data for HMC venue " + venueId + ", cannot build a hearing notice");
         }
         LocationRefData location = locations.get(0);
         DynamicListElement element = new DynamicListElement()
