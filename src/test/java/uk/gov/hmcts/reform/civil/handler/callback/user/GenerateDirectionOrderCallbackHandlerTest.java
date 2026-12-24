@@ -1832,7 +1832,6 @@ public class GenerateDirectionOrderCallbackHandlerTest extends BaseCallbackHandl
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
             CaseData updatedData = mapper.convertValue(response.getData(), CaseData.class);
             // Then
-            String fileName = LocalDate.now() + "_Judge Judy" + ".pdf";
             assertThat(updatedData.getFinalOrderDocumentCollection()).hasSize(1);
             BusinessProcess notification = updatedData.getBusinessProcess();
             assertThat(notification).isNotNull();
@@ -1842,6 +1841,7 @@ public class GenerateDirectionOrderCallbackHandlerTest extends BaseCallbackHandl
             assertThat(response.getData()).extracting("finalOrderDocumentCollection").isNotNull();
             assertThat(updatedData.getFinalOrderDocumentCollection().getFirst()
                            .getValue().getDocumentLink().getCategoryID()).isEqualTo("caseManagementOrders");
+            String fileName = LocalDate.now() + "_Judge Judy.pdf";
             assertThat(updatedData.getFinalOrderDocumentCollection().getFirst()
                            .getValue().getDocumentLink().getDocumentFileName()).isEqualTo(fileName);
 
