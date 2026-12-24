@@ -12,8 +12,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
+import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
 import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
@@ -74,6 +76,12 @@ class HearingNoticeSchedulerEventHandlerIT {
 
     @MockitoBean
     private CoreCaseDataService coreCaseDataService;
+
+    @MockitoBean
+    private GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
+
+    @MockitoBean
+    private PaymentsConfiguration paymentsConfiguration;
 
     @BeforeEach
     void setUp() {
