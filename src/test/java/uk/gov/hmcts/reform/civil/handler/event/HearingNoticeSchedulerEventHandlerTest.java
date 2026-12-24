@@ -60,6 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -789,9 +790,7 @@ class HearingNoticeSchedulerEventHandlerTest {
     }
 
     @Test
-    void shouldRunTheNoticePathWithoutFetchingFromHmc_whenTheHearingIsSupplied() {
-        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
-            .thenReturn(new PartiesNotifiedResponses());
+    void shouldRunTheNoticePathWithoutCallingHmcAtAll_whenTheHearingIsSupplied() {
         when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
             CaseDetails.builder().id(Long.parseLong(CASE_ID))
                 .caseTypeId("GENERALAPPLICATION").state("ORDER_MADE").build());
@@ -801,10 +800,25 @@ class HearingNoticeSchedulerEventHandlerTest {
 
         handler.processSuppliedHearing(HEARING_ID, createHearing(ListAssistCaseStatus.LISTED));
 
-        // The supplied response stands in for List Assist, so HMC is never asked for the hearing.
-        verify(hearingsService, times(0)).getHearingResponse(anyString(), anyString());
+        // HMC holds no such hearing, so neither the fetch, the dedupe read nor the acknowledgement
+        // may be attempted. Each would fail with a 400 and abandon the run.
+        verifyNoInteractions(hearingsService);
         verify(coreCaseDataService).triggerGeneralApplicationEvent(
             eq(Long.parseLong(CASE_ID)), eq(HEARING_SCHEDULED_GA), any());
+    }
+
+    @Test
+    void shouldRejectASuppliedHearing_whenTheCaseIsNotAGeneralApplication() {
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("CIVIL").state("HEARING_READINESS").build());
+
+        assertThatThrownBy(() -> handler.processSuppliedHearing(
+            HEARING_ID, createHearing(ListAssistCaseStatus.LISTED)))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("only for a general application");
+
+        verify(coreCaseDataService, times(0)).triggerGeneralApplicationEvent(anyLong(), any(), any());
     }
 
     @Test

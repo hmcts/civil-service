@@ -90,8 +90,22 @@ public class HearingNoticeSchedulerEventHandler {
      * controller, which is disabled unless <code>hmc.support.enabled</code> is set. See DTSCCI-7333.</p>
      */
     public void processSuppliedHearing(String hearingId, HearingGetResponse hearing) {
-        log.info("Processing a supplied hearing response for hearing {}, bypassing the HMC fetch.", hearingId);
-        processHearing(hearingId, hearing);
+        String caseReference = hearing.getCaseDetails().getCaseRef();
+        log.info("Processing a supplied hearing response for case {} hearing {}, bypassing HMC.",
+                 caseReference, hearingId);
+
+        CaseDetails caseDetails = coreCaseDataService.getCase(Long.parseLong(caseReference));
+        if (!GENERALAPPLICATION_CASE_TYPE.equals(caseDetails.getCaseTypeId())) {
+            throw new IllegalArgumentException(
+                "Case " + caseReference + " is " + caseDetails.getCaseTypeId()
+                    + ", this path is only for a general application");
+        }
+
+        // The dedupe read and the acknowledgement both call HMC about this hearing id, which HMC
+        // does not hold for a supplied response, so both are skipped. Deduping is meaningless for a
+        // deliberate one-off run anyway.
+        processGeneralApplicationHearing(
+            hearingId, hearing, caseReference, caseDetails.getState(), new PartiesNotifiedServiceData(), false);
     }
 
     private void processHearing(String hearingId) {
@@ -193,6 +207,16 @@ public class HearingNoticeSchedulerEventHandler {
                                                   String caseReference,
                                                   String caseState,
                                                   PartiesNotifiedServiceData notifiedServiceData) {
+        processGeneralApplicationHearing(
+            hearingId, hearing, caseReference, caseState, notifiedServiceData, true);
+    }
+
+    private void processGeneralApplicationHearing(String hearingId,
+                                                  HearingGetResponse hearing,
+                                                  String caseReference,
+                                                  String caseState,
+                                                  PartiesNotifiedServiceData notifiedServiceData,
+                                                  boolean acknowledgeToHmc) {
         // HEARING_SCHEDULED_GA only fires from LISTING_FOR_A_HEARING or ORDER_MADE. Raising it from
         // any other state is rejected by CCD, and because a rejection leaves parties notified unsent
         // HMC would resend the same hearing indefinitely. Acknowledge instead, as the main case path
@@ -201,7 +225,9 @@ public class HearingNoticeSchedulerEventHandler {
             log.info("General application {} is in state {}, which cannot raise {}. "
                          + "Acknowledging hearing {} without a notice.",
                      caseReference, caseState, HEARING_SCHEDULED_GA, hearingId);
-            notifyHmc(hearingId, hearing, notifiedServiceData);
+            if (acknowledgeToHmc) {
+                notifyHmc(hearingId, hearing, notifiedServiceData);
+            }
             return;
         }
 
@@ -225,7 +251,9 @@ public class HearingNoticeSchedulerEventHandler {
             throw e;
         }
 
-        notifyHmc(hearingId, hearing, notifiedServiceData);
+        if (acknowledgeToHmc) {
+            notifyHmc(hearingId, hearing, notifiedServiceData);
+        }
     }
 
     private void acknowledgeUnchangedHearing(String hearingId, HearingGetResponse hearing, int hearingVersion,
