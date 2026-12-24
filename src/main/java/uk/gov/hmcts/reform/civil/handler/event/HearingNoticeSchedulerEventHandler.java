@@ -7,9 +7,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
+import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
+import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeMessageVars;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
@@ -26,13 +29,19 @@ import uk.gov.hmcts.reform.hmc.service.HearingsService;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
+import static uk.gov.hmcts.reform.civil.CaseDefinitionConstants.GENERALAPPLICATION_CASE_TYPE;
+import static uk.gov.hmcts.reform.civil.callback.CaseEvent.HEARING_SCHEDULED_GA;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.All_FINAL_ORDERS_ISSUED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_DISCONTINUED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_DISMISSED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_SETTLED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CASE_STAYED;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.CLOSED;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.LISTING_FOR_A_HEARING;
+import static uk.gov.hmcts.reform.civil.enums.CaseState.ORDER_MADE;
 import static uk.gov.hmcts.reform.civil.enums.CaseState.PROCEEDS_IN_HERITAGE_SYSTEM;
 
 @Slf4j
@@ -46,6 +55,12 @@ public class HearingNoticeSchedulerEventHandler {
     private final CamundaRuntimeClient camundaRuntimeClient;
     private final ObjectMapper mapper;
     private final CoreCaseDataService coreCaseDataService;
+    private final GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
+    private final PaymentsConfiguration paymentsConfiguration;
+    /** The only states HEARING_SCHEDULED_GA accepts, per the GENERALAPPLICATION case definition. */
+    static final List<String> GA_HEARING_NOTICE_STATES =
+        List.of(LISTING_FOR_A_HEARING.name(), ORDER_MADE.name());
+
     static final CaseState[] DISALLOWED_CASE_STATES = {
         CASE_SETTLED,
         PROCEEDS_IN_HERITAGE_SYSTEM,
@@ -67,8 +82,37 @@ public class HearingNoticeSchedulerEventHandler {
         }
     }
 
+    /**
+     * Run the notice path for a hearing response supplied by the caller rather than fetched from HMC.
+     *
+     * <p>Exists so the general application notice path can be exercised without List Assist listing a
+     * hearing first, which is otherwise the only trigger. Reached only through the testing support
+     * controller, which is disabled unless <code>hmc.support.enabled</code> is set. See DTSCCI-7333.</p>
+     */
+    public void processSuppliedHearing(String hearingId, HearingGetResponse hearing) {
+        String caseReference = hearing.getCaseDetails().getCaseRef();
+        log.info("Processing a supplied hearing response for case {} hearing {}, bypassing HMC.",
+                 caseReference, hearingId);
+
+        CaseDetails caseDetails = coreCaseDataService.getCase(Long.parseLong(caseReference));
+        if (!GENERALAPPLICATION_CASE_TYPE.equals(caseDetails.getCaseTypeId())) {
+            throw new IllegalArgumentException(
+                "Case " + caseReference + " is " + caseDetails.getCaseTypeId()
+                    + ", this path is only for a general application");
+        }
+
+        // The dedupe read and the acknowledgement both call HMC about this hearing id, which HMC
+        // does not hold for a supplied response, so both are skipped. Deduping is meaningless for a
+        // deliberate one-off run anyway.
+        processGeneralApplicationHearing(
+            hearingId, hearing, caseReference, caseDetails.getState(), new PartiesNotifiedServiceData(), false);
+    }
+
     private void processHearing(String hearingId) {
-        HearingGetResponse hearing = hearingsService.getHearingResponse(getSystemUpdateUser().getUserToken(), hearingId);
+        processHearing(hearingId, hearingsService.getHearingResponse(getSystemUpdateUser().getUserToken(), hearingId));
+    }
+
+    private void processHearing(String hearingId, HearingGetResponse hearing) {
         ListAssistCaseStatus hearingStatus = hearing.getHearingResponse().getLaCaseStatus();
         LocalDateTime hearingRxDateTime = hearing.getHearingResponse().getReceivedDateTime();
 
@@ -125,6 +169,17 @@ public class HearingNoticeSchedulerEventHandler {
 
         String caseReference = hearing.getCaseDetails().getCaseRef();
         CaseDetails caseDetails = coreCaseDataService.getCase(Long.parseLong(caseReference));
+
+        // A general application shares its parent claim's service code, so its hearings come back
+        // from HMC alongside main case ones, and the GA case states sit in the same CaseState enum.
+        // Without this branch a GA would be sent down the main case notice workflow, which raises
+        // events the GENERALAPPLICATION case type does not have. See DTSCCI-7333.
+        if (GENERALAPPLICATION_CASE_TYPE.equals(caseDetails.getCaseTypeId())) {
+            processGeneralApplicationHearing(
+                hearingId, hearing, caseReference, caseDetails.getState(), notifiedServiceData);
+            return;
+        }
+
         if (isAllowedState(caseDetails.getState(), caseReference)) {
             log.info("Dispatching hearing notice task for hearing [{}].", hearingId);
             // Initiate the automated hearing notice generation and notification workflow when a valid, new,
@@ -139,6 +194,66 @@ public class HearingNoticeSchedulerEventHandler {
         log.info("Updating parties notified for changed hearing [{}].", hearingId);
         // Acknowledge and mark a hearing as "processed" in HMC without generating a notice
         notifyHmc(hearingId, hearing, notifiedServiceData);
+    }
+
+    /**
+     * Raise the general application hearing scheduled event, which starts GA_HEARING_SCHEDULED_PROCESS_ID:
+     * generate the hearing notice, link it to the parent claim, notify the parties and raise the
+     * dashboard notification. The notice template reads the hearing values from gaHearingNoticeDetail,
+     * so those are mapped off the HMC response first; on the manual route a Listing Officer types them.
+     */
+    private void processGeneralApplicationHearing(String hearingId,
+                                                  HearingGetResponse hearing,
+                                                  String caseReference,
+                                                  String caseState,
+                                                  PartiesNotifiedServiceData notifiedServiceData) {
+        processGeneralApplicationHearing(
+            hearingId, hearing, caseReference, caseState, notifiedServiceData, true);
+    }
+
+    private void processGeneralApplicationHearing(String hearingId,
+                                                  HearingGetResponse hearing,
+                                                  String caseReference,
+                                                  String caseState,
+                                                  PartiesNotifiedServiceData notifiedServiceData,
+                                                  boolean acknowledgeToHmc) {
+        // HEARING_SCHEDULED_GA only fires from LISTING_FOR_A_HEARING or ORDER_MADE. Raising it from
+        // any other state is rejected by CCD, and because a rejection leaves parties notified unsent
+        // HMC would resend the same hearing indefinitely. Acknowledge instead, as the main case path
+        // does for its own disallowed states.
+        if (!GA_HEARING_NOTICE_STATES.contains(caseState)) {
+            log.info("General application {} is in state {}, which cannot raise {}. "
+                         + "Acknowledging hearing {} without a notice.",
+                     caseReference, caseState, HEARING_SCHEDULED_GA, hearingId);
+            if (acknowledgeToHmc) {
+                notifyHmc(hearingId, hearing, notifiedServiceData);
+            }
+            return;
+        }
+
+        try {
+            GAHearingNoticeDetail detail = gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(
+                hearing,
+                getSystemUpdateUser().getUserToken(),
+                paymentsConfiguration.getSiteId());
+
+            log.info("Raising {} for general application {} from hearing {}.",
+                     HEARING_SCHEDULED_GA, caseReference, hearingId);
+            coreCaseDataService.triggerGeneralApplicationEvent(
+                Long.parseLong(caseReference),
+                HEARING_SCHEDULED_GA,
+                Map.of("gaHearingNoticeDetail", detail));
+        } catch (Exception e) {
+            // Leave parties notified untouched so HMC resends and the next poll can retry, rather
+            // than acknowledging a hearing whose notice was never produced.
+            log.error("Failed to schedule the general application hearing notice for case {} hearing {}: {}",
+                      caseReference, hearingId, e.getMessage(), e);
+            throw e;
+        }
+
+        if (acknowledgeToHmc) {
+            notifyHmc(hearingId, hearing, notifiedServiceData);
+        }
     }
 
     private void acknowledgeUnchangedHearing(String hearingId, HearingGetResponse hearing, int hearingVersion,
