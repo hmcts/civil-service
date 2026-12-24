@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.civil.enums.finalorders.FinalOrdersJudgePapers;
 import uk.gov.hmcts.reform.civil.enums.finalorders.HearingLengthFinalOrderList;
 import uk.gov.hmcts.reform.civil.enums.finalorders.OrderMadeOnTypes;
 import uk.gov.hmcts.reform.civil.handler.callback.BaseCallbackHandlerTest;
+import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.HearingNotes;
 import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
@@ -1785,7 +1786,36 @@ public class GenerateDirectionOrderCallbackHandlerTest extends BaseCallbackHandl
     class AboutToSubmitCallback {
 
         @Test
-        void shouldAddDocumentToCollection_onAboutToSubmit() {
+        void shouldRejectMissingSelectionAndUpload() {
+            assertIncompleteOrder(CaseData.builder().build());
+        }
+
+        @Test
+        void shouldRejectMissingGeneratedDocumentEvenWithAnUpload() {
+            assertIncompleteOrder(CaseData.builder()
+                                      .finalOrderSelection(FinalOrderSelection.FREE_FORM_ORDER)
+                                      .uploadOrderDocumentFromTemplate(uploadedDocument)
+                                      .build());
+        }
+
+        @Test
+        void shouldRejectMissingDocumentLink() {
+            assertIncompleteOrder(CaseData.builder()
+                                      .finalOrderSelection(FinalOrderSelection.ASSISTED_ORDER)
+                                      .finalOrderDocument(new CaseDocument().setCreatedDatetime(LocalDateTime.now()))
+                                      .build());
+        }
+
+        private void assertIncompleteOrder(CaseData caseData) {
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getErrors()).singleElement().asString().contains("Check the case history");
+            assertThat(response.getData()).isNullOrEmpty();
+        }
+
+        @Test
+        void shouldSaveOrderRejectClearedReplayAndAllowFreshOrder() {
             when(theUserService.getUserDetails(anyString())).thenReturn(UserDetails.builder()
                                                                         .forename("Judge")
                                                                         .surname("Judy")
@@ -1802,12 +1832,28 @@ public class GenerateDirectionOrderCallbackHandlerTest extends BaseCallbackHandl
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
             CaseData updatedData = mapper.convertValue(response.getData(), CaseData.class);
             // Then
-            String fileName = LocalDate.now() + "_Judge Judy" + ".pdf";
+            assertThat(updatedData.getFinalOrderDocumentCollection()).hasSize(1);
+            BusinessProcess notification = updatedData.getBusinessProcess();
+            assertThat(notification).isNotNull();
+            assertIncompleteOrder(updatedData);
+            assertThat(updatedData.getBusinessProcess()).isSameAs(notification);
+            assertThat(updatedData.getFinalOrderDocumentCollection()).hasSize(1);
             assertThat(response.getData()).extracting("finalOrderDocumentCollection").isNotNull();
             assertThat(updatedData.getFinalOrderDocumentCollection().getFirst()
                            .getValue().getDocumentLink().getCategoryID()).isEqualTo("caseManagementOrders");
+            String fileName = LocalDate.now() + "_Judge Judy.pdf";
             assertThat(updatedData.getFinalOrderDocumentCollection().getFirst()
                            .getValue().getDocumentLink().getDocumentFileName()).isEqualTo(fileName);
+
+            updatedData.setUploadOrderDocumentFromTemplate(new Document()
+                .setDocumentUrl("fresh-url")
+                .setDocumentFileName("fresh-order.docx"));
+            AboutToStartOrSubmitCallbackResponse freshResponse =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(updatedData, ABOUT_TO_SUBMIT));
+            CaseData freshData = mapper.convertValue(freshResponse.getData(), CaseData.class);
+            assertThat(freshData.getFinalOrderDocumentCollection()).hasSize(2);
+            assertThat(freshData.getFinalOrderDocumentCollection().getFirst().getValue().getDocumentLink()
+                           .getDocumentUrl()).isEqualTo("fresh-url");
         }
 
         @Test

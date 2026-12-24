@@ -653,19 +653,39 @@ public class GenerateDirectionOrderCallbackHandler extends CallbackHandler {
 
     }
 
+    private boolean isTemplateOrder(CaseData caseData) {
+        // CCD leaves the selection empty for the uploaded-template route.
+        return caseData.getFinalOrderSelection() == null
+            || caseData.getFinalOrderSelection() == FinalOrderSelection.DOWNLOAD_ORDER_TEMPLATE;
+    }
+
+    private CallbackResponse incompleteOrder() {
+        return AboutToStartOrSubmitCallbackResponse.builder()
+            .errors(List.of("The order document is missing or incomplete. Check the case history to see if the order "
+                                + "has already been submitted. If it has not, start a new Make an order event."))
+            .build();
+    }
+
     private CallbackResponse addGeneratedDocumentToCollection(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
-        UserDetails userDetails = userService.getUserDetails(callbackParams.getParams().get(BEARER_TOKEN).toString());
+        boolean templateOrder = isTemplateOrder(caseData);
         CaseDocument finalDocument = caseData.getFinalOrderDocument();
-
-        if (caseData.getFinalOrderSelection() == null) {
+        if (templateOrder) {
+            if (caseData.getUploadOrderDocumentFromTemplate() == null) {
+                return incompleteOrder();
+            }
             finalDocument = toCaseDocument(caseData.getUploadOrderDocumentFromTemplate(), JUDGE_FINAL_ORDER);
         }
 
+        if (finalDocument == null || finalDocument.getDocumentLink() == null || finalDocument.getCreatedDatetime() == null) {
+            return incompleteOrder();
+        }
+
+        UserDetails userDetails = userService.getUserDetails(callbackParams.getParams().get(BEARER_TOKEN).toString());
         String judgeName = userDetails.getFullName();
         finalDocument.getDocumentLink().setCategoryID("caseManagementOrders");
         finalDocument.getDocumentLink().setDocumentFileName(getDocumentFilename(caseData, finalDocument, judgeName));
-        if (caseData.getFinalOrderSelection() == null) {
+        if (templateOrder) {
             finalDocument.setDocumentName(getDocumentFilename(caseData, finalDocument, judgeName));
         }
 
@@ -702,7 +722,7 @@ public class GenerateDirectionOrderCallbackHandler extends CallbackHandler {
             }
         }
 
-        if (nonNull(caseData.getFinalOrderSelection())) {
+        if (!templateOrder) {
             // populate hearing notes in listing tab with hearing notes from either assisted or freeform order, if either exist.
             if (caseData.getFinalOrderSelection().equals(ASSISTED_ORDER)) {
                 if (caseData.getFinalOrderFurtherHearingComplex() != null
@@ -852,7 +872,7 @@ public class GenerateDirectionOrderCallbackHandler extends CallbackHandler {
         ext = FilenameUtils.getExtension(document.getDocumentLink().getDocumentFileName());
         updatedFileName
             .append(document.getCreatedDatetime().toLocalDate().toString());
-        if (caseData.getFinalOrderSelection() == null) {
+        if (isTemplateOrder(caseData)) {
             if (BLANK_TEMPLATE_AFTER_HEARING.getLabel().equals(getFinalOrderDownloadTemplateOptionLabel(caseData))) {
                 updatedFileName.append("_order");
             } else {
