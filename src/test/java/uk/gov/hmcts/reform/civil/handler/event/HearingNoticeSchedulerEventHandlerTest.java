@@ -789,6 +789,25 @@ class HearingNoticeSchedulerEventHandlerTest {
     }
 
     @Test
+    void shouldRunTheNoticePathWithoutFetchingFromHmc_whenTheHearingIsSupplied() {
+        when(hearingsService.getPartiesNotifiedResponses(anyString(), anyString()))
+            .thenReturn(new PartiesNotifiedResponses());
+        when(coreCaseDataService.getCase(Long.parseLong(CASE_ID))).thenReturn(
+            CaseDetails.builder().id(Long.parseLong(CASE_ID))
+                .caseTypeId("GENERALAPPLICATION").state("ORDER_MADE").build());
+        when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
+            .thenReturn(new GAHearingNoticeDetail());
+
+        handler.processSuppliedHearing(HEARING_ID, createHearing(ListAssistCaseStatus.LISTED));
+
+        // The supplied response stands in for List Assist, so HMC is never asked for the hearing.
+        verify(hearingsService, times(0)).getHearingResponse(anyString(), anyString());
+        verify(coreCaseDataService).triggerGeneralApplicationEvent(
+            eq(Long.parseLong(CASE_ID)), eq(HEARING_SCHEDULED_GA), any());
+    }
+
+    @Test
     void shouldStillUseTheMainCaseWorkflow_whenTheListedCaseIsAMainClaim() {
         when(hearingsService.getHearingResponse(anyString(), anyString()))
             .thenReturn(createHearing(ListAssistCaseStatus.LISTED));

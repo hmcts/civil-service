@@ -82,8 +82,23 @@ public class HearingNoticeSchedulerEventHandler {
         }
     }
 
+    /**
+     * Run the notice path for a hearing response supplied by the caller rather than fetched from HMC.
+     *
+     * <p>Exists so the general application notice path can be exercised without List Assist listing a
+     * hearing first, which is otherwise the only trigger. Reached only through the testing support
+     * controller, which is disabled unless <code>hmc.support.enabled</code> is set. See DTSCCI-7333.</p>
+     */
+    public void processSuppliedHearing(String hearingId, HearingGetResponse hearing) {
+        log.info("Processing a supplied hearing response for hearing {}, bypassing the HMC fetch.", hearingId);
+        processHearing(hearingId, hearing);
+    }
+
     private void processHearing(String hearingId) {
-        HearingGetResponse hearing = hearingsService.getHearingResponse(getSystemUpdateUser().getUserToken(), hearingId);
+        processHearing(hearingId, hearingsService.getHearingResponse(getSystemUpdateUser().getUserToken(), hearingId));
+    }
+
+    private void processHearing(String hearingId, HearingGetResponse hearing) {
         ListAssistCaseStatus hearingStatus = hearing.getHearingResponse().getLaCaseStatus();
         LocalDateTime hearingRxDateTime = hearing.getHearingResponse().getReceivedDateTime();
 
