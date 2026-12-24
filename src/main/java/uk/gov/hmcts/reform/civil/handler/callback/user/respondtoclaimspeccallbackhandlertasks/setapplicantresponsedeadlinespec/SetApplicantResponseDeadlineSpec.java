@@ -42,6 +42,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
@@ -62,6 +63,7 @@ import static uk.gov.hmcts.reform.civil.service.flowstate.FlowFlag.TWO_RESPONDEN
 import static uk.gov.hmcts.reform.civil.utils.ExpertUtils.addEventAndDateAddedToRespondentExperts;
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.populateDQPartyIds;
 import static uk.gov.hmcts.reform.civil.utils.WitnessUtils.addEventAndDateAddedToRespondentWitnesses;
+import static uk.gov.hmcts.reform.civil.utils.RespondingDefendantUtils.isRespondingForDefendant;
 
 @Component
 @RequiredArgsConstructor
@@ -87,16 +89,13 @@ public class SetApplicantResponseDeadlineSpec implements CaseTask {
                                    CoreCaseUserService coreCaseUserService) {
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
         caseData.setRespondent2DocumentGeneration(null);
-        if (!coreCaseUserService.userHasCaseRole(
+        Predicate<CaseRole> userHasCaseRole = role -> coreCaseUserService.userHasCaseRole(
             caseData.getCcdCaseReference().toString(),
             userInfo.getUid(),
-            RESPONDENTSOLICITORONE
-        )
-            && coreCaseUserService.userHasCaseRole(
-            caseData.getCcdCaseReference().toString(),
-            userInfo.getUid(),
-            RESPONDENTSOLICITORTWO
-        )) {
+            role
+        );
+        if (!isRespondingForDefendant(caseDataBeforeResponse(callbackParams), RESPONDENTSOLICITORONE, userHasCaseRole)
+            && isRespondingForDefendant(caseDataBeforeResponse(callbackParams), RESPONDENTSOLICITORTWO, userHasCaseRole)) {
             caseData.setRespondent2DocumentGeneration("userRespondent2");
         }
     }
@@ -130,22 +129,19 @@ public class SetApplicantResponseDeadlineSpec implements CaseTask {
         } else {
             handleBothRespondentsRepresentation(callbackParams, caseData, responseDate);
         }
-
-        if (solicitorHasCaseRole(callbackParams, RESPONDENTSOLICITORTWO)
-            && FULL_DEFENCE.equals(caseData.getRespondent2ClaimResponseTypeForSpec())) {
-            caseData.setDefenceAdmitPartPaymentTimeRouteRequired(null);
-        }
     }
 
     private void handleSingleRespondentRepresentation(CallbackParams callbackParams, CaseData caseData,
                                                       LocalDateTime responseDate) {
         caseData.setRespondent2ResponseDate(responseDate);
         caseData.setBusinessProcess(BusinessProcess.ready(DEFENDANT_RESPONSE_SPEC));
+        LocalDateTime applicant1ResponseDeadline = getApplicant1ResponseDeadline(responseDate);
         if (caseData.getRespondent1ResponseDate() != null) {
-            LocalDateTime applicant1ResponseDeadline = getApplicant1ResponseDeadline(responseDate);
-            caseData
-                .setApplicant1ResponseDeadline(applicant1ResponseDeadline);
             caseData.setNextDeadline(applicant1ResponseDeadline.toLocalDate());
+        }
+
+        if (caseData.getApplicant1ResponseDeadline() == null) {
+            caseData.setApplicant1ResponseDeadline(applicant1ResponseDeadline);
         }
         StatementOfTruth statementOfTruth = caseData.getUiStatementOfTruth();
         Respondent2DQ respondent2DQ = caseData.getRespondent2DQ();
@@ -400,11 +396,11 @@ public class SetApplicantResponseDeadlineSpec implements CaseTask {
         CaseData caseData = callbackParams.getCaseData();
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
 
-        return coreCaseUserService.userHasCaseRole(
+        return isRespondingForDefendant(caseDataBeforeResponse(callbackParams), caseRole, role -> coreCaseUserService.userHasCaseRole(
             caseData.getCcdCaseReference().toString(),
             userInfo.getUid(),
-            caseRole
-        );
+            role
+        ));
     }
 
     private boolean solicitorRepresentsOnlyOneOfRespondents(CallbackParams callbackParams) {
@@ -412,11 +408,15 @@ public class SetApplicantResponseDeadlineSpec implements CaseTask {
         UserInfo userInfo = userService.getUserInfo(callbackParams.getParams().get(BEARER_TOKEN).toString());
 
         return stateFlowEngine.evaluate(caseData).isFlagSet(TWO_RESPONDENT_REPRESENTATIVES)
-            && coreCaseUserService.userHasCaseRole(
+            && isRespondingForDefendant(caseDataBeforeResponse(callbackParams), RESPONDENTSOLICITORTWO, role -> coreCaseUserService.userHasCaseRole(
             caseData.getCcdCaseReference().toString(),
             userInfo.getUid(),
-            CaseRole.RESPONDENTSOLICITORTWO
-        );
+            role
+        ));
+    }
+
+    private static CaseData caseDataBeforeResponse(CallbackParams callbackParams) {
+        return Optional.ofNullable(callbackParams.getCaseDataBefore()).orElse(callbackParams.getCaseData());
     }
 
     private boolean isAwaitingAnotherDefendantResponse(CaseData caseData) {

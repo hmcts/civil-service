@@ -18,8 +18,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Draft claim operations for the dashboard API. There is no class-level transaction: the
+ * {@link DraftStoreService} methods called here open the transactions they need, and an outer one would
+ * hold a pooled connection while their {@code REQUIRES_NEW} writes waited for another.
+ */
 @Service
-@Transactional
 @Slf4j
 public class DraftClaimService {
 

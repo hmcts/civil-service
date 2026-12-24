@@ -82,6 +82,11 @@ public abstract class CcdDashboardClaimMatcher implements Claim {
         return caseData.getCcdState() == CaseState.CASE_SETTLED;
     }
 
+    @Override
+    public boolean isUnissuedClaimCancelled() {
+        return caseData.getCcdState() == CaseState.UNISSUED_CLAIM_CANCELLED;
+    }
+
     public boolean isClaimProceedInCaseMan() {
         List<CaseState> caseMovedInCaseManStates = List.of(CaseState.AWAITING_APPLICANT_INTENTION,
                                                            CaseState.AWAITING_RESPONDENT_ACKNOWLEDGEMENT,

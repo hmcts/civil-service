@@ -66,6 +66,8 @@ This does not bypass required status checks, stale branch requirements, or code-
 
 It counts PRs older than the configured threshold, writes the stale queue into the workflow summary, optionally posts to Slack, and fails the workflow when the threshold is exceeded.
 
+To keep a Renovate PR out of the stalled queue report while it is waiting, add the `slack-renovate-alert-off` label to that PR. The alert skips labeled PRs before calculating the threshold or composing the Slack message. Remove the label when the PR should be reported again. The label is available in each of the six repositories listed above.
+
 Defaults:
 
 - `max_age_days`: `3`

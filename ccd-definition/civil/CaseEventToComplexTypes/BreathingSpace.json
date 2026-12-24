@@ -1,0 +1,58 @@
+[
+  {
+    "ID": "BreathingSpaceStartInfo",
+    "CaseEventID": "ENTER_BREATHING_SPACE_SPEC",
+    "CaseFieldID": "enterBreathing",
+    "ListElementCode": "reference",
+    "FieldDisplayOrder": 1,
+    "DisplayContext": "OPTIONAL"
+  },
+  {
+    "ID": "BreathingSpaceStartInfo",
+    "CaseEventID": "ENTER_BREATHING_SPACE_SPEC",
+    "CaseFieldID": "enterBreathing",
+    "ListElementCode": "start",
+    "FieldDisplayOrder": 2,
+    "DisplayContext": "OPTIONAL"
+  },
+  {
+    "ID": "BreathingSpaceStartInfo",
+    "CaseEventID": "ENTER_BREATHING_SPACE_SPEC",
+    "CaseFieldID": "enterBreathing",
+    "ListElementCode": "type",
+    "FieldDisplayOrder": 3,
+    "DisplayContext": "MANDATORY"
+  },
+  {
+    "ID": "BreathingSpaceLiftInfo",
+    "CaseEventID": "LIFT_BREATHING_SPACE_SPEC",
+    "CaseFieldID": "liftBreathing",
+    "ListElementCode": "expectedEnd",
+    "FieldDisplayOrder": 1,
+    "DisplayContext": "MANDATORY"
+  },
+  {
+    "ID": "BreathingSpaceLiftInfo",
+    "CaseEventID": "LIFT_BREATHING_SPACE_SPEC",
+    "CaseFieldID": "liftBreathing",
+    "ListElementCode": "reasonToLift",
+    "FieldDisplayOrder": 2,
+    "DisplayContext": "OPTIONAL"
+  },
+  {
+    "ID": "BreathingSpaceLiftInfo",
+    "CaseEventID": "LIFT_BREATHING_SPACE_SPEC_LIP",
+    "CaseFieldID": "liftBreathing",
+    "ListElementCode": "expectedEnd",
+    "FieldDisplayOrder": 1,
+    "DisplayContext": "MANDATORY"
+  },
+  {
+    "ID": "BreathingSpaceLiftInfo",
+    "CaseEventID": "LIFT_BREATHING_SPACE_SPEC_LIP",
+    "CaseFieldID": "liftBreathing",
+    "ListElementCode": "reasonToLift",
+    "FieldDisplayOrder": 2,
+    "DisplayContext": "OPTIONAL"
+  }
+]

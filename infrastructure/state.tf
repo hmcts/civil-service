@@ -13,6 +13,10 @@ terraform {
       source  = "hashicorp/azuread"
       version = "3.10.0"
     }
+    postgresql = {
+      source  = "cyrilgdn/postgresql"
+      version = "~> 1.26"
+    }
   }
 }
 

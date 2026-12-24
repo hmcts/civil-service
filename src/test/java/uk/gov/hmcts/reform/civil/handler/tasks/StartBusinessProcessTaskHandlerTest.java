@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.civil.handler.tasks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import feign.Request;
+import feign.RetryableException;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;
 import org.camunda.bpm.engine.variable.VariableMap;
@@ -31,6 +33,7 @@ import uk.gov.hmcts.reform.civil.service.FeatureToggleService;
 import uk.gov.hmcts.reform.civil.service.flowstate.IStateFlowEngine;
 import uk.gov.hmcts.reform.civil.stateflow.model.State;
 
+import java.net.SocketTimeoutException;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -54,6 +57,8 @@ import uk.gov.hmcts.reform.civil.service.ExternalTaskCompletionService;
 class StartBusinessProcessTaskHandlerTest {
 
     private static final String CASE_ID = "1";
+    private static final String CCD_EVENT_SUBMIT_URL =
+        "http://ccd/caseworkers/1/jurisdictions/CIVIL/case-types/CIVIL/cases/1/events";
     public static final String PROCESS_INSTANCE_ID = "processInstanceId";
     public static final String ERROR_CODE = "ABORT";
 
@@ -186,6 +191,35 @@ class StartBusinessProcessTaskHandlerTest {
             anyLong()
         );
         verify(externalTaskService).handleBpmnError(mockTask, ERROR_CODE);
+    }
+
+    @Test
+    void shouldRetryTask_whenCcdEventSubmitHitsReadTimeoutBecauseHandlerIsRetryGuarded() {
+        BusinessProcess businessProcess = new BusinessProcess().setStatus(BusinessProcessStatus.READY);
+        CaseData caseData = new CaseDataBuilder().atStateClaimDraft().businessProcess(businessProcess).build();
+        CaseDetails caseDetails = CaseDetailsBuilder.builder().data(caseData).build();
+        StartEventResponse startEventResponse = StartEventResponse.builder().caseDetails(caseDetails).build();
+        Request request = Request.create(
+            Request.HttpMethod.POST, CCD_EVENT_SUBMIT_URL, Map.of(), null, null, null);
+
+        when(coreCaseDataService.startUpdate(CASE_ID, START_BUSINESS_PROCESS)).thenReturn(startEventResponse);
+        when(coreCaseDataService.submitUpdate(eq(CASE_ID), any(CaseDataContent.class)))
+            .thenThrow(new RetryableException(
+                -1, "Read timed out", Request.HttpMethod.POST,
+                new SocketTimeoutException("Read timed out"), (Long) null, request));
+        when(mockTask.getTopicName()).thenReturn("test");
+        when(mockTask.getRetries()).thenReturn(null);
+
+        handler.execute(mockTask, externalTaskService);
+
+        verify(externalTaskService).handleFailure(
+            eq(mockTask),
+            anyString(),
+            anyString(),
+            eq(2),
+            anyLong()
+        );
+        verify(externalTaskService, never()).complete(any(), any());
     }
 
     private CaseDataContent content(StartEventResponse startEventResponse, BusinessProcess businessProcess) {
