@@ -34,6 +34,36 @@ Nothing reaches AAT, so no VPN is needed.
 
 Everything under `src/cftlib` runs only under cftlib. It holds configuration, and stand-ins only for what is particular to civil, such as its GOV.UK Notify client.
 
+## What cftlib cannot do: Elasticsearch is never populated
+
+**cftlib runs Elasticsearch but nothing fills it.** CCD syncs Postgres to Elasticsearch with
+logstash, and rse-cft-lib's generated compose has six services with no logstash among them. The
+indices exist and stay empty:
+
+```bash
+curl -s 'http://localhost:9200/_cat/indices?v&h=index,docs.count'
+# civil_cases-000001                0
+# generalapplication_cases-000001   0
+# global_search-000001              0
+```
+
+So anything that **finds** cases by searching finds nothing:
+
+- `CaseReadyBusinessProcessSearchService`, the business process poller
+- the scheduled jobs: hearing fee, evidence upload, judgment buffer, defendant response and the rest
+- the migration framework's case selection
+- anything else extending `ElasticSearchService`, which is around 25 services
+
+**This fails silently.** A scheduled job runs, searches, finds nothing and reports success. It looks
+like a pass. If you are testing anything sweep-shaped, use a preview, not cftlib.
+
+Everything driven by an event, a callback or a direct read by case id works normally, because none
+of it searches: CCD callbacks, Camunda external tasks, `/serviceHearingValues`, the hearing notice
+path. That is why business processes still complete here. The poller is a backstop; the primary
+dispatch emits the Camunda message directly.
+
+In short, **cftlib runs journeys, not sweeps**.
+
 ## Checking the stack
 
 `./gradlew cftlibTest` starts the same stack and runs `src/cftlibTest` against it, in about five minutes:
@@ -123,6 +153,24 @@ yarn playwright test --project civil-service-master-pr-smoke --no-deps
 `CIVIL_DECENTRALISED_ENABLED=true ./gradlew bootWithCCD` keeps CIVIL and GENERALAPPLICATION cases in this service's database, as preview does on the decentralised branch.
 
 ## Troubleshooting
+
+- **An event is refused with "This action cannot currently be performed because it has either
+  already been completed or another action must be completed first":** that is `EventAllowedAspect`,
+  a flow state check, not the business process guard. Usually the claim never issued. Check
+  `claimIssuedPaymentDetails`: on a working run it has `"status": "SUCCESS"`, and if it only has a
+  customer reference the payment never completed. See the LaunchDarkly note below, because the API
+  test harness only sends the payment update when `pba-version-3-ways-to-pay` is on.
+
+- **A step fails with a 401 on `/o/token`:** the user is not provisioned in the IDAM simulator.
+  `CivilCftlibConfig` creates the professional users, the system update user, the PRD admin, the
+  cross access user and the judge. Anyone else has to be added there.
+
+- **Feature flags are not neutral here.** `bootWithCCD` used to run LaunchDarkly offline, which makes
+  every flag fall back to `false`. That is a behavioural choice, not an absence of one, and it
+  diverges from every deployed environment. Flags now come from `src/cftlib/launchdarkly-flags.json`
+  via `launchdarkly.file`, with offline mode off, because the SDK disables every data source in
+  offline mode including the file one. Add a flag to that file when a local journey diverges from a
+  preview because of it.
 
 - **`DB not yet available...` repeats forever:** the shared `cftlib` Postgres volume was created by a different major version. civil uses Postgres 15, as dtsse-ccd-config-generator's e2e does. `RSE_LIB_CLEAN_BOOT=1` recreates the containers and their data.
 - **`/health` returns 405:** one health indicator fails against a library version on cftlib's classpath. `/health/liveness` and `/health/readiness` work.

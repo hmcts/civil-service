@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "Flag values for local rse-cft-lib runs. bootWithCCD sets LAUNCH_DARKLY_OFFLINE_MODE=true,",
+    "so every flag would otherwise fall back to its hardcoded default, which is false.",
+    "",
+    "That is not neutral. The API test harness skips the payment update when",
+    "pba-version-3-ways-to-pay is off, so a claim never issues, stays at PENDING_CASE_ISSUED,",
+    "and EventAllowedAspect then blocks the next event with 'This action cannot currently be",
+    "performed'. See DTSCCI-7333.",
+    "",
+    "Add a flag here when a local journey diverges from a deployed environment because of it."
+  ],
+  "flagValues": {
+    "pba-version-3-ways-to-pay": true
+  }
+}
