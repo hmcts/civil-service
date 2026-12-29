@@ -36,9 +36,17 @@ Everything under `src/cftlib` runs only under cftlib. It holds configuration, an
 
 ## What cftlib cannot do: Elasticsearch is never populated
 
-**cftlib runs Elasticsearch but nothing fills it.** CCD syncs Postgres to Elasticsearch with
-logstash, and rse-cft-lib's generated compose has six services with no logstash among them. The
-indices exist and stay empty:
+**cftlib creates the Elasticsearch indices but never fills them.** The two halves are separate and
+only the first is implemented. rse-cft-lib creates the indices by calling CCD definition-store's
+global search index endpoint (rse-cft-lib PR 2484, merged June 2026), which is why they exist with
+the right names. Populating them is CCD's logstash, and rse-cft-lib's generated compose has six
+services with no logstash among them.
+
+An earlier attempt at Elasticsearch 9 support, rse-cft-lib PR 2325, was closed as superseded by
+2484. If you find that pull request or the Slack thread about it, it was about index setup, not
+about getting case data in.
+
+The indices therefore exist and stay empty:
 
 ```bash
 curl -s 'http://localhost:9200/_cat/indices?v&h=index,docs.count'
