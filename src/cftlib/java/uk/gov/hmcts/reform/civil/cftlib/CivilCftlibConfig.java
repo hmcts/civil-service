@@ -160,6 +160,7 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         deployBusinessProcesses();
         deployWorkAllocation(lib);
         grantHearingRoles(lib);
+        grantJudicialRoles(lib);
     }
 
     /**
@@ -195,6 +196,36 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         lib.configureRoleAssignments(toJson(List.of(Map.of(
             // The IDAM simulator derives each user's id from their email.
             "id", UUID.nameUUIDFromBytes(systemUpdate.getBytes(StandardCharsets.UTF_8)).toString(),
+            "overrideAll", false,
+            "roleAssignments", roles
+        ))));
+    }
+
+    /**
+     * Give the judge an organisational role assignment so judicial decision events are allowed.
+     *
+     * <p>Without this the judge authenticates but CCD answers 404 on the general application's
+     * events endpoint, because the user can see no case. In a deployed environment these come from
+     * reference data through the role assignment service; locally they have to be stated. The
+     * region and jurisdiction match civil-ccd-definition's judgeUser2WithRegionId2, which the API
+     * tests sign in as. See DTSCCI-7333.</p>
+     */
+    private void grantJudicialRoles(CFTLib lib) {
+        List<Map<String, Object>> roles = List.of("judge", "case-allocator", "hearing-viewer").stream()
+            .map(role -> Map.<String, Object>of(
+                "roleType", "ORGANISATION",
+                "roleName", role,
+                "grantType", "STANDARD",
+                "roleCategory", "JUDICIAL",
+                "classification", "PUBLIC",
+                "readOnly", false,
+                "attributes", Map.of("jurisdiction", "CIVIL", "primaryLocation", "214320", "region", "2"),
+                "authorisations", List.of()
+            ))
+            .toList();
+        String judge = "EMP42506@ejudiciary.net";
+        lib.configureRoleAssignments(toJson(List.of(Map.of(
+            "id", UUID.nameUUIDFromBytes(judge.getBytes(StandardCharsets.UTF_8)).toString(),
             "overrideAll", false,
             "roleAssignments", roles
         ))));
