@@ -37,7 +37,7 @@ describe('1V2 same solicitor GA response wording', () => {
       SecurityClassification: 'Public'
     });
     expect(getEventField('useSameSolicitorResponseWording')).to.include({
-      DisplayContext: 'READONLY',
+      DisplayContext: 'MANDATORY',
       PageID: 'GARespondentRespScreen',
       PageDisplayOrder: 1,
       PageFieldDisplayOrder: 3,
@@ -50,7 +50,7 @@ describe('1V2 same solicitor GA response wording', () => {
       SecurityClassification: 'Public'
     });
     expect(getEventField('varyPaymentTermsResponseWording')).to.include({
-      DisplayContext: 'READONLY',
+      DisplayContext: 'MANDATORY',
       PageID: 'GARespondentRespScreen',
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
