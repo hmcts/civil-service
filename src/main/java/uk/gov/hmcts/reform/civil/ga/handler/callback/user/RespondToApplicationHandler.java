@@ -138,8 +138,7 @@ public class RespondToApplicationHandler extends CallbackHandler implements Gene
             log.info("General app does not vary judgement type for caseId: {}", caseData.getCcdCaseReference());
         }
         caseDataBuilder.useSameSolicitorResponseWording(
-            getSameSolicitorFlagFromParent(caseData) == YES
-                && caseData.getParentClaimantIsApplicant() == YES ? YES : NO
+            getSameSolicitorFlagFromParent(caseData) == YES ? YES : NO
         );
         caseDataBuilder.varyPaymentTermsResponseWording(
             caseData.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)
