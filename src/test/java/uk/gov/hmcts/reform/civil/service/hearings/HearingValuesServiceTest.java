@@ -51,6 +51,7 @@ import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAInformOtherParty;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.enums.hearing.PartyType;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
@@ -884,6 +885,69 @@ public class HearingValuesServiceTest {
         }
 
         @Test
+        void shouldSendAnIndividualAlongsideTheOrganisationForEachSolicitor() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of(element(solicitor("res-1", "Respondent", "Solicitor", "res@example.com",
+                                          RESPONDENT_ONE_ORG_ID))));
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            // ExUI's participant attendance page lists individuals only, so an organisation on its
+            // own renders no participants at all.
+            assertThat(values.getParties()).hasSize(4);
+            assertThat(values.getParties()).filteredOn(p -> p.getPartyType() == PartyType.IND)
+                .hasSize(2)
+                .allSatisfy(p -> assertThat(p.getIndividualDetails()).isNotNull());
+            assertThat(values.getParties()).filteredOn(p -> p.getPartyType() == PartyType.ORG)
+                .hasSize(2)
+                .allSatisfy(p -> assertThat(p.getOrganisationDetails()).isNotNull());
+        }
+
+        @Test
+        void shouldCarryTheSolicitorNameAndEmailOntoTheIndividual() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Ada", "Lovelace", "ada@example.com", APPLICANT_ORG_ID), List.of());
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            var individual = values.getParties().stream()
+                .filter(p -> p.getPartyType() == PartyType.IND).findFirst().orElseThrow();
+            assertThat(individual.getPartyName()).isEqualTo("Ada Lovelace");
+            assertThat(individual.getPartyRole()).isEqualTo("APPL");
+            assertThat(individual.getIndividualDetails().getFirstName()).isEqualTo("Ada");
+            assertThat(individual.getIndividualDetails().getLastName()).isEqualTo("Lovelace");
+            assertThat(individual.getIndividualDetails().getHearingChannelEmail())
+                .containsExactly("ada@example.com");
+            // HMC needs a distinct id per party, and the solicitor id is on the organisation.
+            assertThat(individual.getPartyID()).isNotEqualTo("app-1");
+        }
+
+        @Test
+        void shouldSendOnlyTheOrganisation_whenTheSolicitorHasNoName() throws Exception {
+            GASolicitorDetailsGAspec nameless = new GASolicitorDetailsGAspec()
+                .setId("app-1").setForename(null).setSurname(null)
+                .setEmail("app@example.com").setOrganisationIdentifier(APPLICANT_ORG_ID);
+
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(nameless, List.of());
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            // An individual with no name is worse on a hearing request than no individual.
+            assertThat(values.getParties()).hasSize(1);
+            assertThat(values.getParties().get(0).getPartyType()).isEqualTo(PartyType.ORG);
+        }
+
+        @Test
         void shouldFallBackToTheEmail_whenTheSurnameOptionalItselfIsNull() throws Exception {
             // The surname field is a bare Optional behind a no-args constructor, so CCD omitting
             // the property leaves the Optional null rather than empty.
@@ -925,7 +989,7 @@ public class HearingValuesServiceTest {
             assertThat(result.getHmctsInternalCaseName())
                 .isEqualTo("Test Inc v Sir John Doe (Strike out, Extend time)");
             assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe");
-            assertThat(result.getParties()).hasSize(2);
+            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
         }
 
         @Test
@@ -954,13 +1018,20 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(3);
-            assertThat(result.getParties().get(0).getPartyRole()).isEqualTo("APPL");
-            assertThat(result.getParties().get(0).getPartyName()).isEqualTo("Applicant Solicitor");
-            assertThat(result.getParties().get(0).getOrganisationDetails().getCftOrganisationID())
+            // Each solicitor yields an organisation and an individual, so assert by type and role
+            // rather than by position.
+            assertThat(result.getParties()).hasSize(6);
+            var organisations = result.getParties().stream()
+                .filter(party -> party.getPartyType() == PartyType.ORG).toList();
+            assertThat(organisations).hasSize(3);
+            assertThat(organisations.get(0).getPartyRole()).isEqualTo("APPL");
+            assertThat(organisations.get(0).getPartyName()).isEqualTo("Applicant Solicitor");
+            assertThat(organisations.get(0).getOrganisationDetails().getCftOrganisationID())
                 .isEqualTo(APPLICANT_ORG_ID);
-            assertThat(result.getParties().get(1).getPartyRole()).isEqualTo("RESP");
-            assertThat(result.getParties().get(2).getPartyName()).isEqualTo("Respondent Two");
+            assertThat(organisations.get(1).getPartyRole()).isEqualTo("RESP");
+            assertThat(organisations.get(2).getPartyName()).isEqualTo("Respondent Two");
+            assertThat(result.getParties()).filteredOn(party -> party.getPartyType() == PartyType.IND)
+                .hasSize(3);
         }
 
         @Test
@@ -1084,8 +1155,8 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(1);
-            assertThat(result.getParties().get(0).getPartyRole()).isEqualTo("APPL");
+            assertThat(result.getParties()).hasSize(2); // the applicant organisation and individual
+            assertThat(result.getParties()).allSatisfy(p -> assertThat(p.getPartyRole()).isEqualTo("APPL"));
         }
 
         @Test
@@ -1102,7 +1173,7 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(2);
+            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
         }
 
         @Test
@@ -1119,7 +1190,7 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(2);
+            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
         }
 
     }

@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.civil.enums.YesOrNo;
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.IndividualDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.utils.CaseFlagsInitialiser;
 
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_MISSING_FIELDS;
+import static java.util.Collections.emptyList;
 import static uk.gov.hmcts.reform.civil.helpers.CaseTypeIdentifier.isGeneralApplication;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsMapper.getCaseFlags;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsToHearingValueMapper.hasCaseInterpreterRequiredFlag;
@@ -367,7 +369,7 @@ public class HearingValuesService {
     private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData) {
         List<PartyDetailsModel> parties = new ArrayList<>();
         if (caseData.getGeneralAppApplnSolicitor() != null) {
-            parties.add(toGeneralApplicationParty(caseData.getGeneralAppApplnSolicitor(), "APPL"));
+            parties.addAll(toGeneralApplicationParties(caseData.getGeneralAppApplnSolicitor(), "APPL"));
         }
         if (!isWithNoticeOrConsent(caseData)) {
             log.info("General application {} is without notice, respondent solicitors are not sent to HMC",
@@ -379,7 +381,7 @@ public class HearingValuesService {
                 .filter(Objects::nonNull)
                 .map(Element::getValue)
                 .filter(Objects::nonNull)
-                .forEach(solicitor -> parties.add(toGeneralApplicationParty(solicitor, "RESP")));
+                .forEach(solicitor -> parties.addAll(toGeneralApplicationParties(solicitor, "RESP")));
         }
         return parties;
     }
@@ -398,7 +400,27 @@ public class HearingValuesService {
             || YesOrNo.YES.equals(caseData.getGeneralAppConsentOrder());
     }
 
-    private PartyDetailsModel toGeneralApplicationParty(GASolicitorDetailsGAspec solicitor, String partyRole) {
+    /**
+     * Build the hearing parties for one general application solicitor.
+     *
+     * <p>Each solicitor contributes two entries, which is what the main case mapper does and what
+     * ExUI expects. The organisation carries the CFT organisation id that HMC uses to identify the
+     * firm. The individual is the person who attends: ExUI's participant attendance page lists
+     * individuals only, so without one the page renders no participants at all and the hearing
+     * request describes a hearing nobody attends. See DTSCCI-7333.</p>
+     */
+    private List<PartyDetailsModel> toGeneralApplicationParties(GASolicitorDetailsGAspec solicitor,
+                                                                String partyRole) {
+        List<PartyDetailsModel> parties = new ArrayList<>();
+        parties.add(toOrganisationParty(solicitor, partyRole));
+        PartyDetailsModel individual = toIndividualParty(solicitor, partyRole);
+        if (individual != null) {
+            parties.add(individual);
+        }
+        return parties;
+    }
+
+    private PartyDetailsModel toOrganisationParty(GASolicitorDetailsGAspec solicitor, String partyRole) {
         PartyDetailsModel party = new PartyDetailsModel();
         party.setPartyID(solicitor.getId());
         party.setPartyType(PartyType.ORG);
@@ -410,6 +432,50 @@ public class HearingValuesService {
         organisation.setName(generalApplicationPartyName(solicitor));
         party.setOrganisationDetails(organisation);
         return party;
+    }
+
+    /**
+     * The person attending for this solicitor. Returns null when the application carries no name for
+     * them, because an individual with no name is worse on a hearing request than none at all.
+     */
+    private PartyDetailsModel toIndividualParty(GASolicitorDetailsGAspec solicitor, String partyRole) {
+        String forename = solicitor.getForename() != null ? solicitor.getForename().trim() : "";
+        String surname = Objects.requireNonNullElse(solicitor.getSurname(), Optional.<String>empty())
+            .orElse("").trim();
+        if (forename.isEmpty() && surname.isEmpty()) {
+            log.info("General application solicitor {} has no name, no individual party is sent to HMC",
+                     solicitor.getId());
+            return null;
+        }
+
+        IndividualDetailsModel individualDetails = new IndividualDetailsModel();
+        individualDetails.setFirstName(forename);
+        individualDetails.setLastName(surname);
+        individualDetails.setHearingChannelEmail(solicitor.getEmail() == null
+                                                     ? emptyList() : List.of(solicitor.getEmail()));
+        individualDetails.setHearingChannelPhone(emptyList());
+        individualDetails.setRelatedParties(emptyList());
+
+        PartyDetailsModel party = new PartyDetailsModel();
+        // HMC requires a distinct id per party, and the solicitor id is already used by the
+        // organisation entry above.
+        party.setPartyID(individualPartyId(solicitor.getId()));
+        party.setPartyType(PartyType.IND);
+        party.setPartyName((forename + " " + surname).trim());
+        party.setPartyRole(partyRole);
+        party.setIndividualDetails(individualDetails);
+        return party;
+    }
+
+    /**
+     * HMC party ids are capped at 40 characters, so derive rather than append.
+     */
+    private String individualPartyId(String solicitorId) {
+        if (solicitorId == null) {
+            return null;
+        }
+        String derived = "IND-" + solicitorId;
+        return derived.length() <= 40 ? derived : derived.substring(0, 40);
     }
 
     private String generalApplicationPartyName(GASolicitorDetailsGAspec solicitor) {
