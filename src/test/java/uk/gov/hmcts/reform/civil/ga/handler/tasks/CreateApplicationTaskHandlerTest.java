@@ -690,11 +690,12 @@ public class CreateApplicationTaskHandlerTest {
         }
 
         @Test
-        void shouldTriggerCCDEventWhenAdditionalFieldAdded() {
+        void shouldCopySameSolicitorWordingFlagWhenCreatingApplication() {
             GeneralApplication generalApplication = getGeneralApplication();
 
             GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
                 .generalApplications(getGeneralApplications(generalApplication))
+                .respondent2SameLegalRepresentative(YES)
                 .build();
 
             VariableMap variables = Variables.createVariables();
@@ -730,6 +731,7 @@ public class CreateApplicationTaskHandlerTest {
             );
             map.put("parentCaseReference", CASE_ID);
             map.put("applicationTypes", GA_CASE_TYPES);
+            map.put("useSameSolicitorResponseWording", YES);
             when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
 
             when(coreCaseDataService.submitUpdate(any(), any())).thenReturn(caseData);
@@ -909,6 +911,9 @@ public class CreateApplicationTaskHandlerTest {
             "isDocumentVisible", generalApplication.getIsDocumentVisibleGA());
         map.put("parentCaseReference", CASE_ID);
         map.put("applicationTypes", GA_CASE_TYPES);
+        if (YES.equals(respondent2SameLegalRepresentative)) {
+            map.put("useSameSolicitorResponseWording", YES);
+        }
         when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
 
         createApplicationTaskHandler.execute(mockTask, externalTaskService);
