@@ -60,7 +60,9 @@ ENVIRONMENT=preview
 URL=http://localhost:3000
 CIVIL_SERVICE_URL=http://localhost:4000
 CCD_DATA_STORE_URL=http://localhost:4452
-# The tests sign in with IDAM's /loginUser, which cftlib's runtime answers from the IDAM simulator.
+# The Playwright tests sign in with IDAM's /loginUser, which cftlib's runtime answers from the
+# IDAM simulator on 8489. The API tests use OAuth2 /o/token instead, which 8489 does not serve:
+# for those set IDAM_API_URL=http://localhost:5062. See the note below.
 IDAM_API_URL=http://localhost:8489
 IDAM_WEB_URL=http://localhost:5062
 IDAM_TEST_SUPPORT_API_URL=http://localhost:5062
@@ -71,6 +73,10 @@ DM_STORE_URL=http://localhost:8489/dm-store
 WIREMOCK_URL=http://localhost:8765
 DEFAULT_PASSWORD=password
 SYSTEM_USER_PASSWORD=password
+# Required, or the harness exits immediately with
+# "CCD_API_GATEWAY_IDAM_CLIENT_SECRET is not configured". The IDAM simulator does not
+# validate it, so any value works.
+CCD_API_GATEWAY_IDAM_CLIENT_SECRET=ccd_gateway_secret
 PLAYWRIGHT_TEST_SPEED=fast
 PLAYWRIGHT_WORKERS=1
 PLAYWRIGHT_RETRIES=0
@@ -81,6 +87,30 @@ PLAYWRIGHT_RUN_EXUI_USER_DATA_SETUP=false
 PLAYWRIGHT_RUN_CUI_USER_SETUP=false
 PLAYWRIGHT_RUN_CUI_USER_DATA_SETUP=false
 ```
+
+### Running the API tests against it
+
+The `e2e/tests/api_tests` suites authenticate with OAuth2 rather than `/loginUser`, so they need one
+change to the block above:
+
+```properties
+IDAM_API_URL=http://localhost:5062
+```
+
+Port 8489 serves `/loginUser` and `/details` but returns 404 for `/o/token`, which is what the API
+steps call. With 8489 the run retries five times and then fails with
+`Expected status: 200, actual status: 404 ... /o/token`. Port 5062 answers it.
+
+Then, from civil-ccd-definition:
+
+```bash
+set -a; source .env.tests.local; set +a
+npx codeceptjs run e2e/tests/api_tests/<suite>_test.js \
+  --override '{"plugins":{"allure":{"enabled":false}}}' --verbose
+```
+
+The `--override` is needed because the `yarn test:api-*` scripts pass `--plugins allure`, and
+`allure-codeceptjs` is not installed.
 
 Then run the civil-service smoke tests, which take about 35 seconds:
 
