@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_ADD_PAYMENT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeDecisionOption.REQUEST_MORE_INFO;
@@ -240,6 +241,39 @@ public class JudicialDecisionNotificationUtil {
             && caseData.getApplicationIsCloaked().equals(NO))
             || (caseData.getGeneralAppInformOtherParty() != null
                 && YES.equals(caseData.getGeneralAppInformOtherParty().getIsWithNotice()));
+    }
+
+    /**
+     * Whether the respondent must not be told the application exists.
+     *
+     * <p>A without notice application is secret from the respondent until something uncloaks it.
+     * There are three ways that happens and all three must be honoured, or a party is either told
+     * about an application they should not know about, or not told about one they should:</p>
+     *
+     * <ul>
+     *   <li>the judge uncloaks it, which {@link #isWithNotice} reads from
+     *       {@code applicationIsUncloakedOnce} and {@code applicationIsCloaked}</li>
+     *   <li>the judge directs it be served and the applicant owes the balance fee, which is the
+     *       {@code APPLICATION_ADD_PAYMENT} state. The respondent is notified at this point, with
+     *       the uncloak template</li>
+     *   <li>that balance fee has been paid, leaving {@code additionalPaymentDetails} populated</li>
+     * </ul>
+     *
+     * <p>See DTSCCI-7412. Before that, the respondent was emailed about cloaked applications,
+     * including the notice of hearing, while being unable to open the application itself.</p>
+     */
+    public static boolean isCloakedFromRespondent(GeneralApplicationCaseData caseData) {
+        // An absent declaration is not a without notice application. Consent and agreed
+        // applications never answer the question, and applicantOnly requires the field to be
+        // present for the same reason, so absence must not be read as secrecy.
+        boolean declaredWithoutNotice = caseData.getGeneralAppInformOtherParty() != null
+            && caseData.getGeneralAppInformOtherParty().getIsWithNotice() == NO;
+
+        return declaredWithoutNotice
+            && !isWithNotice(caseData)
+            && caseData.getCcdState() != APPLICATION_ADD_PAYMENT
+            && (caseData.getGeneralAppPBADetails() == null
+                || caseData.getGeneralAppPBADetails().getAdditionalPaymentDetails() == null);
     }
 
     public static boolean isNonUrgent(GeneralApplicationCaseData  caseData) {

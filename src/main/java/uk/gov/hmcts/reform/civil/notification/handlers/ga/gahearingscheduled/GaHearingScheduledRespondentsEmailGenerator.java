@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.civil.notification.handlers.ga.GaEmailDTOGenerator;
 import uk.gov.hmcts.reform.civil.notification.handlers.ga.GaNotificationContext;
 import uk.gov.hmcts.reform.civil.notify.NotificationsProperties;
 
+import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isCloakedFromRespondent;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +47,13 @@ public class GaHearingScheduledRespondentsEmailGenerator extends GaEmailDTOGener
         GeneralApplicationCaseData caseData = context.gaCaseData();
         List<Element<GASolicitorDetailsGAspec>> respondents = caseData.getGeneralAppRespondentSolicitors();
 
+        if (isCloakedFromRespondent(caseData)) {
+            // The application is without notice and nothing has uncloaked it, so the respondent
+            // must not be told it exists. DTSCCI-7412.
+            log.info("Not notifying the respondent of the hearing, the application is without "
+                     + "notice and not uncloaked, for Case ID: {}", context.getCcdCaseReference());
+            return false;
+        }
         if (respondents != null && !respondents.isEmpty()) {
             return true;
         }

@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
 
 import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.model.genapplication.GAInformOtherParty;
+import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
 import uk.gov.hmcts.reform.civil.ga.service.HearingScheduledNotificationService;
 import uk.gov.hmcts.reform.civil.model.GeneralAppParentCaseLink;
@@ -129,5 +132,32 @@ class GaHearingScheduledRespondentsEmailGeneratorTest {
         assertThat(email.getParameters()).containsEntry("key", "value")
             .doesNotContainKey("mutatedAfterwards");
         verify(service).addPropertiesByType(gaCaseData, context.mainCaseData(), "respondent");
+    }
+
+    /**
+     * The hearing notice told the respondent about applications they cannot even open, because this
+     * generator only asked whether a respondent solicitor existed. See DTSCCI-7412.
+     */
+    @Test
+    void shouldNotNotifyTheRespondentWhileTheApplicationIsWithoutNoticeAndCloaked() {
+        when(gaCaseData.getGeneralAppInformOtherParty())
+            .thenReturn(new GAInformOtherParty().setIsWithNotice(NO));
+        when(gaCaseData.getCcdState()).thenReturn(CaseState.LISTING_FOR_A_HEARING);
+        when(gaCaseData.getGeneralAppRespondentSolicitors()).thenReturn(List.of(
+            element(new GASolicitorDetailsGAspec().setEmail("respondent@example.com"))));
+
+        assertThat(generator.getShouldNotify(context)).isFalse();
+    }
+
+    @Test
+    void shouldNotifyTheRespondentOnceTheJudgeHasUncloakedTheApplication() {
+        when(gaCaseData.getGeneralAppInformOtherParty())
+            .thenReturn(new GAInformOtherParty().setIsWithNotice(NO));
+        when(gaCaseData.getApplicationIsCloaked()).thenReturn(NO);
+        when(gaCaseData.getCcdState()).thenReturn(CaseState.LISTING_FOR_A_HEARING);
+        when(gaCaseData.getGeneralAppRespondentSolicitors()).thenReturn(List.of(
+            element(new GASolicitorDetailsGAspec().setEmail("respondent@example.com"))));
+
+        assertThat(generator.getShouldNotify(context)).isTrue();
     }
 }

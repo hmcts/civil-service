@@ -21,6 +21,7 @@ import java.util.Objects;
 
 import static uk.gov.hmcts.reform.civil.enums.CaseState.APPLICATION_ADD_PAYMENT;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
+import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isCloakedFromRespondent;
 import static uk.gov.hmcts.reform.civil.ga.enums.dq.GAJudgeRequestMoreInfoOption.SEND_APP_TO_OTHER_PARTY;
 import static uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.notification.NotificationDataGA.CASE_REFERENCE;
 import static uk.gov.hmcts.reform.civil.ga.handler.callback.camunda.notification.NotificationDataGA.CASE_TITLE;
@@ -66,6 +67,12 @@ public class GaJudicialDecisionEmailHelper {
         if (notificationCriterion(data) == REQUEST_FOR_INFORMATION
             && data.getCcdState() != APPLICATION_ADD_PAYMENT && applicantOnly(data)) {
             return applicant;
+        }
+        // Until this, every criterion except REQUEST_FOR_INFORMATION notified the respondent even
+        // on a cloaked application. DTSCCI-7412.
+        if (!applicant && notificationCriterion(data) != REQUEST_FOR_INFORMATION
+            && isCloakedFromRespondent(data)) {
+            return false;
         }
         return applicant || areRespondentSolicitorsPresent(data);
     }
