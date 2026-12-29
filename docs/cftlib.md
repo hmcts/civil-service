@@ -34,19 +34,28 @@ Nothing reaches AAT, so no VPN is needed.
 
 Everything under `src/cftlib` runs only under cftlib. It holds configuration, and stand-ins only for what is particular to civil, such as its GOV.UK Notify client.
 
-## What cftlib cannot do: Elasticsearch is never populated
+## Elasticsearch: empty on the version we pin
 
-**cftlib creates the Elasticsearch indices but never fills them.** The two halves are separate and
-only the first is implemented. rse-cft-lib creates the indices by calling CCD definition-store's
-global search index endpoint (rse-cft-lib PR 2484, merged June 2026), which is why they exist with
-the right names. Populating them is CCD's logstash, and rse-cft-lib's generated compose has six
-services with no logstash among them.
+**On the version we pin, Elasticsearch runs but nothing fills it. Upgrading fixes it.** Two details
+matter, because the upstream README describes a newer setup than ours.
 
-An earlier attempt at Elasticsearch 9 support, rse-cft-lib PR 2325, was closed as superseded by
-2484. If you find that pull request or the Slack thread about it, it was about index setup, not
-about getting case data in.
+We pin rse-cft-lib `0.19.2639` in `build.gradle`, which runs the docker mode: a real
+`docker.elastic.co/elasticsearch/elasticsearch:9.2.4` container. rse-cft-lib creates the indices by
+calling CCD definition-store's global search endpoint (PR 2484), which is why they exist with the
+right names, but populating them is CCD's logstash and the generated compose has no logstash in it.
+So every search returns nothing.
 
-The indices therefore exist and stay empty:
+Newer rse-cft-lib replaces that container with a **stub that answers CCD's searches from Postgres
+directly** (PR 2767, "Run cftlib without docker", October 2026). With no index to fill there is no
+indexing lag and search simply works. Our pinned version does not have it: the plugin exposes no
+no-docker flag. **If local Elasticsearch search matters to you, upgrade the plugin rather than
+looking for a logstash to switch on.** There is not one.
+
+Read the upstream README with that split in mind. Its "elasticsearch stub" section describes the
+newer mode, not what you get here, and an earlier Elasticsearch 9 attempt (PR 2325) was closed as
+superseded, so neither is evidence that search works on our pin.
+
+Until the upgrade, the indices exist and stay empty:
 
 ```bash
 curl -s 'http://localhost:9200/_cat/indices?v&h=index,docs.count'
