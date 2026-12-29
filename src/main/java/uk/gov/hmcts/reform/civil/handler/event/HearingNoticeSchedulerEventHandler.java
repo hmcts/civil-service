@@ -11,9 +11,11 @@ import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeApplication;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
 import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeMessageVars;
+import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
 import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
@@ -56,6 +58,7 @@ public class HearingNoticeSchedulerEventHandler {
     private final ObjectMapper mapper;
     private final CoreCaseDataService coreCaseDataService;
     private final GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
+    private final CaseDetailsConverter caseDetailsConverter;
     private final PaymentsConfiguration paymentsConfiguration;
     /** The only states HEARING_SCHEDULED_GA accepts, per the GENERALAPPLICATION case definition. */
     static final List<String> GA_HEARING_NOTICE_STATES =
@@ -105,7 +108,7 @@ public class HearingNoticeSchedulerEventHandler {
         // does not hold for a supplied response, so both are skipped. Deduping is meaningless for a
         // deliberate one-off run anyway.
         processGeneralApplicationHearing(
-            hearingId, hearing, caseReference, caseDetails.getState(), new PartiesNotifiedServiceData(), false);
+            hearingId, hearing, caseReference, caseDetails, new PartiesNotifiedServiceData(), false);
     }
 
     private void processHearing(String hearingId) {
@@ -176,7 +179,7 @@ public class HearingNoticeSchedulerEventHandler {
         // events the GENERALAPPLICATION case type does not have. See DTSCCI-7333.
         if (GENERALAPPLICATION_CASE_TYPE.equals(caseDetails.getCaseTypeId())) {
             processGeneralApplicationHearing(
-                hearingId, hearing, caseReference, caseDetails.getState(), notifiedServiceData);
+                hearingId, hearing, caseReference, caseDetails, notifiedServiceData);
             return;
         }
 
@@ -205,18 +208,19 @@ public class HearingNoticeSchedulerEventHandler {
     private void processGeneralApplicationHearing(String hearingId,
                                                   HearingGetResponse hearing,
                                                   String caseReference,
-                                                  String caseState,
+                                                  CaseDetails caseDetails,
                                                   PartiesNotifiedServiceData notifiedServiceData) {
         processGeneralApplicationHearing(
-            hearingId, hearing, caseReference, caseState, notifiedServiceData, true);
+            hearingId, hearing, caseReference, caseDetails, notifiedServiceData, true);
     }
 
     private void processGeneralApplicationHearing(String hearingId,
                                                   HearingGetResponse hearing,
                                                   String caseReference,
-                                                  String caseState,
+                                                  CaseDetails caseDetails,
                                                   PartiesNotifiedServiceData notifiedServiceData,
                                                   boolean acknowledgeToHmc) {
+        String caseState = caseDetails.getState();
         // HEARING_SCHEDULED_GA only fires from LISTING_FOR_A_HEARING or ORDER_MADE. Raising it from
         // any other state is rejected by CCD, and because a rejection leaves parties notified unsent
         // HMC would resend the same hearing indefinitely. Acknowledge instead, as the main case path
@@ -237,12 +241,19 @@ public class HearingNoticeSchedulerEventHandler {
                 getSystemUpdateUser().getUserToken(),
                 paymentsConfiguration.getSiteId());
 
+            // The notice template also reads the application part, which a Listing Officer types in
+            // on the manual route. Nobody opens that form when List Assist lists the hearing, so it
+            // is derived from the application itself. See DTSCCI-7333.
+            GAHearingNoticeApplication application = gaHearingNoticeDetailMapper
+                .mapToHearingNoticeApplication(caseDetailsConverter.toGeneralApplicationCaseData(caseDetails));
+
             log.info("Raising {} for general application {} from hearing {}.",
                      HEARING_SCHEDULED_GA, caseReference, hearingId);
             coreCaseDataService.triggerGeneralApplicationEvent(
                 Long.parseLong(caseReference),
                 HEARING_SCHEDULED_GA,
-                Map.of("gaHearingNoticeDetail", detail));
+                Map.of("gaHearingNoticeDetail", detail,
+                       "gaHearingNoticeApplication", application));
         } catch (Exception e) {
             // Leave parties notified untouched so HMC resends and the next poll can retry, rather
             // than acknowledging a hearing whose notice was never produced.

@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
 import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
+import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
 import uk.gov.hmcts.reform.civil.service.UserService;
 import uk.gov.hmcts.reform.civil.service.camunda.CamundaRuntimeClient;
@@ -82,6 +83,9 @@ class HearingNoticeSchedulerEventHandlerIT {
 
     @MockitoBean
     private PaymentsConfiguration paymentsConfiguration;
+
+    @MockitoBean
+    private CaseDetailsConverter caseDetailsConverter;
 
     @BeforeEach
     void setUp() {

@@ -5,8 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.civil.enums.dq.GAHearingDuration;
 import uk.gov.hmcts.reform.civil.ga.enums.GAJudicialHearingType;
+import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.model.common.DynamicList;
 import uk.gov.hmcts.reform.civil.model.common.DynamicListElement;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeApplication;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GeneralApplicationPbaDetails;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
 import uk.gov.hmcts.reform.civil.service.referencedata.LocationReferenceDataService;
 import uk.gov.hmcts.reform.civil.referencedata.model.LocationRefData;
@@ -16,6 +19,7 @@ import uk.gov.hmcts.reform.hmc.model.hearing.HearingDaySchedule;
 import uk.gov.hmcts.reform.hmc.model.hearing.HearingSubChannel;
 import uk.gov.hmcts.reform.hmc.model.hearing.HearingGetResponse;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -70,6 +74,40 @@ public class GaHearingNoticeDetailMapper {
         detail.setChannel(resolveChannel(startDay));
         applyDuration(detail, totalDurationMinutes(hearing));
         return detail;
+    }
+
+    /**
+     * Build the application part of the hearing notice from the general application itself.
+     *
+     * <p>On the manual route a Listing Officer types this into the Schedule hearing form. When
+     * List Assist lists the hearing nobody opens that form, so the object is null and document
+     * generation fails on it. Only <code>hearingNoticeApplicationDate</code> actually reaches the
+     * document, rendered as the application date; the type and detail fields are captured by the
+     * form but read by nothing.</p>
+     *
+     * <p>The date follows the same precedence {@code GeneralApplicationDraftGenerator} already uses
+     * for the application date on the draft document, so the hearing notice and the draft agree:
+     * the payment date if there is one, otherwise the date the application was submitted.</p>
+     */
+    public GAHearingNoticeApplication mapToHearingNoticeApplication(GeneralApplicationCaseData caseData) {
+        GAHearingNoticeApplication application = new GAHearingNoticeApplication();
+        application.setHearingNoticeApplicationDate(applicationDate(caseData));
+        return application;
+    }
+
+    private LocalDate applicationDate(GeneralApplicationCaseData caseData) {
+        GeneralApplicationPbaDetails pbaDetails = caseData.getGeneralAppPBADetails();
+        if (pbaDetails != null && pbaDetails.getPaymentSuccessfulDate() != null) {
+            return pbaDetails.getPaymentSuccessfulDate().toLocalDate();
+        }
+        if (caseData.getGeneralAppSubmittedDateGAspec() != null) {
+            return caseData.getGeneralAppSubmittedDateGAspec().toLocalDate();
+        }
+        // The notice renders this date, so producing one without it would give a blank field on a
+        // document sent to the parties.
+        throw new IllegalStateException(
+            "General application has neither a payment date nor a submitted date, "
+                + "cannot date the hearing notice");
     }
 
     /**

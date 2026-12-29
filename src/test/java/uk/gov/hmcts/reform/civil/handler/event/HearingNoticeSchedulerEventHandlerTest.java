@@ -17,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.Captor;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.slf4j.LoggerFactory;
@@ -26,8 +28,10 @@ import uk.gov.hmcts.reform.civil.config.PaymentsConfiguration;
 import uk.gov.hmcts.reform.civil.config.SystemUpdateUserConfiguration;
 import uk.gov.hmcts.reform.civil.enums.CaseState;
 import uk.gov.hmcts.reform.civil.event.HearingNoticeSchedulerTaskEvent;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeApplication;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
 import uk.gov.hmcts.reform.civil.ga.service.hearings.GaHearingNoticeDetailMapper;
+import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeMessageVars;
 import uk.gov.hmcts.reform.civil.handler.tasks.variables.HearingNoticeSchedulerVars;
 import uk.gov.hmcts.reform.civil.service.CoreCaseDataService;
@@ -101,7 +105,13 @@ class HearingNoticeSchedulerEventHandlerTest {
     private GaHearingNoticeDetailMapper gaHearingNoticeDetailMapper;
 
     @Mock
+    private CaseDetailsConverter caseDetailsConverter;
+
+    @Mock
     private PaymentsConfiguration paymentsConfiguration;
+
+    @Captor
+    private ArgumentCaptor<Map<String, Object>> mapCaptor;
 
     @InjectMocks
     private HearingNoticeSchedulerEventHandler handler;
@@ -717,11 +727,18 @@ class HearingNoticeSchedulerEventHandlerTest {
         GAHearingNoticeDetail detail = new GAHearingNoticeDetail();
         when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
             .thenReturn(detail);
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeApplication(any()))
+            .thenReturn(new GAHearingNoticeApplication());
 
         handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
 
+        // The notice needs both halves: the hearing logistics from HMC, and the application part
+        // derived from the application itself because nobody fills the Schedule hearing form.
         verify(coreCaseDataService).triggerGeneralApplicationEvent(
-            Long.parseLong(CASE_ID), HEARING_SCHEDULED_GA, Map.of("gaHearingNoticeDetail", detail));
+            eq(Long.parseLong(CASE_ID)), eq(HEARING_SCHEDULED_GA), mapCaptor.capture());
+        assertThat(mapCaptor.getValue())
+            .containsEntry("gaHearingNoticeDetail", detail)
+            .containsKey("gaHearingNoticeApplication");
         // The main case notice workflow raises events GENERALAPPLICATION does not have.
         verify(camundaRuntimeClient, times(0)).correlateStartMessage(eq(MESSAGE_ID), any(), any());
     }
@@ -738,6 +755,8 @@ class HearingNoticeSchedulerEventHandlerTest {
         when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
         when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
             .thenReturn(new GAHearingNoticeDetail());
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeApplication(any()))
+            .thenReturn(new GAHearingNoticeApplication());
 
         handler.handle(new HearingNoticeSchedulerTaskEvent(HEARING_ID));
 
@@ -797,6 +816,8 @@ class HearingNoticeSchedulerEventHandlerTest {
         when(paymentsConfiguration.getSiteId()).thenReturn(SERVICE_ID);
         when(gaHearingNoticeDetailMapper.mapToHearingNoticeDetail(any(), anyString(), anyString()))
             .thenReturn(new GAHearingNoticeDetail());
+        when(gaHearingNoticeDetailMapper.mapToHearingNoticeApplication(any()))
+            .thenReturn(new GAHearingNoticeApplication());
 
         handler.processSuppliedHearing(HEARING_ID, createHearing(ListAssistCaseStatus.LISTED));
 

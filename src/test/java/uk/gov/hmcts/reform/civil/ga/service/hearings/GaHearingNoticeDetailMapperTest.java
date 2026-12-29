@@ -9,6 +9,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.civil.enums.dq.GAHearingDuration;
 import uk.gov.hmcts.reform.civil.ga.enums.GAJudicialHearingType;
+import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeApplication;
+import uk.gov.hmcts.reform.civil.ga.model.genapplication.GeneralApplicationPbaDetails;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GAHearingNoticeDetail;
 import uk.gov.hmcts.reform.civil.referencedata.model.LocationRefData;
 import uk.gov.hmcts.reform.civil.service.referencedata.LocationReferenceDataService;
@@ -224,5 +227,49 @@ class GaHearingNoticeDetailMapperTest {
             hearing(null, 30, List.of(attendee(HearingSubChannel.INTER))), TOKEN, SERVICE_ID))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("no listed start day");
+    }
+
+    @Test
+    void shouldDateTheNoticeFromThePaymentDate_whenThereIsOne() {
+        GeneralApplicationCaseData caseData = new GeneralApplicationCaseData();
+        caseData.setGeneralAppPBADetails(new GeneralApplicationPbaDetails()
+                                             .setPaymentSuccessfulDate(LocalDateTime.of(2026, 11, 3, 14, 0)));
+        caseData.setGeneralAppSubmittedDateGAspec(LocalDateTime.of(2026, 10, 1, 9, 0));
+
+        GAHearingNoticeApplication application = mapper.mapToHearingNoticeApplication(caseData);
+
+        // Same precedence GeneralApplicationDraftGenerator uses, so the notice and the draft agree.
+        assertThat(application.getHearingNoticeApplicationDate()).isEqualTo(LocalDate.of(2026, 11, 3));
+    }
+
+    @Test
+    void shouldFallBackToTheSubmittedDate_whenThereIsNoPaymentDate() {
+        GeneralApplicationCaseData caseData = new GeneralApplicationCaseData();
+        caseData.setGeneralAppSubmittedDateGAspec(LocalDateTime.of(2026, 10, 1, 9, 0));
+
+        GAHearingNoticeApplication application = mapper.mapToHearingNoticeApplication(caseData);
+
+        assertThat(application.getHearingNoticeApplicationDate()).isEqualTo(LocalDate.of(2026, 10, 1));
+    }
+
+    @Test
+    void shouldFallBackToTheSubmittedDate_whenThePbaDetailsHaveNoPaymentDate() {
+        GeneralApplicationCaseData caseData = new GeneralApplicationCaseData();
+        caseData.setGeneralAppPBADetails(new GeneralApplicationPbaDetails());
+        caseData.setGeneralAppSubmittedDateGAspec(LocalDateTime.of(2026, 10, 1, 9, 0));
+
+        GAHearingNoticeApplication application = mapper.mapToHearingNoticeApplication(caseData);
+
+        assertThat(application.getHearingNoticeApplicationDate()).isEqualTo(LocalDate.of(2026, 10, 1));
+    }
+
+    @Test
+    void shouldFailWhenTheApplicationHasNeitherDate() {
+        GeneralApplicationCaseData caseData = new GeneralApplicationCaseData();
+
+        // The notice renders this date, so a notice without it would reach the parties blank.
+        assertThatThrownBy(() -> mapper.mapToHearingNoticeApplication(caseData))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("cannot date the hearing notice");
     }
 }
