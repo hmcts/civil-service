@@ -293,6 +293,9 @@ public class CreateApplicationTaskHandler extends BaseExternalTaskHandler {
         if (YES.equals(useSameSolicitorResponseWording)) {
             map.put("useSameSolicitorResponseWording", YES);
         }
+        if (generalApplication.getGeneralAppType().getTypes().contains(GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT)) {
+            map.put("varyPaymentTermsResponseWording", YES);
+        }
         List<Element<CaseDocument>> addlDoc =
             DocUploadUtils.prepareDocuments(
                 generalApplication.getGeneralAppEvidenceDocument(),

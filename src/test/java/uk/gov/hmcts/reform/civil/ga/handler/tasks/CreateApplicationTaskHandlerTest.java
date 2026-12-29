@@ -78,6 +78,7 @@ import static uk.gov.hmcts.reform.civil.enums.BusinessProcessStatus.STARTED;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
 import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.SUMMARY_JUDGEMENT;
+import static uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes.VARY_PAYMENT_TERMS_OF_JUDGMENT;
 import static uk.gov.hmcts.reform.civil.handler.tasks.BaseExternalTaskHandler.FLOW_FLAGS;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.element;
 import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
@@ -692,6 +693,7 @@ public class CreateApplicationTaskHandlerTest {
         @Test
         void shouldCopySameSolicitorWordingFlagWhenCreatingApplication() {
             GeneralApplication generalApplication = getGeneralApplication();
+            generalApplication.setGeneralAppType(new GAApplicationType().setTypes(singletonList(VARY_PAYMENT_TERMS_OF_JUDGMENT)));
 
             GeneralApplicationCaseData caseData = new GeneralApplicationCaseDataBuilder().atStateClaimDraft()
                 .generalApplications(getGeneralApplications(generalApplication))
@@ -730,8 +732,9 @@ public class CreateApplicationTaskHandlerTest {
                     .getIsDocumentVisibleGA()
             );
             map.put("parentCaseReference", CASE_ID);
-            map.put("applicationTypes", GA_CASE_TYPES);
+            map.put("applicationTypes", VARY_PAYMENT_TERMS_OF_JUDGMENT.getDisplayedValue());
             map.put("useSameSolicitorResponseWording", YES);
+            map.put("varyPaymentTermsResponseWording", YES);
             when(coreCaseDataService.createGeneralAppCase(anyMap())).thenReturn(caseData);
 
             when(coreCaseDataService.submitUpdate(any(), any())).thenReturn(caseData);
