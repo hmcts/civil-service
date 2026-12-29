@@ -210,7 +210,8 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
      * region and jurisdiction match civil-ccd-definition's judgeUser2WithRegionId2, which the API
      * tests sign in as. See DTSCCI-7333.</p>
      */
-    private void grantJudicialRoles(CFTLib lib) {
+    // Package private so CivilCftlibConfigTest can assert the role names and attributes.
+    void grantJudicialRoles(CFTLib lib) {
         List<Map<String, Object>> roles = List.of("judge", "case-allocator", "hearing-viewer").stream()
             .map(role -> Map.<String, Object>of(
                 "roleType", "ORGANISATION",
