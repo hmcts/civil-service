@@ -990,7 +990,8 @@ class JudicialApplicantNotificationServiceTest {
         }
 
         @Test
-        void notificationShouldSendForDismissal_when_withoutConsentOrder() {
+        // Still cloaked, so the dismissal is not notified to the respondent. See DTSCCI-7412.
+        void notificationShouldSendDismissalToApplicantOnly_when_stillCloaked() {
             GeneralApplicationCaseData caseData = caseDataForJudgeDismissal(NO, NO, YES);
 
             when(solicitorEmailValidation.validateSolicitorEmail(any(), any()))
@@ -1002,7 +1003,7 @@ class JudicialApplicantNotificationServiceTest {
             judicialNotificationService
                 .sendNotification(caseData, RESPONDENT);
 
-            verify(notificationService, times(3)).sendMail(
+            verify(notificationService, times(1)).sendMail(
                 DUMMY_EMAIL,
                 "general-application-apps-judicial-notification-template-id",
                 notificationPropertiesToStrikeOut(),
@@ -1091,7 +1092,11 @@ class JudicialApplicantNotificationServiceTest {
         }
 
         @Test
-        void notificationShouldSendSendTo_applicantAndRespondent_ifApplicationApproveOrEditFor_withoutConsentOrder() {
+        // The application is still cloaked after the judicial decision: isWithNotice NO and
+        // applicationIsCloaked YES, which JudicialDecisionHandler recomputes at decision time. A
+        // respondent who cannot see the application is not told the judge has ruled on it, so only
+        // the applicant is notified. This previously sent to both. See DTSCCI-7412.
+        void notificationShouldSendToApplicantOnly_ifApplicationApproveOrEditAndStillCloaked() {
             GeneralApplicationCaseData caseData = caseDataWithSolicitorDataOnlyForApplicationUncloakedJudgeApproveOrEdit(NO, NO, YES);
 
             when(solicitorEmailValidation.validateSolicitorEmail(any(), any())).thenReturn(caseData);
@@ -1099,7 +1104,7 @@ class JudicialApplicantNotificationServiceTest {
             judicialNotificationService.sendNotification(caseData, APPLICANT);
             judicialNotificationService.sendNotification(caseData, RESPONDENT);
 
-            verify(notificationService, times(3)).sendMail(
+            verify(notificationService, times(1)).sendMail(
                 DUMMY_EMAIL,
                 "general-application-apps-judicial-notification-template-id",
                 notificationPropertiesToStayTheClaim(),
@@ -1466,7 +1471,10 @@ class JudicialApplicantNotificationServiceTest {
         }
 
         @Test
-        void notificationShouldSend_ApplicantAndRespondent_When_ApplicationIsDismissed_withOutConsentOrder() {
+        // Still cloaked after the decision, so the respondent is not told the application was
+        // dismissed. Matches notificationShouldSend_IfWithoutNotice_ApplicationContinuesToBeCloaked
+        // below, which already expects the applicant only. See DTSCCI-7412.
+        void notificationShouldSendToApplicantOnly_When_ApplicationIsDismissed_andStillCloaked() {
 
             GeneralApplicationCaseData caseData = caseDataForCaseDismissedByJudgeRespondentsAreInList(NO, NO, YES)
                 .copy()
@@ -1478,7 +1486,7 @@ class JudicialApplicantNotificationServiceTest {
             judicialNotificationService.sendNotification(caseData, APPLICANT);
             judicialNotificationService.sendNotification(caseData, RESPONDENT);
 
-            verify(notificationService, times(3)).sendMail(
+            verify(notificationService, times(1)).sendMail(
                 DUMMY_EMAIL,
                 "general-application-apps-judicial-notification-template-id",
                 notificationPropertiesSummeryJudgementConcurrent(),
