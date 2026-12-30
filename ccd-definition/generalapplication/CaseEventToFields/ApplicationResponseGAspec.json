@@ -18,7 +18,7 @@
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 6,
+    "PageFieldDisplayOrder": 1,
     "PageColumnNumber": 1,
     "FieldShowCondition": "generalAppVaryJudgementType = \"DO_NOT_SHOW_IN_UI\"",
     "ShowSummaryChangeOption": "N"
@@ -30,7 +30,7 @@
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 7,
+    "PageFieldDisplayOrder": 2,
     "PageColumnNumber": 1,
     "FieldShowCondition": "generalAppVaryJudgementType = \"DO_NOT_SHOW_IN_UI\"",
     "ShowSummaryChangeOption": "N"
@@ -175,7 +175,7 @@
     "DisplayContext": "READONLY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 1,
+    "PageFieldDisplayOrder": 3,
     "PageColumnNumber": 1,
     "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"No\"",
     "ShowSummaryChangeOption": "Y"
@@ -187,7 +187,7 @@
     "DisplayContext": "READONLY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 1,
+    "PageFieldDisplayOrder": 3,
     "PageColumnNumber": 1,
     "FieldShowCondition": "useSameSolicitorResponseWording = \"Yes\" AND varyPaymentTermsResponseWording = \"Yes\"",
     "ShowSummaryChangeOption": "Y"
@@ -199,7 +199,7 @@
     "DisplayContext": "READONLY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 1,
+    "PageFieldDisplayOrder": 3,
     "PageColumnNumber": 1,
     "FieldShowCondition": "useSameSolicitorResponseWording != \"Yes\"",
     "ShowSummaryChangeOption": "Y"
@@ -211,7 +211,7 @@
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 2,
+    "PageFieldDisplayOrder": 4,
     "PageColumnNumber": 1,
     "PageShowCondition": "generalAppVaryJudgementType = \"No\" AND generalAppConsentOrder = \"\"",
     "ShowSummaryChangeOption": "Y"
@@ -223,7 +223,7 @@
     "DisplayContext": "MANDATORY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 3,
+    "PageFieldDisplayOrder": 5,
     "PageColumnNumber": 1,
     "FieldShowCondition": "generalAppRespondent1Representative.hasAgreed=\"No\"",
     "ShowSummaryChangeOption": "Y"
@@ -235,7 +235,7 @@
     "DisplayContext": "READONLY",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 4,
+    "PageFieldDisplayOrder": 6,
     "PageColumnNumber": 1,
     "FieldShowCondition": "generalAppRespondent1Representative.hasAgreed=\"No\"",
     "ShowSummaryChangeOption": "N"
@@ -247,7 +247,7 @@
     "DisplayContext": "OPTIONAL",
     "PageID": "GARespondent1RespScreen",
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 5,
+    "PageFieldDisplayOrder": 7,
     "PageColumnNumber": 1,
     "FieldShowCondition": "generalAppRespondent1Representative.hasAgreed=\"No\"",
     "ShowSummaryChangeOption": "Y"

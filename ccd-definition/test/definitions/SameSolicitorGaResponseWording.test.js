@@ -40,7 +40,7 @@ describe('1V2 same solicitor GA response wording', () => {
       DisplayContext: 'MANDATORY',
       PageID: 'GARespondent1RespScreen',
       PageDisplayOrder: 4,
-      PageFieldDisplayOrder: 6,
+      PageFieldDisplayOrder: 1,
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
     expect(getField('varyPaymentTermsResponseWording')).to.include({
@@ -53,7 +53,7 @@ describe('1V2 same solicitor GA response wording', () => {
       DisplayContext: 'MANDATORY',
       PageID: 'GARespondent1RespScreen',
       PageDisplayOrder: 4,
-      PageFieldDisplayOrder: 7,
+      PageFieldDisplayOrder: 2,
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
     expect(getField('respondent2SameLegalRepresentative')).to.equal(undefined);
@@ -107,12 +107,18 @@ describe('1V2 same solicitor GA response wording', () => {
         DisplayContext: 'READONLY',
         PageID: 'GARespondent1RespScreen',
         PageDisplayOrder: 4,
-        PageFieldDisplayOrder: 1,
+        PageFieldDisplayOrder: 3,
         FieldShowCondition: condition,
         ShowSummaryChangeOption: summaryOption
       });
     });
-    expect(getEventField('generalAppRespondent1Representative').PageFieldDisplayOrder).to.equal(2);
+    expect(getEventField('useSameSolicitorResponseWording').PageFieldDisplayOrder).to.be.lessThan(
+      getEventField('generalAppRespondent1RepresentativeLabel1v2SS').PageFieldDisplayOrder
+    );
+    expect(getEventField('varyPaymentTermsResponseWording').PageFieldDisplayOrder).to.be.lessThan(
+      getEventField('generalAppRespondent1RepresentativeLabel1v2SS').PageFieldDisplayOrder
+    );
+    expect(getEventField('generalAppRespondent1Representative').PageFieldDisplayOrder).to.equal(4);
   });
 
   it('retains consent reason, upload guidance, and evidence fields after adding the prompt', () => {
@@ -120,9 +126,9 @@ describe('1V2 same solicitor GA response wording', () => {
       ['generalAppRespondConsentReason', 3],
       ['generalAppRespondConsentUploadLabel', 4],
       ['generalAppRespondConsentDocument', 5],
-      ['generalAppRespondReason', 3],
-      ['generalAppRespondUploadLabel', 4],
-      ['generalAppRespondDocument', 5]
+      ['generalAppRespondReason', 5],
+      ['generalAppRespondUploadLabel', 6],
+      ['generalAppRespondDocument', 7]
     ].forEach(([id, order]) => {
       expect(getEventField(id), id).to.have.property('PageFieldDisplayOrder', order);
     });
