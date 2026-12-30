@@ -986,6 +986,13 @@ public class HearingValuesServiceTest {
             assertThat(result.getHmctsServiceID()).isEqualTo("AAA7");
             assertThat(result.getExternalCaseReference()).isEqualTo(PARENT_CASE_REFERENCE);
             assertThat(result.getCaseManagementLocationCode()).isEqualTo(BASE_LOCATION_ID);
+            // Without an explicit COURT hearing location the request carries none at all, and List
+            // Assist derives its own, which resolved CNBC's epimms id to the Social Security venue
+            // sharing the building rather than the civil one. DTSCCI-7333.
+            assertThat(result.getHearingLocations()).hasSize(1);
+            assertThat(result.getHearingLocations().get(0).getLocationId()).isEqualTo(BASE_LOCATION_ID);
+            assertThat(result.getHearingLocations().get(0).getLocationType())
+                .isEqualTo(uk.gov.hmcts.reform.civil.enums.hearing.HMCLocationType.COURT);
             assertThat(result.getHmctsInternalCaseName())
                 .isEqualTo("Test Inc v Sir John Doe (Strike out, Extend time)");
             assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe");
@@ -1059,6 +1066,7 @@ public class HearingValuesServiceTest {
 
             assertThat(result.getParties()).isEmpty();
             assertThat(result.getCaseManagementLocationCode()).isNull();
+            assertThat(result.getHearingLocations()).isEmpty();
             assertThat(result.getHmctsInternalCaseName()).isEqualTo("General application");
         }
 

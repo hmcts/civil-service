@@ -22,6 +22,8 @@ import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.CaseCategoryModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.IndividualDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
+import uk.gov.hmcts.reform.civil.model.hearingvalues.HearingLocationModel;
+import uk.gov.hmcts.reform.civil.enums.hearing.HMCLocationType;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
 import uk.gov.hmcts.reform.civil.service.CategoryService;
@@ -259,6 +261,12 @@ public class HearingValuesService {
         // see which claim a GA hearing belongs to. See DTSCCI-7333.
         model.setExternalCaseReference(caseData.getParentCaseReference());
         model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
+        // The main case sends both the case management location and an explicit COURT hearing
+        // location, built from the same base location. The general application path only sent the
+        // first, so the request carried no hearing location at all and List Assist derived its own,
+        // resolving CNBC's epimms id to the Social Security and Child Support venue that shares the
+        // building rather than the civil one. See DTSCCI-7333.
+        model.setHearingLocations(getGeneralApplicationHearingLocations(caseData));
         // A GA has no allocated track of its own, and case categories are keyed on service id
         // plus track, so they are taken from the parent claim. Confirmed as the right approach
         // by the HMC team. HMC rejects a null here with a bare 400. See DTSCCI-7333.
@@ -354,6 +362,17 @@ public class HearingValuesService {
         return caseData.getGeneralAppType().getTypes().stream()
             .map(GeneralApplicationTypes::getDisplayedValue)
             .collect(Collectors.joining(", "));
+    }
+
+    private List<HearingLocationModel> getGeneralApplicationHearingLocations(GeneralApplicationCaseData caseData) {
+        String locationId = getGeneralApplicationLocationCode(caseData);
+        if (locationId == null) {
+            return emptyList();
+        }
+        HearingLocationModel location = new HearingLocationModel();
+        location.setLocationId(locationId);
+        location.setLocationType(HMCLocationType.COURT);
+        return List.of(location);
     }
 
     private String getGeneralApplicationLocationCode(GeneralApplicationCaseData caseData) {
