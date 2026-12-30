@@ -38,9 +38,9 @@ describe('1V2 same solicitor GA response wording', () => {
     });
     expect(getEventField('useSameSolicitorResponseWording')).to.include({
       DisplayContext: 'MANDATORY',
-      PageID: 'GARespondentRespScreen',
-      PageDisplayOrder: 1,
-      PageFieldDisplayOrder: 3,
+      PageID: 'GARespondent1RespScreen',
+      PageDisplayOrder: 4,
+      PageFieldDisplayOrder: 6,
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
     expect(getField('varyPaymentTermsResponseWording')).to.include({
@@ -51,7 +51,9 @@ describe('1V2 same solicitor GA response wording', () => {
     });
     expect(getEventField('varyPaymentTermsResponseWording')).to.include({
       DisplayContext: 'MANDATORY',
-      PageID: 'GARespondentRespScreen',
+      PageID: 'GARespondent1RespScreen',
+      PageDisplayOrder: 4,
+      PageFieldDisplayOrder: 7,
       FieldShowCondition: 'generalAppVaryJudgementType = "DO_NOT_SHOW_IN_UI"'
     });
     expect(getField('respondent2SameLegalRepresentative')).to.equal(undefined);
