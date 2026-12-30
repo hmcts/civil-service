@@ -397,16 +397,11 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
     }
 
     @Test
-    void aboutToStartUsesSameSolicitorWordingWhenDefendantsAreApplicants() {
+    void aboutToStartUsesDefaultWordingWhenDefendantsAreApplicants() {
         List<LocationRefData> locations = new ArrayList<>();
         locations.add(new LocationRefData().setSiteName("siteName").setCourtAddress("court Address").setPostcode("post code")
                           .setCourtName("Court Name").setRegion("Region"));
         when(locationRefDataService.getCourtLocations(any(), any())).thenReturn(locations);
-
-        CaseDetails parentCaseDetails = CaseDetails.builder().id(123L).build();
-        when(coreCaseDataService.getCase(123L)).thenReturn(parentCaseDetails);
-        when(caseDetailsConverter.toGeneralApplicationCaseData(parentCaseDetails))
-            .thenReturn(new GeneralApplicationCaseData().respondent2SameLegalRepresentative(YES).build());
 
         GeneralApplicationCaseData gaCaseData = getCase(AWAITING_RESPONDENT_RESPONSE).copy()
             .generalAppParentCaseLink(new GeneralAppParentCaseLink().setCaseReference("123"))
@@ -418,7 +413,7 @@ class RespondToApplicationHandlerTest extends GeneralApplicationBaseCallbackHand
         var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
         GeneralApplicationCaseData updatedGaCaseData = getResponseCaseData(response);
 
-        assertThat(updatedGaCaseData.getUseSameSolicitorResponseWording()).isEqualTo(YES);
+        assertThat(updatedGaCaseData.getUseSameSolicitorResponseWording()).isEqualTo(NO);
         assertThat(updatedGaCaseData.getVaryPaymentTermsResponseWording()).isEqualTo(YES);
     }
 
