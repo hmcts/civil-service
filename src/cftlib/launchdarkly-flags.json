@@ -8,9 +8,15 @@
     "and EventAllowedAspect then blocks the next event with 'This action cannot currently be",
     "performed'. See DTSCCI-7333.",
     "",
-    "Add a flag here when a local journey diverges from a deployed environment because of it."
+    "Add a flag here when a local journey diverges from a deployed environment because of it.",
+    "",
+    "other-remedy-enabled: the CCD definitions in civil-ccd-definition moved to the Other Remedy",
+    "field names (DTSCCI-3481). With the flag off, SdoFastTrackSpecialistDirectionsService fills",
+    "the legacy input1 to input4 on fastTrackHousingDisrepair, CCD rejects them as not",
+    "recognised, and CREATE_SDO fails at startEvent with a 422. See DTSCCI-7416."
   ],
   "flagValues": {
-    "pba-version-3-ways-to-pay": true
+    "pba-version-3-ways-to-pay": true,
+    "other-remedy-enabled": true
   }
 }
