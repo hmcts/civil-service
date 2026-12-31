@@ -3931,6 +3931,115 @@ class SimpleStateFlowEngineTest {
                 entry("ONE_RESPONDENT_REPRESENTATIVE", true)
             );
         }
+
+        // AC1: Defendant 1 changes address, Defendant 2 has not responded yet
+        @ParameterizedTest
+        @CsvSource({
+            "FULL_DEFENCE, AWAITING_RESPONSES_FULL_DEFENCE_RECEIVED",
+            "FULL_ADMISSION, AWAITING_RESPONSES_FULL_ADMIT_RECEIVED",
+            "PART_ADMISSION, AWAITING_RESPONSES_NOT_FULL_DEFENCE_OR_FULL_ADMIT_RECEIVED",
+            "COUNTER_CLAIM, AWAITING_RESPONSES_NOT_FULL_DEFENCE_OR_FULL_ADMIT_RECEIVED"
+        })
+        void shouldAwaitDefendant2_when1v2DiffSolSpecAndDefendant1ChangesAddress(
+            RespondentResponseTypeSpec respondent1Response, FlowState.Main expectedState) {
+            CaseData caseData = oneVTwoDiffSolSpecCase(respondent1Response, null, NO);
+
+            StateFlow stateFlow = stateFlowEngine.evaluate(caseData);
+
+            assertThat(stateFlow.getState().getName()).isEqualTo(expectedState.fullName());
+            assertThat(stateFlow.getStateHistory())
+                .extracting(State::getName)
+                .containsSubsequence(
+                    CLAIM_ISSUED.fullName(), CONTACT_DETAILS_CHANGE.fullName(), expectedState.fullName());
+            assertThat(stateFlow.getFlags()).contains(entry(FlowFlag.CONTACT_DETAILS_CHANGE.name(), true));
+        }
+
+        // AC2 and AC3: both defendants have responded and Defendant 1 changed address.
+        // The end state must match the end state reached without an address change.
+        @ParameterizedTest
+        @CsvSource({
+            "FULL_ADMISSION, FULL_DEFENCE, DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE",
+            "FULL_DEFENCE, FULL_ADMISSION, DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE",
+            "FULL_ADMISSION, PART_ADMISSION, DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE",
+            "FULL_DEFENCE, FULL_DEFENCE, FULL_DEFENCE",
+            "FULL_ADMISSION, FULL_ADMISSION, DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE",
+            "PART_ADMISSION, PART_ADMISSION, DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE"
+        })
+        void shouldReachSameEndState_when1v2DiffSolSpecBothRespondedAndDefendant1ChangesAddress(
+            RespondentResponseTypeSpec respondent1Response,
+            RespondentResponseTypeSpec respondent2Response,
+            FlowState.Main expectedState) {
+            StateFlow withoutAddressChange = stateFlowEngine.evaluate(
+                oneVTwoDiffSolSpecCase(respondent1Response, respondent2Response, YES));
+            StateFlow withAddressChange = stateFlowEngine.evaluate(
+                oneVTwoDiffSolSpecCase(respondent1Response, respondent2Response, NO));
+
+            assertThat(withoutAddressChange.getState().getName()).isEqualTo(expectedState.fullName());
+            assertThat(withAddressChange.getState().getName()).isEqualTo(expectedState.fullName());
+            assertThat(withAddressChange.getStateHistory())
+                .extracting(State::getName)
+                .containsSubsequence(
+                    CLAIM_ISSUED.fullName(), CONTACT_DETAILS_CHANGE.fullName(), expectedState.fullName());
+        }
+
+        // AC4: 1v2 DS without an address change is unchanged
+        @Test
+        void shouldNotGoThroughContactDetailsChange_when1v2DiffSolSpecAndAddressUnchanged() {
+            CaseData caseData = oneVTwoDiffSolSpecCase(RespondentResponseTypeSpec.FULL_ADMISSION, null, YES);
+
+            StateFlow stateFlow = stateFlowEngine.evaluate(caseData);
+
+            assertThat(stateFlow.getState().getName())
+                .isEqualTo(FlowState.Main.AWAITING_RESPONSES_FULL_ADMIT_RECEIVED.fullName());
+            assertThat(stateFlow.getStateHistory())
+                .extracting(State::getName)
+                .doesNotContain(CONTACT_DETAILS_CHANGE.fullName());
+        }
+
+        // AC4: 1v1 with an address change behaves as before
+        @Test
+        void shouldMoveToFullAdmission_when1v1SpecAndDefendantChangesAddress() {
+            CaseData caseData = oneVTwoDiffSolSpecCase(RespondentResponseTypeSpec.FULL_ADMISSION, null, NO);
+            caseData.setAddRespondent2(NO);
+            caseData.setRespondent2(null);
+            caseData.setRespondent2SameLegalRepresentative(null);
+
+            StateFlow stateFlow = stateFlowEngine.evaluate(caseData);
+
+            assertThat(stateFlow.getState().getName()).isEqualTo(FULL_ADMISSION.fullName());
+            assertThat(stateFlow.getStateHistory())
+                .extracting(State::getName)
+                .containsSubsequence(CLAIM_ISSUED.fullName(), CONTACT_DETAILS_CHANGE.fullName(), FULL_ADMISSION.fullName());
+        }
+
+        private CaseData oneVTwoDiffSolSpecCase(RespondentResponseTypeSpec respondent1Response,
+                                                RespondentResponseTypeSpec respondent2Response,
+                                                YesOrNo applicantCorrespondenceAddressRequired) {
+            CaseData caseData = CaseDataBuilder.builder()
+                .multiPartyClaimTwoDefendantSolicitors()
+                .atSpecAoSApplicantCorrespondenceAddressRequired(applicantCorrespondenceAddressRequired)
+                .build();
+            if (applicantCorrespondenceAddressRequired == NO) {
+                caseData.setSpecAoSApplicantCorrespondenceAddressdetails(AddressBuilder.defaults().build());
+            }
+            caseData.setCaseAccessCategory(SPEC_CLAIM);
+            caseData.setSubmittedDate(LocalDateTime.now());
+            caseData.setPaymentSuccessfulDate(LocalDateTime.now());
+            caseData.setIssueDate(LocalDate.now());
+            caseData.setRespondent1Represented(YES);
+            caseData.setRespondent1OrgRegistered(YES);
+            caseData.setRespondent2Represented(YES);
+            caseData.setRespondent2OrgRegistered(YES);
+            caseData.setClaimNotificationDeadline(LocalDateTime.now().plusDays(14));
+            caseData.setClaimNotificationDate(LocalDateTime.now());
+            caseData.setRespondent1ClaimResponseTypeForSpec(respondent1Response);
+            caseData.setRespondent1ResponseDate(LocalDateTime.now());
+            if (respondent2Response != null) {
+                caseData.setRespondent2ClaimResponseTypeForSpec(respondent2Response);
+                caseData.setRespondent2ResponseDate(LocalDateTime.now());
+            }
+            return caseData;
+        }
     }
 
     @Nested

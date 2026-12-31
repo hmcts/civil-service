@@ -89,19 +89,24 @@ public class ClaimIssuedTransitionBuilder extends MidTransitionBuilder {
                   .and(not(LanguagePredicate.onlyInitialResponseIsBilingual)), transitions)
 
             .moveTo(AWAITING_RESPONSES_FULL_DEFENCE_RECEIVED, transitions)
-            .onlyWhen(ResponsePredicate.awaitingResponsesFullDefenceReceivedSpec.and(ClaimPredicate.isSpec), transitions)
+            .onlyWhen(ResponsePredicate.awaitingResponsesFullDefenceReceivedSpec.and(ClaimPredicate.isSpec)
+                  .and(not(ClaimantPredicate.correspondenceAddressNotRequired)), transitions)
 
             .moveTo(AWAITING_RESPONSES_FULL_ADMIT_RECEIVED, transitions)
-            .onlyWhen(ResponsePredicate.awaitingResponsesFullAdmitReceivedSpec.and(ClaimPredicate.isSpec), transitions)
+            .onlyWhen(ResponsePredicate.awaitingResponsesFullAdmitReceivedSpec.and(ClaimPredicate.isSpec)
+                  .and(not(ClaimantPredicate.correspondenceAddressNotRequired)), transitions)
 
             .moveTo(AWAITING_RESPONSES_NOT_FULL_DEFENCE_OR_FULL_ADMIT_RECEIVED, transitions)
-            .onlyWhen(ResponsePredicate.awaitingResponsesNonFullDefenceOrFullAdmitReceivedSpec.and(ClaimPredicate.isSpec), transitions)
+            .onlyWhen(ResponsePredicate.awaitingResponsesNonFullDefenceOrFullAdmitReceivedSpec.and(ClaimPredicate.isSpec)
+                  .and(not(ClaimantPredicate.correspondenceAddressNotRequired)), transitions)
 
             .moveTo(DIVERGENT_RESPOND_GENERATE_DQ_GO_OFFLINE, transitions)
-            .onlyWhen(DivergencePredicate.divergentRespondWithDQAndGoOfflineSpec.and(ClaimPredicate.isSpec), transitions)
+            .onlyWhen(DivergencePredicate.divergentRespondWithDQAndGoOfflineSpec.and(ClaimPredicate.isSpec)
+                  .and(not(ClaimantPredicate.correspondenceAddressNotRequired)), transitions)
 
             .moveTo(DIVERGENT_RESPOND_GO_OFFLINE, transitions)
-            .onlyWhen(DivergencePredicate.divergentRespondGoOfflineSpec.and(ClaimPredicate.isSpec), transitions);
+            .onlyWhen(DivergencePredicate.divergentRespondGoOfflineSpec.and(ClaimPredicate.isSpec)
+                  .and(not(ClaimantPredicate.correspondenceAddressNotRequired)), transitions);
     }
 
 }
