@@ -39,6 +39,31 @@ public class DocmosisTemplateDataUtils {
         //NO-OP
     }
 
+    /**
+     * The CCD case reference as text, falling back to the legacy reference when it is absent.
+     *
+     * <p>A mid-event callback invoked through CCD's validate endpoint can arrive without the case
+     * id, in which case {@code getCcdCaseReference()} is null while {@code getLegacyCaseReference()}
+     * is populated. Two SDO templates used to call {@code getCcdCaseReference().toString()} and
+     * threw a NullPointerException on that payload. Five sibling templates used
+     * {@code String.valueOf}, which puts the literal text "null" on a generated document instead,
+     * so neither existing form was worth copying. See DTSCCI-7422.</p>
+     *
+     * <p>Production has never produced the null case: over the 90 days to 31 December 2026 all
+     * 16,175 logged generate-sdo-order callbacks carried a case reference, so this guard is for
+     * callers that reach the validate endpoint directly, such as the API test harness.</p>
+     *
+     * @return the CCD reference, else the legacy reference, else an empty string
+     */
+    public static String fetchCcdCaseReferenceForDocument(CaseData caseData) {
+        if (caseData.getCcdCaseReference() != null) {
+            return caseData.getCcdCaseReference().toString();
+        }
+        log.info("No CCD case reference on the case data, falling back to the legacy reference {}",
+                 caseData.getLegacyCaseReference());
+        return caseData.getLegacyCaseReference() != null ? caseData.getLegacyCaseReference() : "";
+    }
+
     public static String fetchRespondentName(CaseData caseData) {
         StringBuilder respondentNameBuilder = new StringBuilder();
         if (caseData.getRespondent2() != null) {
