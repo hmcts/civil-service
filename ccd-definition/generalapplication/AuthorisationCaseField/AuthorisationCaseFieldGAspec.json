@@ -4190,13 +4190,13 @@
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseFieldID": "useSameSolicitorResponseWording",
-    "UserRoles": ["caseworker-civil-systemupdate"],
+    "UserRoles": ["caseworker-civil-systemupdate", "caseworker-civil-solicitor"],
     "CRUD": "CRU"
   },
   {
     "CaseTypeID": "GENERALAPPLICATION",
     "CaseFieldID": "useSameSolicitorResponseWording",
-    "UserRoles": ["caseworker-civil-solicitor", "judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
+    "UserRoles": ["judge-profile", "legal-adviser", "civil-administrator-standard", "civil-administrator-basic", "caseworker-ras-validation", "ga-basic-access"],
     "CRUD": "R"
   },
   {
