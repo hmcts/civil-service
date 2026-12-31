@@ -56,6 +56,7 @@ import uk.gov.hmcts.reform.civil.model.genapplication.GASolicitorDetailsGAspec;
 import uk.gov.hmcts.reform.civil.model.genapplication.GAApplicationType;
 import uk.gov.hmcts.reform.civil.enums.dq.GeneralApplicationTypes;
 import uk.gov.hmcts.reform.civil.model.common.Element;
+import java.util.Map;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.VocabularyModel;
 import uk.gov.hmcts.reform.civil.prd.model.Organisation;
@@ -81,6 +82,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.enums.CaseCategory.UNSPEC_CLAIM;
 import static uk.gov.hmcts.reform.civil.enums.dq.UnavailableDateType.SINGLE_DATE;
@@ -880,6 +882,25 @@ public class HearingValuesServiceTest {
 
         @BeforeEach
         void setUpGa() {
+            // The parent claim is where the structured parties live, so the general application
+            // path loads it. Without this the litigants are absent and only the representatives
+            // are sent. DTSCCI-7415.
+            CaseDetails parentDetails = CaseDetails.builder().id(Long.valueOf(PARENT_CASE_REFERENCE))
+                .data(Map.of()).build();
+            lenient().when(caseDataService.getCase(Long.valueOf(PARENT_CASE_REFERENCE)))
+                .thenReturn(parentDetails);
+            lenient().when(caseDetailsConverter.toCaseData(parentDetails.getData()))
+                .thenReturn(CaseData.builder()
+                                .applicant1(new Party()
+                                                .setType(Party.Type.COMPANY)
+                                                .setPartyID("claimant-1")
+                                                .setCompanyName("Test Inc"))
+                                .respondent1(new Party()
+                                                 .setType(Party.Type.INDIVIDUAL)
+                                                 .setPartyID("defendant-1")
+                                                 .setIndividualFirstName("John")
+                                                 .setIndividualLastName("Doe"))
+                                .build());
             when(paymentsConfiguration.getSiteId()).thenReturn("AAA7");
             when(manageCaseBaseUrlConfiguration.getManageCaseBaseUrl()).thenReturn("http://localhost:3333");
         }
@@ -898,12 +919,15 @@ public class HearingValuesServiceTest {
 
             // ExUI's participant attendance page lists individuals only, so an organisation on its
             // own renders no participants at all.
-            assertThat(values.getParties()).hasSize(4);
+            // two litigants plus an organisation and an individual for each of the two solicitors
+            assertThat(values.getParties()).hasSize(6);
+            // two solicitor individuals plus the individual litigant from the parent claim
             assertThat(values.getParties()).filteredOn(p -> p.getPartyType() == PartyType.IND)
-                .hasSize(2)
+                .hasSize(3)
                 .allSatisfy(p -> assertThat(p.getIndividualDetails()).isNotNull());
+            // two solicitor organisations plus the company litigant from the parent claim
             assertThat(values.getParties()).filteredOn(p -> p.getPartyType() == PartyType.ORG)
-                .hasSize(2)
+                .hasSize(3)
                 .allSatisfy(p -> assertThat(p.getOrganisationDetails()).isNotNull());
         }
 
@@ -917,10 +941,12 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
+            // the individual litigant is also IND, so pick the representative by role
             var individual = values.getParties().stream()
-                .filter(p -> p.getPartyType() == PartyType.IND).findFirst().orElseThrow();
+                .filter(p -> p.getPartyType() == PartyType.IND && "LGRP".equals(p.getPartyRole()))
+                .findFirst().orElseThrow();
             assertThat(individual.getPartyName()).isEqualTo("Ada Lovelace");
-            assertThat(individual.getPartyRole()).isEqualTo("APPL");
+            assertThat(individual.getPartyRole()).isEqualTo("LGRP");
             assertThat(individual.getIndividualDetails().getFirstName()).isEqualTo("Ada");
             assertThat(individual.getIndividualDetails().getLastName()).isEqualTo("Lovelace");
             assertThat(individual.getIndividualDetails().getHearingChannelEmail())
@@ -943,12 +969,15 @@ public class HearingValuesServiceTest {
             ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
             // An individual with no name is worse on a hearing request than no individual.
-            assertThat(values.getParties()).hasSize(1);
-            assertThat(values.getParties().get(0).getPartyType()).isEqualTo(PartyType.ORG);
+            // a solicitor we cannot name is left out entirely, so only the litigants remain
+            assertThat(values.getParties()).hasSize(2);
+            assertThat(values.getParties())
+                .extracting(PartyDetailsModel::getPartyRole)
+                .containsExactlyInAnyOrder("DEFE", "CLAI");
         }
 
         @Test
-        void shouldFallBackToTheEmail_whenTheSurnameOptionalItselfIsNull() throws Exception {
+        void shouldNotFail_whenTheSurnameOptionalItselfIsNull() throws Exception {
             // The surname field is a bare Optional behind a no-args constructor, so CCD omitting
             // the property leaves the Optional null rather than empty.
             GASolicitorDetailsGAspec applicant = new GASolicitorDetailsGAspec()
@@ -965,9 +994,12 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel values = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(values.getParties()).isNotEmpty();
-            assertThat(values.getParties().get(0).getOrganisationDetails().getName())
-                .isEqualTo("app@example.com");
+            // The point of this test is that a null Optional does not throw. The solicitor is
+            // left out because we cannot name them, and the litigants still come through.
+            assertThat(values.getParties())
+                .extracting(PartyDetailsModel::getPartyName)
+                .containsExactlyInAnyOrder("John Doe", "Test Inc")
+                .doesNotContain("app@example.com");
         }
 
         @Test
@@ -996,7 +1028,9 @@ public class HearingValuesServiceTest {
             assertThat(result.getHmctsInternalCaseName())
                 .isEqualTo("Test Inc v Sir John Doe (Strike out, Extend time)");
             assertThat(result.getPublicCaseName()).isEqualTo("Test Inc v Sir John Doe");
-            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
+            // two litigants from the parent claim, plus an organisation and an individual for
+            // each of the three solicitors
+            assertThat(result.getParties()).hasSize(6);
         }
 
         @Test
@@ -1027,22 +1061,33 @@ public class HearingValuesServiceTest {
 
             // Each solicitor yields an organisation and an individual, so assert by type and role
             // rather than by position.
-            assertThat(result.getParties()).hasSize(6);
+            assertThat(result.getParties()).hasSize(8);
             var organisations = result.getParties().stream()
                 .filter(party -> party.getPartyType() == PartyType.ORG).toList();
-            assertThat(organisations).hasSize(3);
-            assertThat(organisations.get(0).getPartyRole()).isEqualTo("APPL");
-            assertThat(organisations.get(0).getPartyName()).isEqualTo("Applicant Solicitor");
-            assertThat(organisations.get(0).getOrganisationDetails().getCftOrganisationID())
-                .isEqualTo(APPLICANT_ORG_ID);
-            assertThat(organisations.get(1).getPartyRole()).isEqualTo("RESP");
-            assertThat(organisations.get(2).getPartyName()).isEqualTo("Respondent Two");
+            // three solicitor organisations, plus the company litigant from the parent claim
+            assertThat(organisations).hasSize(4);
+            assertThat(organisations)
+                .filteredOn(party -> "LGRP".equals(party.getPartyRole()))
+                .extracting(PartyDetailsModel::getPartyName)
+                .containsExactlyInAnyOrder("Applicant Solicitor", "Respondent One", "Respondent Two");
+            assertThat(organisations)
+                .filteredOn(party -> "CLAI".equals(party.getPartyRole()))
+                .extracting(PartyDetailsModel::getPartyName)
+                .containsExactly("Test Inc");
+            assertThat(organisations)
+                .filteredOn(party -> "Applicant Solicitor".equals(party.getPartyName()))
+                .allSatisfy(party -> assertThat(party.getOrganisationDetails().getCftOrganisationID())
+                    .isEqualTo(APPLICANT_ORG_ID));
+            // three solicitor individuals, plus the individual litigant from the parent claim
             assertThat(result.getParties()).filteredOn(party -> party.getPartyType() == PartyType.IND)
-                .hasSize(3);
+                .hasSize(4);
         }
 
         @Test
-        void shouldFallBackToEmail_whenSolicitorHasNoName() throws Exception {
+        // The email used to be used as the party name and reached List Assist that way on
+        // 30 December 2026. A representative we cannot name is left off instead, and the
+        // litigant still appears. DTSCCI-7415.
+        void shouldLeaveOutASolicitorWeCannotName() throws Exception {
             CaseDetails details = gaCaseDetails();
             when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
             when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(gaCaseData(
@@ -1050,8 +1095,14 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(1);
-            assertThat(result.getParties().get(0).getPartyName()).isEqualTo("noname@example.com");
+            assertThat(result.getParties())
+                .extracting(PartyDetailsModel::getPartyName)
+                .doesNotContain("noname@example.com");
+            // the solicitor is left out, so only the two litigants remain
+            assertThat(result.getParties()).hasSize(2);
+            assertThat(result.getParties())
+                .extracting(PartyDetailsModel::getPartyRole)
+                .containsExactlyInAnyOrder("DEFE", "CLAI");
         }
 
         @Test
@@ -1064,7 +1115,13 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).isEmpty();
+            // The litigant comes from the parent claim, so a hearing still names a party even
+            // when the application carries no solicitor details. Only one: with no notice
+            // declaration at all the application is treated as cloaked, so the other side is
+            // left off.
+            assertThat(result.getParties())
+                .extracting(PartyDetailsModel::getPartyName)
+                .containsExactly("John Doe");
             assertThat(result.getCaseManagementLocationCode()).isNull();
             assertThat(result.getHearingLocations()).isEmpty();
             assertThat(result.getHmctsInternalCaseName()).isEqualTo("General application");
@@ -1163,8 +1220,13 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(2); // the applicant organisation and individual
-            assertThat(result.getParties()).allSatisfy(p -> assertThat(p.getPartyRole()).isEqualTo("APPL"));
+            assertThat(result.getParties()).hasSize(3); // the applicant organisation and individual
+            // Nothing on the respondent side: no CLAI litigant and no respondent
+            // representative, because the application is cloaked.
+            assertThat(result.getParties())
+                .extracting(PartyDetailsModel::getPartyRole)
+                .containsExactlyInAnyOrder("DEFE", "LGRP", "LGRP")
+                .doesNotContain("CLAI");
         }
 
         @Test
@@ -1181,7 +1243,7 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
+            assertThat(result.getParties()).hasSize(6); // two litigants, plus an org and an individual per solicitor
         }
 
         @Test
@@ -1198,7 +1260,7 @@ public class HearingValuesServiceTest {
 
             ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
 
-            assertThat(result.getParties()).hasSize(4); // an organisation and an individual per solicitor
+            assertThat(result.getParties()).hasSize(6); // two litigants, plus an org and an individual per solicitor
         }
 
     }

@@ -24,6 +24,8 @@ import uk.gov.hmcts.reform.civil.model.hearingvalues.IndividualDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.OrganisationDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.HearingLocationModel;
 import uk.gov.hmcts.reform.civil.enums.hearing.HMCLocationType;
+import uk.gov.hmcts.reform.civil.enums.hearing.PartyRole;
+import uk.gov.hmcts.reform.civil.model.Party;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.PartyDetailsModel;
 import uk.gov.hmcts.reform.civil.model.hearingvalues.ServiceHearingValuesModel;
 import uk.gov.hmcts.reform.civil.service.CategoryService;
@@ -34,7 +36,13 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.utils.CaseFlagsInitialiser;
 
 import static uk.gov.hmcts.reform.civil.callback.CaseEvent.UPDATE_MISSING_FIELDS;
+import static uk.gov.hmcts.reform.civil.enums.hearing.PartyRole.CLAIMANT_ROLE;
+import static uk.gov.hmcts.reform.civil.enums.hearing.PartyRole.DEFENDANT_ROLE;
+import static uk.gov.hmcts.reform.civil.enums.hearing.PartyRole.LEGAL_REP_ROLE;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import static java.util.Collections.emptyList;
+import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.HearingsPartyMapper.buildOrganisationPartyObject;
+import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.HearingsPartyMapper.buildIndividualPartyObject;
 import static uk.gov.hmcts.reform.civil.helpers.CaseTypeIdentifier.isGeneralApplication;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsMapper.getCaseFlags;
 import static uk.gov.hmcts.reform.civil.helpers.hearingsmappings.CaseFlagsToHearingValueMapper.hasCaseInterpreterRequiredFlag;
@@ -292,7 +300,7 @@ public class HearingValuesService {
         model.setLeadJudgeContractType(getLeadJudgeContractType());
         model.setJudiciary(getJudiciary());
         model.setHearingIsLinkedFlag(getHearingIsLinkedFlag());
-        model.setParties(buildGeneralApplicationParties(caseData));
+        model.setParties(buildGeneralApplicationParties(caseData, parentCaseData(caseData)));
         model.setScreenFlow(getScreenFlow());
         model.setVocabulary(getVocabulary());
         return model;
@@ -403,22 +411,62 @@ public class HearingValuesService {
      * represented. Whether HMC should receive the litigants, the solicitors, or both is open on
      * DTSCCI-7415 and has been asked twice by the business without an answer.</p>
      */
-    private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData) {
+    /**
+     * The parent claim, or null if it cannot be loaded. Only the parent carries structured
+     * {@code Party} objects with a party type; a general application holds litigant names only.
+     */
+    private CaseData parentCaseData(GeneralApplicationCaseData caseData) {
+        String parentReference = caseData.getParentCaseReference();
+        if (parentReference == null) {
+            return null;
+        }
+        try {
+            return retrieveCaseData(Long.parseLong(parentReference));
+        } catch (Exception e) {
+            log.error("Could not load parent claim {} for general application {}, sending the "
+                          + "application's own parties only", parentReference,
+                      caseData.getCcdCaseReference(), e);
+            return null;
+        }
+    }
+
+    private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData,
+                                                                    CaseData parent) {
+
         List<PartyDetailsModel> parties = new ArrayList<>();
+
+        // The litigants are the parties to the hearing. The solicitors are their representatives,
+        // which is what the main case does in HearingsPartyMapper and what the general
+        // application's own manual notice does in GaHearingFormGenerator, where the litigants are
+        // named and the solicitors appear as references against them. Sending solicitors in the
+        // litigant roles left List Assist with no representation to show and every participant
+        // reading as self represented. See DTSCCI-7415 and docs/ga-hearing-request-mapping.md.
+        boolean applicantIsClaimant = YES.equals(caseData.getParentClaimantIsApplicant());
+        addLitigantParty(parties,
+            parent == null ? null : (applicantIsClaimant ? parent.getApplicant1() : parent.getRespondent1()),
+            applicantIsClaimant ? CLAIMANT_ROLE : DEFENDANT_ROLE);
+
         if (caseData.getGeneralAppApplnSolicitor() != null) {
-            parties.addAll(toGeneralApplicationParties(caseData.getGeneralAppApplnSolicitor(), "APPL"));
+            parties.addAll(toGeneralApplicationParties(caseData.getGeneralAppApplnSolicitor(),
+                                                       LEGAL_REP_ROLE.getPartyRoleValue()));
         }
         if (!isWithNoticeOrConsent(caseData)) {
             log.info("General application {} is without notice, respondent solicitors are not sent to HMC",
                      caseData.getCcdCaseReference());
             return parties;
         }
+        // The application is with notice or agreed, so the other side is on the hearing too.
+        addLitigantParty(parties,
+            parent == null ? null : (applicantIsClaimant ? parent.getRespondent1() : parent.getApplicant1()),
+            applicantIsClaimant ? DEFENDANT_ROLE : CLAIMANT_ROLE);
+
         if (caseData.getGeneralAppRespondentSolicitors() != null) {
             caseData.getGeneralAppRespondentSolicitors().stream()
                 .filter(Objects::nonNull)
                 .map(Element::getValue)
                 .filter(Objects::nonNull)
-                .forEach(solicitor -> parties.addAll(toGeneralApplicationParties(solicitor, "RESP")));
+                .forEach(solicitor -> parties.addAll(
+                    toGeneralApplicationParties(solicitor, LEGAL_REP_ROLE.getPartyRoleValue())));
         }
         return parties;
     }
@@ -446,9 +494,52 @@ public class HearingValuesService {
      * individuals only, so without one the page renders no participants at all and the hearing
      * request describes a hearing nobody attends. See DTSCCI-7333.</p>
      */
+    /**
+     * Adds a litigant from the parent claim as a hearing party.
+     *
+     * <p>Built from the parent's {@code Party} rather than the general application's own
+     * {@code claimant1PartyName}, because only the parent carries the party type. A general
+     * application holds litigants as bare name strings, and guessing individual or organisation
+     * from a name is not possible: "Test Inc" is a company and would be sent as a person.</p>
+     *
+     * <p>Individual and sole trader become an individual party, everything else an organisation,
+     * matching {@code HearingsPartyMapper.getDetailsForPartyObject} on the main case.</p>
+     */
+    private void addLitigantParty(List<PartyDetailsModel> parties, Party party, PartyRole role) {
+        if (party == null || party.getPartyName() == null || party.getPartyName().isBlank()) {
+            return;
+        }
+        if (Party.Type.INDIVIDUAL.equals(party.getType())
+            || Party.Type.SOLE_TRADER.equals(party.getType())) {
+            String firstName = party.getIndividualFirstName() == null
+                ? party.getSoleTraderFirstName() : party.getIndividualFirstName();
+            String lastName = party.getIndividualLastName() == null
+                ? party.getSoleTraderLastName() : party.getIndividualLastName();
+            parties.add(buildIndividualPartyObject(
+                party.getPartyID(), firstName, lastName, party.getPartyName(),
+                role.getPartyRoleValue(), party.getPartyEmail(), party.getPartyPhone(),
+                party.getFlags(), emptyList()));
+        } else {
+            parties.add(buildOrganisationPartyObject(
+                party.getPartyID(), party.getPartyName(), role.getPartyRoleValue(),
+                null, emptyList()));
+        }
+    }
+
     private List<PartyDetailsModel> toGeneralApplicationParties(GASolicitorDetailsGAspec solicitor,
                                                                 String partyRole) {
         List<PartyDetailsModel> parties = new ArrayList<>();
+
+        // A representative we cannot name is not worth sending. This used to fall back to the
+        // solicitor's email, which reached List Assist as the participant name. A nameless party
+        // would be no better, so the solicitor is left out and the litigant still appears.
+        // DTSCCI-7415.
+        if (generalApplicationPartyName(solicitor) == null) {
+            log.info("Solicitor {} has no name, leaving them off the hearing parties",
+                     solicitor.getId());
+            return parties;
+        }
+
         parties.add(toOrganisationParty(solicitor, partyRole));
         PartyDetailsModel individual = toIndividualParty(solicitor, partyRole);
         if (individual != null) {
@@ -523,7 +614,9 @@ public class HearingValuesService {
         String surname = Objects.requireNonNullElse(solicitor.getSurname(), Optional.<String>empty())
             .orElse("");
         String name = (forename + " " + surname).trim();
-        return name.isEmpty() ? solicitor.getEmail() : name;
+        // Never fall back to the email address. It was reaching List Assist as the participant
+        // name, which is how the respondent appeared there on 30 December 2026. DTSCCI-7415.
+        return name.isEmpty() ? null : name;
     }
 
     private ServiceHearingValuesModel buildHearingValues(CaseData caseData, String authToken, Long caseIdForDeepLink) {
