@@ -182,6 +182,14 @@ yarn playwright test --project civil-service-master-pr-smoke --no-deps
   `CivilCftlibConfig` creates the professional users, the system update user, the PRD admin, the
   cross access user and the judge. Anyone else has to be added there.
 
+- **A 422 from CCD saying `Field is not recognised` is usually a feature flag, not the schema.**
+  Two code paths often exist for the same thing, one behind a flag, and the CCD definition follows
+  only one of them. `CREATE_SDO` fails this way with the flag off: civil-service fills
+  `fastTrackHousingDisrepair.input1` to `input4`, which the definition dropped when Other Remedy
+  shipped. Grep `FeatureToggleService` for a flag covering the area before looking at the
+  definition, the fixture or the model, and check it with
+  `curl -s http://localhost:4000/testing-support/feature-toggle/<key>`.
+
 - **Feature flags are not neutral here.** `bootWithCCD` used to run LaunchDarkly offline, which makes
   every flag fall back to `false`. That is a behavioural choice, not an absence of one, and it
   diverges from every deployed environment. Flags now come from `src/cftlib/launchdarkly-flags.json`
