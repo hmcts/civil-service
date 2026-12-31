@@ -382,8 +382,21 @@ public class HearingValuesService {
     }
 
     /**
-     * GA parties are the applicant and respondent solicitors on the application,
-     * not applicant1/respondent1.
+     * Builds the hearing parties from the application's solicitors.
+     *
+     * <p>A general application has no {@code applicant1} or {@code respondent1}, which is why the
+     * main case path threw a NullPointerException in {@code populateMissingPartyIds} before this
+     * branch existed. The solicitors are used because they are structured party records carrying
+     * an id, an organisation and an email, where the litigants appear on a general application
+     * only as the bare name strings {@code claimant1PartyName} and {@code defendant1PartyName}.</p>
+     *
+     * <p><strong>This is a proof of concept choice, not a rule anyone has confirmed.</strong> It
+     * was made to produce a well formed payload so HMC could tell us what else it needed. It has a
+     * visible consequence: the main case sends the litigants as parties and their representatives
+     * separately under {@code PartyRole.LEGAL_REP_ROLE}, so sending solicitors in the litigant
+     * roles leaves List Assist with no representation to show and every participant reads as self
+     * represented. Whether HMC should receive the litigants, the solicitors, or both is open on
+     * DTSCCI-7415 and has been asked twice by the business without an answer.</p>
      */
     private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData) {
         List<PartyDetailsModel> parties = new ArrayList<>();
