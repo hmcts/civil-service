@@ -258,6 +258,8 @@ public class HearingValuesService {
                                                                            Long caseIdForDeepLink) {
         String baseUrl = manageCaseBaseUrlConfiguration.getManageCaseBaseUrl();
 
+        CaseData parent = parentCaseData(caseData);
+
         ServiceHearingValuesModel model = new ServiceHearingValuesModel();
         // The service id belongs to the parent claim, which decides spec or unspec. Not resolved
         // for the PoC; the unspec site id is used so HMC accepts the payload.
@@ -269,6 +271,7 @@ public class HearingValuesService {
         // see which claim a GA hearing belongs to. See DTSCCI-7333.
         model.setExternalCaseReference(caseData.getParentCaseReference());
         model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
+        model.setCaseSLAStartDate(getGeneralApplicationSlaStartDate(caseData, parent));
         // The main case sends both the case management location and an explicit COURT hearing
         // location, built from the same base location. The general application path only sent the
         // first, so the request reached HMC with no hearing location at all.
@@ -300,7 +303,7 @@ public class HearingValuesService {
         model.setLeadJudgeContractType(getLeadJudgeContractType());
         model.setJudiciary(getJudiciary());
         model.setHearingIsLinkedFlag(getHearingIsLinkedFlag());
-        model.setParties(buildGeneralApplicationParties(caseData, parentCaseData(caseData)));
+        model.setParties(buildGeneralApplicationParties(caseData, parent));
         model.setScreenFlow(getScreenFlow());
         model.setVocabulary(getVocabulary());
         return model;
@@ -428,6 +431,35 @@ public class HearingValuesService {
                       caseData.getCcdCaseReference(), e);
             return null;
         }
+    }
+
+    /**
+     * The SLA start date for a general application hearing.
+     *
+     * <p>HMC rejects the hearing request outright without this: {@code caseSLAStartDate} is
+     * {@code @NotNull} on its {@code CaseDetails}, the rejection is a bean validation failure
+     * handled by controller advice, and neither HMC nor ExUI logs a reason, so the only symptom is
+     * ExUI's generic "temporary system issue". Verified on demo on 31 December 2026, where it was
+     * the single required field the general application payload was missing.</p>
+     *
+     * <p>The parent claim's own SLA date is used, so the application reports the same start date
+     * HMC already holds for the claim. {@code mainCaseSubmittedDate} is the fallback, being the
+     * parent's submitted date copied onto the application when it is created.</p>
+     *
+     * <p>Whether an application's SLA should run from the claim or from the application itself is a
+     * policy question this PoC does not settle. Matching the parent is the conservative choice but
+     * may be wrong for reporting. See DTSCCI-7333.</p>
+     */
+    private String getGeneralApplicationSlaStartDate(GeneralApplicationCaseData caseData, CaseData parent) {
+        if (parent != null && (parent.getIssueDate() != null || parent.getSubmittedDate() != null)) {
+            return getCaseSLAStartDate(parent);
+        }
+        if (caseData.getMainCaseSubmittedDate() != null) {
+            return caseData.getMainCaseSubmittedDate().toLocalDate().toString();
+        }
+        log.error("No SLA start date available for general application {}, HMC will reject the "
+                      + "hearing request", caseData.getCcdCaseReference());
+        return null;
     }
 
     private List<PartyDetailsModel> buildGeneralApplicationParties(GeneralApplicationCaseData caseData,

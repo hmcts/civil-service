@@ -70,6 +70,7 @@ import uk.gov.hmcts.reform.civil.service.OrganisationService;
 import uk.gov.hmcts.reform.civil.utils.CaseFlagsInitialiser;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -1031,6 +1032,57 @@ public class HearingValuesServiceTest {
             // two litigants from the parent claim, plus an organisation and an individual for
             // each of the three solicitors
             assertThat(result.getParties()).hasSize(6);
+        }
+
+        @Test
+        void shouldUseParentClaimSlaStartDate_whenTheParentHasAnIssueDate() throws Exception {
+            // HMC rejects the whole hearing request without caseSLAStartDate: it is @NotNull on its
+            // CaseDetails and the rejection is silent on both sides. DTSCCI-7333.
+            CaseDetails parentDetails = CaseDetails.builder().id(Long.valueOf(PARENT_CASE_REFERENCE))
+                .data(Map.of()).build();
+            when(caseDataService.getCase(Long.valueOf(PARENT_CASE_REFERENCE))).thenReturn(parentDetails);
+            when(caseDetailsConverter.toCaseData(parentDetails.getData()))
+                .thenReturn(CaseData.builder().issueDate(LocalDate.of(2026, 12, 1)).build());
+
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of());
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseSLAStartDate()).isEqualTo("2026-12-01");
+        }
+
+        @Test
+        void shouldFallBackToMainCaseSubmittedDate_whenTheParentHasNoDates() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of());
+            caseData.setMainCaseSubmittedDate(LocalDateTime.of(2026, 11, 20, 9, 30));
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseSLAStartDate()).isEqualTo("2026-11-20");
+        }
+
+        @Test
+        void shouldNotThrow_whenNoSlaStartDateIsAvailableAnywhere() throws Exception {
+            CaseDetails details = gaCaseDetails();
+            GeneralApplicationCaseData caseData = gaCaseData(
+                solicitor("app-1", "Applicant", "Solicitor", "app@example.com", APPLICANT_ORG_ID),
+                List.of());
+            when(caseDataService.getCase(GA_CASE_ID)).thenReturn(details);
+            when(caseDetailsConverter.toGeneralApplicationCaseData(details)).thenReturn(caseData);
+
+            ServiceHearingValuesModel result = hearingValuesService.getValues(GA_CASE_ID, "auth");
+
+            assertThat(result.getCaseSLAStartDate()).isNull();
         }
 
         @Test
