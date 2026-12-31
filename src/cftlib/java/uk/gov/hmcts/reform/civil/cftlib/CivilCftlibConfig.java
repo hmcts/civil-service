@@ -102,6 +102,14 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
     // The judge civil's API tests sign in as for MAKE_DECISION, from civil-ccd-definition
     // e2e/config.js judgeUser2WithRegionId2. Without this user those steps fail with a 401 on
     // /o/token, which reads as a broken stack rather than a missing user. See DTSCCI-7333.
+    // The tribunal caseworker civil's API tests make an SDO as, from civil-ccd-definition
+    // e2e/config.js tribunalCaseworkerWithRegionId2. Without this user the SDO step fails with a
+    // 401 on /o/token. See DTSCCI-7333.
+    private static final String[] TRIBUNAL_CASEWORKER = {
+        "caseworker", "caseworker-civil", "caseworker-civil-admin", "caseworker-civil-staff",
+        "tribunal-caseworker", "task-supervisor", "case-allocator", "basic-access", "ga-basic-access"
+    };
+
     private static final String[] JUDGE = {
         "caseworker", "caseworker-civil", "caseworker-civil-judge", "judge", "judge-profile",
         "civil-administrator-judge", "basic-access", "ga-basic-access", "hearing-schedule-access"
@@ -124,6 +132,7 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         Map.entry("civil.damages.claims+organisation.1.solicitor.1@gmail.com", SOLICITOR),
         Map.entry("civil.damages.claims+organisation.2.solicitor.1@gmail.com", SOLICITOR),
         Map.entry("EMP42506@ejudiciary.net", JUDGE),
+        Map.entry("tribunal_legal_caseworker_reg2@justice.gov.uk", TRIBUNAL_CASEWORKER),
         Map.entry("civil-system-update@mailnesia.com", new String[] {
             "caseworker", "caseworker-civil", "caseworker-civil-systemupdate", "caseworker-caa", "caseworker-approver",
             "next-hearing-date-admin", "prd-admin"
