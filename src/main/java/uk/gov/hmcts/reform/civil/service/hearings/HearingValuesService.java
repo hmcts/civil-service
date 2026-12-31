@@ -263,9 +263,14 @@ public class HearingValuesService {
         model.setCaseManagementLocationCode(getGeneralApplicationLocationCode(caseData));
         // The main case sends both the case management location and an explicit COURT hearing
         // location, built from the same base location. The general application path only sent the
-        // first, so the request carried no hearing location at all and List Assist derived its own,
-        // resolving CNBC's epimms id to the Social Security and Child Support venue that shares the
-        // building rather than the civil one. See DTSCCI-7333.
+        // first, so the request reached HMC with no hearing location at all.
+        //
+        // On 30 December 2026 a general application at CNBC was listed in List Assist against
+        // Northampton Social Security and Child Support Tribunal, which shares St Katherine's
+        // House with the Civil National Business Centre. Sending the COURT location is the
+        // suspected fix for that and has not been tested: we have confirmed we now send it, not
+        // that it changes the venue List Assist picks. If it does not, the epimms mapping is the
+        // next thing to look at. See DTSCCI-7333.
         model.setHearingLocations(getGeneralApplicationHearingLocations(caseData));
         // A GA has no allocated track of its own, and case categories are keyed on service id
         // plus track, so they are taken from the parent claim. Confirmed as the right approach

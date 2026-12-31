@@ -247,8 +247,10 @@ public class JudicialDecisionNotificationUtil {
      * Whether the respondent must not be told the application exists.
      *
      * <p>A without notice application is secret from the respondent until something uncloaks it.
-     * There are three ways that happens and all three must be honoured, or a party is either told
-     * about an application they should not know about, or not told about one they should:</p>
+     * Three routes out of that state were found by reading the existing code, and each must be
+     * honoured or a party is either told about an application they should not know about, or not
+     * told about one they should. Whether these are all of them has not been confirmed with the
+     * business:</p>
      *
      * <ul>
      *   <li>the judge uncloaks it, which {@link #isWithNotice} reads from
