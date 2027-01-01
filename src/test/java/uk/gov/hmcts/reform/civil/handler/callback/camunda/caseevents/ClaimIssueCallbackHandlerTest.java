@@ -95,6 +95,33 @@ class ClaimIssueCallbackHandlerTest extends BaseCallbackHandlerTest {
     }
 
     @Test
+    void shouldKeepSubmitterIdWhenEmailIsMissing() {
+        CaseData caseData = CaseDataBuilder.builder().atStatePendingClaimIssued().build();
+        caseData.setApplicantSolicitor1UserDetails(new IdamUserDetails().setId("submitter-id"));
+        when(deadlinesCalculator.addMonthsToDateAtMidnight(eq(4), any(LocalDate.class))).thenReturn(deadline);
+
+        CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        CaseData updatedData = mapper.convertValue(response.getData(), CaseData.class);
+
+        assertThat(updatedData.getApplicantSolicitor1UserDetails().getId()).isEqualTo("submitter-id");
+    }
+
+    @Test
+    void shouldIssueClaimWhenSolicitorDetailsAreMissing() {
+        CaseData caseData = CaseDataBuilder.builder().atStatePendingClaimIssued().build();
+        caseData.setApplicantSolicitor1UserDetails(null);
+        when(deadlinesCalculator.addMonthsToDateAtMidnight(eq(4), any(LocalDate.class))).thenReturn(deadline);
+
+        CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
+        var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+        CaseData updatedData = mapper.convertValue(response.getData(), CaseData.class);
+
+        assertThat(updatedData.getApplicantSolicitor1UserDetails()).isNull();
+        assertThat(updatedData.getClaimNotificationDeadline()).isEqualTo(deadline);
+    }
+
+    @Test
     void shouldRemoveSubmitterIdOnly() {
         CaseData caseData = CaseDataBuilder.builder().atStatePendingClaimIssued().build();
         IdamUserDetails solicitorDetails = new IdamUserDetails();

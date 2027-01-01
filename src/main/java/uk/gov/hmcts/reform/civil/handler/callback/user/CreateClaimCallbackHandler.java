@@ -347,9 +347,10 @@ public class CreateClaimCallbackHandler extends CallbackHandler implements Parti
     private CallbackResponse validateClaimantRepEmail(CallbackParams callbackParams) {
         CaseData caseData = callbackParams.getCaseData();
 
-        if (!caseData.getApplicantSolicitor1CheckEmail().isCorrect()) {
+        CorrectEmail checkEmail = caseData.getApplicantSolicitor1CheckEmail();
+        if (checkEmail == null || !checkEmail.isCorrect()) {
             return AboutToStartOrSubmitCallbackResponse.builder()
-                .errors(validateEmailService.validate(caseData.getApplicantSolicitor1UserDetails().getEmail()))
+                .errors(validateEmailService.validate(enteredSolicitorEmail(caseData)))
                 .build();
         }
 
@@ -450,8 +451,16 @@ public class CreateClaimCallbackHandler extends CallbackHandler implements Parti
             return AboutToStartOrSubmitCallbackResponse.builder().errors(validationErrors).build();
         }
 
-        // second idam call is workaround for null pointer when hiding field in getIdamEmail callback
-        populateSharedData(callbackParams, caseData);
+        UserDetails userDetails = userService.getUserDetails(callbackParams.getParams().get(BEARER_TOKEN).toString());
+        String email = resolveSolicitorEmail(caseData, userDetails);
+        if (StringUtils.isBlank(email)) {
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(List.of("Go back to Notifications and enter an email address for the applicant solicitor."))
+                .build();
+        }
+
+        caseData.setApplicantSolicitor1UserDetails(new IdamUserDetails().setId(userDetails.getId()).setEmail(email));
+        populateSharedData(caseData);
         clearOrganisationPolicyId(caseData);
         addOrgPolicy2ForSameLegalRepresentative(caseData);
 
@@ -604,25 +613,21 @@ public class CreateClaimCallbackHandler extends CallbackHandler implements Parti
             .build();
     }
 
-    private void populateSharedData(CallbackParams callbackParams, CaseData caseData) {
-        //second idam call is workaround for null pointer when hiding field in getIdamEmail callback
-        UserDetails userDetails = userService.getUserDetails(callbackParams.getParams().get(BEARER_TOKEN).toString());
-
-        CorrectEmail applicantSolicitor1CheckEmail = caseData.getApplicantSolicitor1CheckEmail();
-
-        if (applicantSolicitor1CheckEmail.isCorrect()) {
-            IdamUserDetails idamUserDetails = new IdamUserDetails();
-            idamUserDetails.setId(userDetails.getId());
-            idamUserDetails.setEmail(applicantSolicitor1CheckEmail.getEmail());
-            caseData.setApplicantSolicitor1UserDetails(idamUserDetails);
-        } else {
-            IdamUserDetails applicantSolicitor1UserDetails = caseData.getApplicantSolicitor1UserDetails();
-            IdamUserDetails  idamUserDetails = new IdamUserDetails();
-            idamUserDetails.setId(userDetails.getId());
-            idamUserDetails.setEmail(applicantSolicitor1UserDetails.getEmail());
-            caseData.setApplicantSolicitor1UserDetails(idamUserDetails);
+    private String resolveSolicitorEmail(CaseData caseData, UserDetails userDetails) {
+        CorrectEmail checkEmail = caseData.getApplicantSolicitor1CheckEmail();
+        if (checkEmail == null || checkEmail.getCorrect() == null) {
+            return null;
         }
+        return checkEmail.isCorrect()
+            ? StringUtils.defaultIfBlank(checkEmail.getEmail(), userDetails.getEmail())
+            : enteredSolicitorEmail(caseData);
+    }
 
+    private String enteredSolicitorEmail(CaseData caseData) {
+        return ofNullable(caseData.getApplicantSolicitor1UserDetails()).map(IdamUserDetails::getEmail).orElse(null);
+    }
+
+    private void populateSharedData(CaseData caseData) {
         caseData.setBusinessProcess(BusinessProcess.ready(CREATE_SERVICE_REQUEST_CLAIM));
         caseData.setLegacyCaseReference(casemanReferenceNumberRepository.next("unspec"));
 

@@ -1819,6 +1819,50 @@ class CreateClaimCallbackHandlerTest extends BaseCallbackHandlerTest {
             }
 
             @Test
+            void shouldUseIdamEmailWhenConfirmedEmailIsMissing() {
+                caseData.setApplicantSolicitor1CheckEmail(new CorrectEmail().setCorrect(YES));
+                caseData.setApplicantSolicitor1UserDetails(null);
+
+                var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                    callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+                assertThat(response.getData()).extracting("applicantSolicitor1UserDetails")
+                    .extracting("id", "email").containsExactly(userId, EMAIL);
+            }
+
+            @Test
+            void shouldRejectSubmissionWhenConfirmedAndIdamEmailsAreBlank() {
+                caseData.setApplicantSolicitor1CheckEmail(new CorrectEmail().setCorrect(YES).setEmail(" "));
+                given(userService.getUserDetails(any())).willReturn(UserDetails.builder().id(userId).build());
+
+                assertMissingEmailError();
+            }
+
+            @Test
+            void shouldRejectSubmissionWhenAlternativeEmailIsMissing() {
+                caseData.setApplicantSolicitor1CheckEmail(new CorrectEmail().setCorrect(NO));
+                caseData.setApplicantSolicitor1UserDetails(null);
+
+                assertMissingEmailError();
+            }
+
+            @Test
+            void shouldRejectSubmissionWhenEmailCheckIsMissing() {
+                caseData.setApplicantSolicitor1CheckEmail(null);
+
+                assertMissingEmailError();
+            }
+
+            private void assertMissingEmailError() {
+                var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(
+                    callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+                assertThat(response.getErrors()).containsExactly(
+                    "Go back to Notifications and enter an email address for the applicant solicitor.");
+                assertThat(response.getData()).isNull();
+            }
+
+            @Test
             void shouldAddIdamEmailToIdamDetails_whenIdamEmailIsCorrect() {
                 CaseData localCaseData = CaseDataBuilder.builder().atStateClaimDraft().build();
                 CorrectEmail correctEmail = new CorrectEmail();
