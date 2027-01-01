@@ -94,6 +94,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -2028,6 +2029,19 @@ public class JudicialDecisionHandlerTest extends GeneralApplicationBaseCallbackH
             assertThat(responseCaseData.getJudicialHearingGOHearingReqText())
                 .isEqualTo(expecetedJudicialSupportReqText);
 
+        }
+
+        @Test
+        void shouldReturnErrorWhenCustomTimeEstimateIsNotWholeNumbers() {
+            when(timeEstimateHelper.validateCustomEstimate(any()))
+                .thenReturn(List.of(JudicialTimeEstimateHelper.WHOLE_NUMBER_TIME_ESTIMATE_ERROR));
+
+            CallbackParams params = callbackParamsOf(getHearingOrderApplnAndResp(new ArrayList<>()),
+                                                     MID, VALIDATE_HEARING_ORDER_SCREEN);
+            var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
+
+            assertThat(response.getErrors()).containsExactly(JudicialTimeEstimateHelper.WHOLE_NUMBER_TIME_ESTIMATE_ERROR);
+            verify(timeEstimateHelper, never()).getEstimatedHearingLength(any());
         }
 
         @Test
