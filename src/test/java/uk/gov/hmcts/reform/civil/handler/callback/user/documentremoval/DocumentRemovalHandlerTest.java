@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.ccd.client.model.AboutToStartOrSubmitCallbackResponse;
+import uk.gov.hmcts.reform.ccd.client.model.SubmittedCallbackResponse;
 import uk.gov.hmcts.reform.civil.callback.CallbackParams;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocumentToKeep;
 import uk.gov.hmcts.reform.civil.enums.YesOrNo;
@@ -29,9 +30,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_START;
 import static uk.gov.hmcts.reform.civil.callback.CallbackType.ABOUT_TO_SUBMIT;
+import static uk.gov.hmcts.reform.civil.callback.CallbackType.SUBMITTED;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
@@ -121,8 +125,8 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
             documentRemovalCaseDataDTO.setCaseData(caseData);
             documentRemovalCaseDataDTO.setDocumentsMarkedForDelete(new ArrayList<>());
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
@@ -157,7 +161,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             var response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
@@ -169,6 +173,30 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             var expectedData = caseData.toMap(mapper);
             assertEquals(expectedData, response.getData());
+        }
+
+        @Test
+        void shouldWarnThatADocumentWhoseOwnerCouldNotBeCheckedWillNotBeDeleted() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            CaseDocumentToKeep file = new CaseDocumentToKeep();
+            file.setDocumentFilename("Evidence.pdf");
+            DocumentToKeep document = new DocumentToKeep();
+            document.setCaseDocumentToKeep(file);
+            document.setDocumentId("789");
+            document.setSystemGenerated(YesOrNo.NO);
+            DocumentRemovalCaseDataDTO dto = new DocumentRemovalCaseDataDTO();
+            dto.setCaseData(caseData);
+            dto.setDocumentsMarkedForDelete(List.of(document));
+            dto.setDocumentsNotCheckable(List.of(document));
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(dto);
+
+            AboutToStartOrSubmitCallbackResponse response =
+                (AboutToStartOrSubmitCallbackResponse) handler.handle(callbackParamsOf(caseData, ABOUT_TO_SUBMIT));
+
+            assertThat(response.getWarnings()).contains(
+                "Document Evidence.pdf (789) will be removed from the case but not deleted from the document store, "
+                    + "because its owner could not be checked. Raise this with the Civil support team.");
         }
 
         @Test
@@ -209,7 +237,7 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             CallbackParams params = callbackParamsOf(caseData, ABOUT_TO_SUBMIT);
 
-            when(documentRemovalService.removeDocuments(any(), anyLong(), anyString())).thenReturn(documentRemovalCaseDataDTO);
+            when(documentRemovalService.removeDocuments(any(), anyLong(), any())).thenReturn(documentRemovalCaseDataDTO);
 
             AboutToStartOrSubmitCallbackResponse response = (AboutToStartOrSubmitCallbackResponse) handler.handle(params);
 
@@ -225,6 +253,35 @@ class DocumentRemovalHandlerTest extends BaseCallbackHandlerTest {
 
             var expectedData = caseData.toMap(mapper);
             assertEquals(expectedData, response.getData());
+        }
+    }
+
+    @Nested
+    class Submitted {
+
+        @Test
+        void shouldPurgeRemovedDocumentsAndShowNoMessageWhenAllWereRemoved() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            when(documentRemovalService.purgeRemovedDocuments(any(), any(), anyLong(), anyString())).thenReturn(List.of());
+
+            var response = (SubmittedCallbackResponse) handler.handle(callbackParamsOf(caseData, SUBMITTED));
+
+            assertThat(response.getConfirmationHeader()).isNull();
+            verify(documentRemovalService).purgeRemovedDocuments(any(), any(), eq(Long.valueOf(caseId)), anyString());
+        }
+
+        @Test
+        void shouldTellTheCaseworkerWhichDocumentsWereNotFullyRemoved() {
+            CaseData caseData = CaseDataBuilder.builder().atStateRespondentPartAdmissionSpec().build();
+            caseData.setCcdCaseReference(Long.valueOf(caseId));
+            when(documentRemovalService.purgeRemovedDocuments(any(), any(), anyLong(), anyString()))
+                .thenReturn(List.of("Witness_statement*.pdf (abc-123)"));
+
+            var response = (SubmittedCallbackResponse) handler.handle(callbackParamsOf(caseData, SUBMITTED));
+
+            assertThat(response.getConfirmationHeader()).contains("not fully removed");
+            assertThat(response.getConfirmationBody()).contains("Witness\\_statement\\*\\.pdf \\(abc\\-123\\)");
         }
     }
 }

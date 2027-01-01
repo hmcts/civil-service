@@ -643,6 +643,8 @@ public class CaseData extends CaseDataParent implements MappableObject, Notifiab
     private  YesOrNo isGaRespondentTwoLip;
 
     private List<DocumentToKeepCollection> documentToKeepCollection;
+    private List<Element<String>> removedDocumentUrls;
+    private List<Element<String>> documentsToPurge;
 
     private RequestedCourtForTabDetails requestedCourtForTabDetailsApp;
     private RequestedCourtForTabDetails requestedCourtForTabDetailsRes1;
