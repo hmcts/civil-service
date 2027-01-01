@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.civil.service.sdo.SmallClaimsVariable;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import static uk.gov.hmcts.reform.civil.utils.DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument;
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getApplicant1NameWithLitigiousFriend;
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getApplicant2NameWithLitigiousFriend;
 import static uk.gov.hmcts.reform.civil.utils.PartyUtils.getRespondent1NameWithLitigiousFriend;
@@ -45,7 +46,7 @@ public class SdoSmallClaimsTemplateService {
             .setWrittenByJudge(isJudge)
             .setCurrentDate(LocalDate.now())
             .setJudgeName(judgeName)
-            .setCcdCaseReference(caseData.getCcdCaseReference().toString())
+            .setCcdCaseReference(fetchCcdCaseReferenceForDocument(caseData))
             .setCaseNumber(caseData.getLegacyCaseReference())
             .setApplicant1PartyName(getApplicant1NameWithLitigiousFriend(caseData))
             .setApplicant2PartyName(getApplicant2NameWithLitigiousFriend(caseData))

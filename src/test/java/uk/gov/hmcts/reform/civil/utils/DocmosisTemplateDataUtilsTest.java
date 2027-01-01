@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.civil.model.SolicitorReferences;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -557,6 +558,59 @@ class DocmosisTemplateDataUtilsTest {
             String caseName = toCaseName.apply(caseData);
             assertThat(caseName).isEqualTo("1 Mr. Sam Clark T/A Sole Trader & 2 Mr. White Clark \n" +
                                                "vs Mr. Alex Richards");
+        }
+    }
+
+    @Nested
+    class FetchCcdCaseReferenceForDocument {
+
+        @Test
+        void shouldReturnCcdCaseReference_whenItIsPresent() {
+            CaseData caseData = CaseData.builder()
+                .ccdCaseReference(1798727014466504L)
+                .legacyCaseReference("001KA318")
+                .build();
+
+            assertThat(DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument(caseData))
+                .isEqualTo("1798727014466504");
+        }
+
+        @Test
+        void shouldFallBackToLegacyReference_whenCcdCaseReferenceIsNull() {
+            CaseData caseData = CaseData.builder()
+                .legacyCaseReference("001KA318")
+                .build();
+
+            assertThat(DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument(caseData))
+                .isEqualTo("001KA318");
+        }
+
+        @Test
+        void shouldReturnEmptyString_whenBothReferencesAreNull() {
+            CaseData caseData = CaseData.builder().build();
+
+            assertThat(DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument(caseData))
+                .isEmpty();
+        }
+
+        @Test
+        void shouldNotRenderTheLiteralTextNull_whenCcdCaseReferenceIsNull() {
+            CaseData caseData = CaseData.builder()
+                .legacyCaseReference("001KA318")
+                .build();
+
+            assertThat(DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument(caseData))
+                .doesNotContain("null");
+        }
+
+        @Test
+        void shouldNotThrow_whenCcdCaseReferenceIsNull() {
+            CaseData caseData = CaseData.builder()
+                .legacyCaseReference("001KA318")
+                .build();
+
+            assertThatNoException().isThrownBy(
+                () -> DocmosisTemplateDataUtils.fetchCcdCaseReferenceForDocument(caseData));
         }
     }
 }
