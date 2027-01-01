@@ -443,7 +443,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
     }
 
     protected boolean canViewClaimant(CaseData civilCaseData, CaseData generalAppCaseData, String civilDocPrefix) {
-        return isRespondentViewDocumentType(civilDocPrefix)
+        return (isRespondentViewDocumentType(civilDocPrefix) && isWithNoticeOrAgreed(generalAppCaseData))
             || isVisibleToClaimantByNoticeOrAgreement(generalAppCaseData)
             || hasMatchingCaseReference(
             civilCaseData.getClaimantGaAppDetails(),
@@ -453,7 +453,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
     }
 
     protected boolean canViewResp(CaseData civilCaseData, CaseData generalAppCaseData, String civilDocPrefix, String respondent) {
-        return isRespondentViewDocumentType(civilDocPrefix)
+        return (isRespondentViewDocumentType(civilDocPrefix) && isWithNoticeOrAgreed(generalAppCaseData))
             || isVisibleToRespondentByNoticeOrAgreement(generalAppCaseData)
             || hasMatchingCaseReference(
             getRespondentGaAppDetails(civilCaseData, respondent),
@@ -478,7 +478,7 @@ public class UpdateFromGACaseEventTaskHandler extends BaseExternalTaskHandler {
         return (generalAppCaseData.getGeneralAppInformOtherParty() != null
             && YES.equals(generalAppCaseData.getGeneralAppInformOtherParty().getIsWithNotice()))
             || (generalAppCaseData.getGeneralAppRespondentAgreement() != null
-            && generalAppCaseData.getGeneralAppRespondentAgreement().getHasAgreed().equals(YES));
+            && YES.equals(generalAppCaseData.getGeneralAppRespondentAgreement().getHasAgreed()));
     }
 
     private List<Element<GADetailsRespondentSol>> getRespondentGaAppDetails(CaseData civilCaseData, String respondent) {

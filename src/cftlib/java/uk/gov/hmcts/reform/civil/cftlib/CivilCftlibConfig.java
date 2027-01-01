@@ -99,6 +99,22 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         "payments"
     };
 
+    // The judge civil's API tests sign in as for MAKE_DECISION, from civil-ccd-definition
+    // e2e/config.js judgeUser2WithRegionId2. Without this user those steps fail with a 401 on
+    // /o/token, which reads as a broken stack rather than a missing user. See DTSCCI-7333.
+    // The tribunal caseworker civil's API tests make an SDO as, from civil-ccd-definition
+    // e2e/config.js tribunalCaseworkerWithRegionId2. Without this user the SDO step fails with a
+    // 401 on /o/token. See DTSCCI-7333.
+    private static final String[] TRIBUNAL_CASEWORKER = {
+        "caseworker", "caseworker-civil", "caseworker-civil-admin", "caseworker-civil-staff",
+        "tribunal-caseworker", "task-supervisor", "case-allocator", "basic-access", "ga-basic-access"
+    };
+
+    private static final String[] JUDGE = {
+        "caseworker", "caseworker-civil", "caseworker-civil-judge", "judge", "judge-profile",
+        "civil-administrator-judge", "basic-access", "ga-basic-access", "hearing-schedule-access"
+    };
+
     private static final String[] SOLICITOR = {
         "caseworker", "caseworker-civil", "caseworker-civil-solicitor", "pui-case-manager", "pui-organisation-manager",
         "pui-user-manager", "pui-finance-manager", "pui-caa", "payments"
@@ -115,6 +131,8 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         Map.entry("hmcts.civil+organisation.3.superuser@gmail.com", SOLICITOR),
         Map.entry("civil.damages.claims+organisation.1.solicitor.1@gmail.com", SOLICITOR),
         Map.entry("civil.damages.claims+organisation.2.solicitor.1@gmail.com", SOLICITOR),
+        Map.entry("EMP42506@ejudiciary.net", JUDGE),
+        Map.entry("tribunal_legal_caseworker_reg2@justice.gov.uk", TRIBUNAL_CASEWORKER),
         Map.entry("civil-system-update@mailnesia.com", new String[] {
             "caseworker", "caseworker-civil", "caseworker-civil-systemupdate", "caseworker-caa", "caseworker-approver",
             "next-hearing-date-admin", "prd-admin"
@@ -151,6 +169,7 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         deployBusinessProcesses();
         deployWorkAllocation(lib);
         grantHearingRoles(lib);
+        grantJudicialRoles(lib);
     }
 
     /**
@@ -186,6 +205,37 @@ public class CivilCftlibConfig implements CFTLibConfigurer {
         lib.configureRoleAssignments(toJson(List.of(Map.of(
             // The IDAM simulator derives each user's id from their email.
             "id", UUID.nameUUIDFromBytes(systemUpdate.getBytes(StandardCharsets.UTF_8)).toString(),
+            "overrideAll", false,
+            "roleAssignments", roles
+        ))));
+    }
+
+    /**
+     * Give the judge an organisational role assignment so judicial decision events are allowed.
+     *
+     * <p>Without this the judge authenticates but CCD answers 404 on the general application's
+     * events endpoint, because the user can see no case. In a deployed environment these come from
+     * reference data through the role assignment service; locally they have to be stated. The
+     * region and jurisdiction match civil-ccd-definition's judgeUser2WithRegionId2, which the API
+     * tests sign in as. See DTSCCI-7333.</p>
+     */
+    // Package private so CivilCftlibConfigTest can assert the role names and attributes.
+    void grantJudicialRoles(CFTLib lib) {
+        List<Map<String, Object>> roles = List.of("judge", "case-allocator", "hearing-viewer").stream()
+            .map(role -> Map.<String, Object>of(
+                "roleType", "ORGANISATION",
+                "roleName", role,
+                "grantType", "STANDARD",
+                "roleCategory", "JUDICIAL",
+                "classification", "PUBLIC",
+                "readOnly", false,
+                "attributes", Map.of("jurisdiction", "CIVIL", "primaryLocation", "214320", "region", "2"),
+                "authorisations", List.of()
+            ))
+            .toList();
+        String judge = "EMP42506@ejudiciary.net";
+        lib.configureRoleAssignments(toJson(List.of(Map.of(
+            "id", UUID.nameUUIDFromBytes(judge.getBytes(StandardCharsets.UTF_8)).toString(),
             "overrideAll", false,
             "roleAssignments", roles
         ))));

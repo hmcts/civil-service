@@ -1282,13 +1282,23 @@ tasks.withType(CftlibExec).configureEach {
   environment 'REFERENCE_DATABASE_MIGRATION', 'true'
   // As in preview: concurrent index migrations wait forever on a transactional Flyway lock.
   environment 'SPRING_FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK', 'false'
-  environment 'LAUNCHDARKLY_OFFLINEMODE', 'true'
+  // Both spellings bind to launchdarkly.offline-mode, so they must agree. See the note below
+  // on why a local run is not offline.
+  environment 'LAUNCHDARKLY_OFFLINEMODE', 'false'
   environment 'IDAM_CLIENT_ID', 'civil-service'
   environment 'IDAM_WEB_URL', 'http://localhost:5062'
   environment 'IDAM_S2S_AUTH_URL', 'http://localhost:8489'
   environment 'CAMUNDA_URL', 'http://localhost:8999/engine-rest/'
   environment 'COURT_LOCATION_WA_DMN_ENABLED', 'true'
-  environment 'LAUNCH_DARKLY_OFFLINE_MODE', 'true'
+  // Not offline. The LaunchDarkly SDK disables every data source in offline mode, including the
+  // file one, so the flags below would never be read. Offline false with only a file data source
+  // serves the values locally without contacting LaunchDarkly.
+  //
+  // This matters because falling back to false is not neutral: the API test harness skips the
+  // payment update when pba-version-3-ways-to-pay is off, so a claim never issues, stays at
+  // PENDING_CASE_ISSUED, and EventAllowedAspect blocks the next event. See DTSCCI-7333.
+  environment 'LAUNCH_DARKLY_OFFLINE_MODE', 'false'
+  environment 'LAUNCHDARKLY_FILE', file('src/cftlib/launchdarkly-flags.json').path
   environment 'GOV_NOTIFY_API_KEY', 'cftlib-00000000-0000-0000-0000-000000000000-00000000-0000-0000-0000-000000000000'
   environment 'GOV_NOTIFY_BASE_URL', wiremock
   environment 'CIVIL_SYSTEM_UPDATE_USERNAME', 'civil-system-update@mailnesia.com'

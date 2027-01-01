@@ -20,6 +20,7 @@ import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @Slf4j
 @Component
@@ -31,6 +32,7 @@ public class RoleAssignmentInitialisationService {
     private static final String CASE_ALLOCATOR_SYSTEM_USER_REFERENCE = "civil-case-allocator-system-user";
     private static final String SYSTEM_USER_PROCESS = "civil-system-user";
     private static final String CIVIL = "CIVIL";
+    private static final String GENERAL_APPLICATION = "GENERALAPPLICATION";
 
     private final SystemUpdateUserConfiguration systemUserConfig;
     private final RoleAssignmentsService roleAssignmentService;
@@ -63,7 +65,7 @@ public class RoleAssignmentInitialisationService {
 
         RoleAssignmentRequest request = new RoleAssignmentRequest()
             .setRoleRequest(roleRequest)
-            .setRequestedRoles(createCivilSystemRoles(userId, "hearing-manager", "hearing-viewer"));
+            .setRequestedRoles(createHearingSystemRoles(userId, "hearing-manager", "hearing-viewer"));
 
         roleAssignmentService.assignUserRoles(userId, userAuth, request);
         log.info("Assigned roles successfully");
@@ -80,23 +82,39 @@ public class RoleAssignmentInitialisationService {
 
         RoleAssignmentRequest request = new RoleAssignmentRequest()
             .setRoleRequest(roleRequest)
-            .setRequestedRoles(createAllocatedSystemRoles(userId, CIVIL, "GENERALAPPLICATION"));
+            .setRequestedRoles(createAllocatedSystemRoles(userId, CIVIL, GENERAL_APPLICATION));
 
         roleAssignmentService.assignUserRoles(userId, userAuth, request);
         log.info("Assigned case allocator roles successfully");
     }
 
-    private List<RoleAssignment> createCivilSystemRoles(String userId, String... roleNames) {
-        return Arrays.asList(roleNames).stream().map(roleName -> new RoleAssignment()
-            .setActorId(userId)
-            .setActorIdType("IDAM")
-            .setRoleType(RoleType.ORGANISATION)
-            .setClassification("PUBLIC")
-            .setGrantType(GrantType.STANDARD)
-            .setRoleCategory(RoleCategory.SYSTEM)
-            .setRoleName(roleName)
-            .setAttributes(Map.of("jurisdiction", CIVIL, "caseType", CIVIL))
-            .setReadOnly(false)).toList();
+    /**
+     * Hearing roles for the system user, one per role name per case type.
+     *
+     * <p>HMC checks the caller's role assignment against the case's own case type, so a role scoped
+     * to {@code CIVIL} alone does not let the system user read a hearing on a general application:
+     * HMC answers 403 "User requires a Role Assignment with attributes matching the case's
+     * jurisdiction or case type". That is what stopped the hearing notice being generated for a
+     * listed general application, even though the poll had already found the hearing.</p>
+     *
+     * <p>Both roles are granted for both case types because the notice path reads the hearing and
+     * then acknowledges it back to HMC, so viewing alone is not enough. {@code case-allocator} has
+     * covered both case types since general applications were added; these were missed.</p>
+     */
+    private List<RoleAssignment> createHearingSystemRoles(String userId, String... roleNames) {
+        return Arrays.stream(roleNames)
+            .flatMap(roleName -> Stream.of(CIVIL, GENERAL_APPLICATION)
+                .map(caseType -> new RoleAssignment()
+                    .setActorId(userId)
+                    .setActorIdType("IDAM")
+                    .setRoleType(RoleType.ORGANISATION)
+                    .setClassification("PUBLIC")
+                    .setGrantType(GrantType.STANDARD)
+                    .setRoleCategory(RoleCategory.SYSTEM)
+                    .setRoleName(roleName)
+                    .setAttributes(Map.of("jurisdiction", CIVIL, "caseType", caseType))
+                    .setReadOnly(false)))
+            .toList();
     }
 
     private List<RoleAssignment> createAllocatedSystemRoles(String userId, String... caseTypes) {

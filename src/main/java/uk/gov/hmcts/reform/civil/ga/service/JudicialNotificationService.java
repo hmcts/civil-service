@@ -37,6 +37,8 @@ import static uk.gov.hmcts.reform.civil.ga.helpers.DateFormatHelper.JUDICIAL_FOR
 import static uk.gov.hmcts.reform.civil.ga.utils.EmailFooterUtils.addAllFooterItems;
 import static uk.gov.hmcts.reform.civil.ga.utils.EmailSubjectUtils.addLipClaimantVDefendant;
 import static uk.gov.hmcts.reform.civil.ga.utils.EmailSubjectUtils.addSubjectReferences;
+import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isCloakedFromRespondent;
+import static uk.gov.hmcts.reform.civil.ga.utils.NotificationCriterion.REQUEST_FOR_INFORMATION;
 import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.areRespondentSolicitorsPresent;
 import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.isGeneralAppConsentOrder;
 import static uk.gov.hmcts.reform.civil.ga.utils.JudicialDecisionNotificationUtil.notificationCriterion;
@@ -614,6 +616,19 @@ public class JudicialNotificationService implements NotificationDataGA {
     }
 
     private void sendEmailToRespondent(GeneralApplicationCaseData caseData, GeneralApplicationCaseData mainCaseData, String notificationProperties, GaNotificationSummary summary) {
+        // Nine call sites reach this method and a without notice application that nothing has
+        // uncloaked must not reach the respondent from any of them, so the check belongs here
+        // rather than at each one. The paid balance fee and the APPLICATION_ADD_PAYMENT state
+        // are both uncloaking, and isCloakedFromRespondent allows those through. DTSCCI-7412.
+        // REQUEST_FOR_INFORMATION is excluded: it already has bespoke without notice handling in
+        // shouldNotifyApplicantOnly and its respondent routing is entangled with the uncloak and
+        // additional fee flows, so it needs its own analysis rather than this blanket guard.
+        if (notificationCriterion(caseData) != REQUEST_FOR_INFORMATION
+            && isCloakedFromRespondent(caseData)) {
+            log.info("Not emailing the respondent, the application is without notice and not "
+                         + "uncloaked, for Case ID: {}", caseData.getCcdCaseReference());
+            return;
+        }
         caseData.getGeneralAppRespondentSolicitors().forEach(
             respondentSolicitor -> sendNotificationForJudicialDecision(caseData,
                                                                        mainCaseData,
