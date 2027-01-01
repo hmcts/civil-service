@@ -84,9 +84,32 @@ class RoleInitialisationServiceTest {
             .setAttributes(Map.of("jurisdiction", "CIVIL", "caseType", "CIVIL"))
             .setReadOnly(false);
 
+        // HMC matches the caller's role assignment against the case's own case type, so without
+        // these a hearing on a general application is refused with a 403. See DTSCCI-7412.
+        RoleAssignment hearingManagerGa = new RoleAssignment()
+            .setActorId(USER_ID)
+            .setActorIdType("IDAM")
+            .setRoleType(RoleType.ORGANISATION)
+            .setClassification("PUBLIC")
+            .setGrantType(GrantType.STANDARD)
+            .setRoleCategory(RoleCategory.SYSTEM)
+            .setRoleName("hearing-manager")
+            .setAttributes(Map.of("jurisdiction", "CIVIL", "caseType", "GENERALAPPLICATION"))
+            .setReadOnly(false);
+        RoleAssignment hearingViewerGa = new RoleAssignment()
+            .setActorId(USER_ID)
+            .setActorIdType("IDAM")
+            .setRoleType(RoleType.ORGANISATION)
+            .setClassification("PUBLIC")
+            .setGrantType(GrantType.STANDARD)
+            .setRoleCategory(RoleCategory.SYSTEM)
+            .setRoleName("hearing-viewer")
+            .setAttributes(Map.of("jurisdiction", "CIVIL", "caseType", "GENERALAPPLICATION"))
+            .setReadOnly(false);
+
         RoleAssignmentRequest expected = new RoleAssignmentRequest()
             .setRoleRequest(roleRequest)
-            .setRequestedRoles(List.of(hearingManager, hearingViewer));
+            .setRequestedRoles(List.of(hearingManager, hearingManagerGa, hearingViewer, hearingViewerGa));
 
         roleInitialisationService.initialiseUserRolesOnStartUp();
 
