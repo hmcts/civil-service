@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.civil.ga.model.GeneralApplicationCaseData;
 import uk.gov.hmcts.reform.civil.ga.model.genapplication.GeneralApplicationPbaDetails;
 import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
 import uk.gov.hmcts.reform.civil.ga.service.ParentCaseUpdateHelper;
+import uk.gov.hmcts.reform.civil.ga.utils.HearingDurationNormaliser;
 import uk.gov.hmcts.reform.civil.helpers.CaseDetailsConverter;
 import uk.gov.hmcts.reform.civil.model.PaymentDetails;
 import uk.gov.hmcts.reform.civil.model.citizenui.FeePaymentOutcomeDetails;
@@ -204,6 +205,8 @@ public class EndGeneralAppBusinessProcessCallbackHandler extends CallbackHandler
         );
 
         var output = callbackParams.getRequest().getCaseDetails().getData();
+        // CCD publishes respondentsResponses on this event and cannot publish decimal durations (DTSCCI-6917)
+        HearingDurationNormaliser.normalise(output, callbackParams.getRequest().getCaseDetails().getId());
         return AboutToStartOrSubmitCallbackResponse.builder().state(newState.toString()).data(output).build();
     }
 
