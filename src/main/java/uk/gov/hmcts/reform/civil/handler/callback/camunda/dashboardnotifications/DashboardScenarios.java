@@ -70,6 +70,7 @@ public enum DashboardScenarios {
     SCENARIO_AAA6_DEFENDANT_RESPONSE_MORE_TIME_REQUESTED_CLAIMANT("Scenario.AAA6.DefResponse.MoreTimeRequested.Claimant"),
     SCENARIO_AAA6_DEFENDANT_RESPONSE_MORE_TIME_REQUESTED_JR_CANCELLED_CLAIMANT("Scenario.AAA6.DefResponse.MoreTimeRequested.JR.Cancelled.Claimant"),
     SCENARIO_AAA6_DEFENDANT_RESPONSE_JUDGMENT_REQUESTED_CANCELLED_CLAIMANT("Scenario.AAA6.DefResponse.JR.Cancelled.Claimant"),
+    WELSH_DEFAULT_JUDGMENT_REQUESTED_AFTER_EXTENSION_CLAIMANT("Scenario.AAA6.DefResponse.ExtendedDeadline.CCJ.Requested.Claimant"),
     SCENARIO_AAA6_DEFISLIP_JUDGMENT_REQUESTED_CLAIMANT("Scenario.AAA6.DefIsLip.Judgment.Requested.Claimant"),
     SCENARIO_AAA6_DEFENDANT_FULL_OR_PART_ADMIT_PAY_SET_DATE_CLAIMANT("Scenario.AAA6.DefResponse.FullOrPartAdmit.PayBySetDate.Claimant"),
     SCENARIO_AAA6_CLAIMANT_INTENT_CLAIM_SETTLE_EVENT_DEFENDANT("Scenario.AAA6.ClaimantIntent.ClaimSettleEvent.Defendant"),

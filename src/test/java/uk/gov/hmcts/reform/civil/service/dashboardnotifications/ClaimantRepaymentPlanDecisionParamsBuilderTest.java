@@ -14,6 +14,15 @@ class ClaimantRepaymentPlanDecisionParamsBuilderTest {
 
     private ClaimantRepaymentPlanDecisionParamsBuilder builder;
 
+    @Test
+    void omitsRepaymentPlanSentencesForWelshDefaultJudgmentAfterExtension() {
+        CaseData claim = mock(CaseData.class);
+        when(claim.hasWelshDefaultJudgmentRequestAfterExtension()).thenReturn(true);
+        HashMap<String, Object> params = new HashMap<>();
+        builder.addParams(claim, params);
+        assertThat(params).doesNotContainKeys("repaymentPlanSentenceEn", "repaymentPlanSentenceCy");
+    }
+
     @BeforeEach
     void setUp() {
         builder = new ClaimantRepaymentPlanDecisionParamsBuilder();
@@ -33,6 +42,8 @@ class ClaimantRepaymentPlanDecisionParamsBuilderTest {
         // Assert
         assertThat(params).containsEntry("claimantRepaymentPlanDecision", "accepted");
         assertThat(params).containsEntry("claimantRepaymentPlanDecisionCy", "derbyn");
+        assertThat(params.get("repaymentPlanSentenceEn").toString()).contains("You accepted");
+        assertThat(params.get("repaymentPlanSentenceCy").toString()).contains("Rydych wedi derbyn");
     }
 
     @Test
@@ -49,5 +60,7 @@ class ClaimantRepaymentPlanDecisionParamsBuilderTest {
         // Assert
         assertThat(params).containsEntry("claimantRepaymentPlanDecision", "rejected");
         assertThat(params).containsEntry("claimantRepaymentPlanDecisionCy", "gwrthod");
+        assertThat(params.get("repaymentPlanSentenceEn").toString()).contains("You rejected");
+        assertThat(params.get("repaymentPlanSentenceCy").toString()).contains("Rydych wedi gwrthod");
     }
 }
