@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.civil.helpers.judgmentsonline.JudgmentsOnlineHelper;
 import uk.gov.hmcts.reform.civil.model.BusinessProcess;
 import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.Party;
+import uk.gov.hmcts.reform.civil.model.RespondToClaimAdmitPartLRspec;
 import uk.gov.hmcts.reform.civil.model.caseflags.Flags;
 import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
@@ -57,6 +58,8 @@ public class RespondToClaimCuiCallbackHandler extends CallbackHandler {
 
     private static final List<CaseEvent> EVENTS = Collections.singletonList(DEFENDANT_RESPONSE_CUI);
     private static final int DEFENDANT_RESPONSE_CUI_DEADLINE_EXTENSION_MONTHS = 36;
+    static final String ERROR_PAYMENT_DATE_MISSING =
+        "Enter the date you will pay by. Return to your task list and complete the payment date.";
 
     private final ObjectMapper objectMapper;
     private final DeadlinesCalculator deadlinesCalculator;
@@ -83,6 +86,16 @@ public class RespondToClaimCuiCallbackHandler extends CallbackHandler {
     }
 
     private CallbackResponse aboutToSubmit(CallbackParams callbackParams) {
+        if (isPaymentDateMissing(callbackParams.getCaseData())) {
+            log.warn(
+                "case id: {}, defendant response rejected: pay by set date without a payment date",
+                callbackParams.getRequest().getCaseDetails().getId()
+            );
+            return AboutToStartOrSubmitCallbackResponse.builder()
+                .errors(List.of(ERROR_PAYMENT_DATE_MISSING))
+                .build();
+        }
+
         if (caseFlagsLoggingEnabled) {
             log.info(
                 "case id: {}, defendant response cui before about to submit: {}",
@@ -140,6 +153,20 @@ public class RespondToClaimCuiCallbackHandler extends CallbackHandler {
         }
 
         return responseBuilder.build();
+    }
+
+    /**
+     * Without this date a judgment by admission cannot be built or sent to Caseman. Other responses, including
+     * a part admission that is already paid, do not ask for a date.
+     */
+    private boolean isPaymentDateMissing(CaseData caseData) {
+        boolean owesAdmittedAmount = caseData.isFullAdmitClaimSpec()
+            || (caseData.isPartAdmitClaimSpec() && !caseData.isPartAdmitAlreadyPaid());
+        return owesAdmittedAmount
+            && caseData.isPayBySetDate()
+            && Optional.ofNullable(caseData.getRespondToClaimAdmitPartLRspec())
+                .map(RespondToClaimAdmitPartLRspec::getWhenWillThisAmountBePaid)
+                .isEmpty();
     }
 
     private CaseData getUpdatedCaseData(CallbackParams callbackParams) {
