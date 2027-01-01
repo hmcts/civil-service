@@ -18,8 +18,8 @@ plugins {
   id "org.flywaydb.flyway" version "13.15.0"
   id 'maven-publish'
   id "org.gradle.test-retry" version "1.6.6"
-  id 'hmcts.ccd.sdk' version '8.22.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2639'
+  id 'hmcts.ccd.sdk' version '8.23.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2643'
   id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -69,7 +69,7 @@ def versions = [
   protonJ           : '0.35.0',
   tika              : '4.3.0',
   tomcat            : '11.0.30',
-  applicationInsights: '3.7.10',
+  applicationInsights: '3.7.11',
   commonsLang3      : '3.22.0'
 ]
 
@@ -133,7 +133,7 @@ allprojects {
       dependency 'org.slf4j:slf4j-nop:2.0.20'
 
       // befta-fw pulls rest-assured 5.4, which breaks on the Groovy 5 that Boot 4 manages
-      dependencySet(group: 'io.rest-assured', version: '7.0.0') {
+      dependencySet(group: 'io.rest-assured', version: '7.0.1') {
         entry 'rest-assured'
         entry 'rest-assured-common'
         entry 'json-path-gpath'
@@ -164,12 +164,12 @@ allprojects {
 
       dependency 'org.apache.commons:commons-lang3:' + versions.commonsLang3
       dependency 'org.bouncycastle:bcprov-jdk18on:1.87'
-      dependency 'ch.qos.logback:logback-core:1.6.8'
+      dependency 'ch.qos.logback:logback-core:1.6.10'
 
       // The decentralised runtime's Spring Boot BOM would hold elasticsearch-java's OpenTelemetry at 1.62.0, and
       // its REST client at 9.4.5 (CVE-2026-133981 and others), below the versions elasticsearch-java asks for.
       // GHSA-ccrj-gw8r-854m, GHSA-rcgg-9c38-7xpx
-      dependencySet(group: 'io.opentelemetry', version: '1.69.0') {
+      dependencySet(group: 'io.opentelemetry', version: '1.69.1') {
         entry 'opentelemetry-api'
         entry 'opentelemetry-common'
         entry 'opentelemetry-context'
@@ -185,8 +185,8 @@ allprojects {
       mavenBom "org.apache.logging.log4j:log4j-bom:${versions.log4j}"
       // CVE floors (DTSCCI-6473). Import the whole release train so reactor-core and reactor-netty,
       // and all Micrometer modules, stay on matching versions; pinning one module splits the family.
-      mavenBom 'io.projectreactor:reactor-bom:2026.0.0'
-      mavenBom 'io.micrometer:micrometer-bom:1.18.0'
+      mavenBom 'io.projectreactor:reactor-bom:2026.0.1'
+      mavenBom 'io.micrometer:micrometer-bom:1.18.1'
     }
   }
 
@@ -744,7 +744,7 @@ dependencies {
   implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0"
   implementation "org.postgresql:postgresql:${versions.postgresql}"
   implementation "jakarta.persistence:jakarta.persistence-api"
-  implementation "org.jdbi:jdbi3-sqlobject:3.55.0"
+  implementation "org.jdbi:jdbi3-sqlobject:3.56.0"
   implementation "org.jdbi:jdbi3-spring:3.55.0"
   implementation "org.springframework.boot:spring-boot-starter-flyway"
   implementation "org.flywaydb:flyway-core"
@@ -760,7 +760,7 @@ dependencies {
   implementation "com.github.hmcts:befta-fw:9.2.12"
   implementation "io.rest-assured:http-client-apache5"
   implementation "io.rest-assured:json-path-gpath"
-  implementation "com.github.hmcts:core-case-data-store-client:5.4.0"
+  implementation "com.github.hmcts:core-case-data-store-client:5.5.0"
   implementation "com.github.hmcts:document-management-client:10.0.3"
   implementation "com.github.hmcts:send-letter-client:6.0.0"
   implementation "net.logstash.logback:logstash-logback-encoder:9.0"
