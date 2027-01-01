@@ -8,6 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +31,8 @@ import uk.gov.hmcts.reform.civil.model.CaseData;
 import uk.gov.hmcts.reform.civil.model.citizenui.CaseDataLiP;
 import uk.gov.hmcts.reform.civil.model.citizenui.RespondentLiPResponse;
 import uk.gov.hmcts.reform.civil.model.common.Element;
+import uk.gov.hmcts.reform.civil.model.genapplication.GAInformOtherParty;
+import uk.gov.hmcts.reform.civil.model.genapplication.GARespondentOrderAgreement;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDataBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.CaseDetailsBuilder;
 import uk.gov.hmcts.reform.civil.sampledata.GeneralApplicationDetailsBuilder;
@@ -39,6 +43,8 @@ import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.NO;
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
 import uk.gov.hmcts.reform.civil.service.ExternalTaskCompletionService;
 
 import java.lang.reflect.Method;
@@ -278,8 +284,68 @@ public class UpdateFromGACaseEventTaskHandlerTest {
             );
         CaseData generalAppCaseData = new CaseDataBuilder().ccdCaseReference(1234L).build();
 
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "generalOrder", "1")).isFalse();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "generalOrder")).isFalse();
+    }
+
+    @Test
+    void testCanViewWithNoticeGaGivenDocTypeForGARespondent() {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                false,
+                true,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(YES))
+            .build();
+
         assertThat(handler.canViewResp(caseData, generalAppCaseData, "generalOrder", "1")).isTrue();
         assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "generalOrder")).isTrue();
+    }
+
+    @Test
+    void testCanViewAgreedGaGivenDocTypeForGARespondent() {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                false,
+                true,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .generalAppRespondentAgreement(new GARespondentOrderAgreement().setHasAgreed(YES))
+            .build();
+
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "generalOrder", "1")).isTrue();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "generalOrder")).isTrue();
+    }
+
+    @Test
+    void testCanViewAgreedGaWithNullHasAgreedDoesNotThrow() {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                false,
+                true,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .generalAppRespondentAgreement(new GARespondentOrderAgreement().setHasAgreed(null))
+            .build();
+
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "generalOrder", "1")).isFalse();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "generalOrder")).isFalse();
     }
 
     @Test
@@ -334,6 +400,192 @@ public class UpdateFromGACaseEventTaskHandlerTest {
         assertThat(handler.canViewResp(caseData, generalAppCaseData, "", "2")).isTrue();
         assertThat(handler.canViewResp(caseData, generalAppCaseData, "", "1")).isTrue();
         assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "")).isTrue();
+    }
+
+    @Test
+    void testCannotViewWithoutNoticeGaHearingNoticeCreatedByClaimant() {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                true,
+                false,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(YES)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "hearingNotice")).isTrue();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "hearingOrder")).isTrue();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingNotice", "1")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingNotice", "2")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingOrder", "1")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingOrder", "2")).isFalse();
+    }
+
+    @Test
+    void testCannotViewWithoutNoticeGaHearingNoticeCreatedByResp1() {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                true,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(NO)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingNotice", "1")).isTrue();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingOrder", "1")).isTrue();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "hearingNotice")).isFalse();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, "hearingOrder")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingNotice", "2")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, "hearingOrder", "2")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"generalOrder", "dismissalOrder", "directionOrder", "hearingNotice", "hearingOrder", "requestForInfo"})
+    void testCannotViewWithoutNoticeGaAllDocTypesForOpposingPartyWhenClaimantIsApplicant(String docType) {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                true,
+                false,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(YES)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, docType)).isTrue();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, docType, "1")).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, docType, "2")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"generalOrder", "dismissalOrder", "directionOrder", "hearingNotice", "hearingOrder", "requestForInfo"})
+    void testCannotViewWithoutNoticeGaAllDocTypesForOpposingPartyWhenRespondentIsApplicant(String docType) {
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                true,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(NO)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, docType, "1")).isTrue();
+        assertThat(handler.canViewClaimant(caseData, generalAppCaseData, docType)).isFalse();
+        assertThat(handler.canViewResp(caseData, generalAppCaseData, docType, "2")).isFalse();
+    }
+
+    @Test
+    void testUpdateDocCollectionWithoutNoticeGaHearingNoticeCreatedByClaimant() throws Exception {
+        String uid = "f000aa01-0451-4000-b000-000000000000";
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                true,
+                false,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(YES)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+        generalAppCaseData.setHearingNoticeDocument(singletonList(new Element<CaseDocument>()
+                                                                     .setId(UUID.fromString(uid))
+                                                                     .setValue(pdfDocument)));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollectionField(output, caseData, generalAppCaseData, "hearingNotice");
+
+        assertThat(output.get("hearingNoticeDocStaff")).isNotNull();
+        assertThat(output.get("hearingNoticeDocClaimant")).isNotNull();
+        assertThat(output.get("hearingNoticeDocRespondentSol")).isNull();
+        assertThat(output.get("hearingNoticeDocRespondentSolTwo")).isNull();
+    }
+
+    @Test
+    void testUpdateDocCollectionWithoutNoticeGaHearingNoticeCreatedByResp1() throws Exception {
+        String uid = "f000aa01-0451-4000-b000-000000000000";
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                false,
+                true,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(NO)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+        generalAppCaseData.setHearingNoticeDocument(singletonList(new Element<CaseDocument>()
+                                                                     .setId(UUID.fromString(uid))
+                                                                     .setValue(pdfDocument)));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollectionField(output, caseData, generalAppCaseData, "hearingNotice");
+
+        assertThat(output.get("hearingNoticeDocStaff")).isNotNull();
+        assertThat(output.get("hearingNoticeDocRespondentSol")).isNotNull();
+        assertThat(output.get("hearingNoticeDocClaimant")).isNull();
+        assertThat(output.get("hearingNoticeDocRespondentSolTwo")).isNull();
+    }
+
+    @Test
+    void testUpdateDocCollectionWithoutNoticeGaHearingOrderCreatedByClaimant() throws Exception {
+        String uid = "f000aa01-0451-4000-b000-000000000000";
+        CaseData caseData = GeneralApplicationDetailsBuilder.builder()
+            .getTestCaseDataWithDetails(
+                new CaseDataBuilder().build(),
+                true,
+                false,
+                false,
+                true,
+                Map.of("1234", "Order Made")
+            );
+        CaseData generalAppCaseData = CaseData.builder()
+            .ccdCaseReference(1234L)
+            .parentClaimantIsApplicant(YES)
+            .generalAppInformOtherParty(new GAInformOtherParty().setIsWithNotice(NO).setReasonsForWithoutNotice("reasons"))
+            .build();
+        generalAppCaseData.setHearingOrderDocument(singletonList(new Element<CaseDocument>()
+                                                                    .setId(UUID.fromString(uid))
+                                                                    .setValue(pdfDocument)));
+        Map<String, Object> output = new HashMap<>();
+
+        handler.updateDocCollectionField(output, caseData, generalAppCaseData, "hearingOrder");
+
+        assertThat(output.get("hearingOrderDocStaff")).isNotNull();
+        assertThat(output.get("hearingOrderDocClaimant")).isNotNull();
+        assertThat(output.get("hearingOrderDocRespondentSol")).isNull();
+        assertThat(output.get("hearingOrderDocRespondentSolTwo")).isNull();
     }
 
     @Test
@@ -576,8 +828,8 @@ public class UpdateFromGACaseEventTaskHandlerTest {
 
         assertThat(output.get("directionOrderDocStaff")).isNotNull();
         assertThat(output.get("directionOrderDocRespondentSolTwo")).isNotNull();
-        assertThat(output.get("directionOrderDocClaimant")).isNotNull();
-        assertThat(output.get("directionOrderDocRespondentSol")).isNotNull();
+        assertThat(output.get("directionOrderDocClaimant")).isNull();
+        assertThat(output.get("directionOrderDocRespondentSol")).isNull();
     }
 
     @Test
