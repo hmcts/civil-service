@@ -74,7 +74,7 @@ public class ApplicationProceedsInHeritageEventCallbackHandler extends CallbackH
                         authToken
                     );
                 }
-                if (gaForLipService.isLipResp(caseData)) {
+                if (gaForLipService.hasLipRespondent(caseData)) {
                     dashboardNotificationService.createOfflineResponseDashboardNotification(
                         caseData,
                         "RESPONDENT",

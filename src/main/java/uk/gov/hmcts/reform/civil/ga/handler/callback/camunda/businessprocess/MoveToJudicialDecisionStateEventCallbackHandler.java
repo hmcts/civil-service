@@ -17,12 +17,15 @@ import uk.gov.hmcts.reform.civil.model.common.Element;
 import uk.gov.hmcts.reform.civil.documentmanagement.model.CaseDocument;
 import uk.gov.hmcts.reform.civil.ga.service.GaForLipService;
 import uk.gov.hmcts.reform.civil.ga.service.ParentCaseUpdateHelper;
+import uk.gov.hmcts.reform.civil.service.VaryJudgmentTaskService;
 import uk.gov.hmcts.reform.civil.ga.service.docmosis.GeneralApplicationDraftGenerator;
 import uk.gov.hmcts.reform.civil.utils.AssignCategoryId;
 
 import java.util.List;
 import java.util.Map;
 
+import static uk.gov.hmcts.reform.civil.enums.YesOrNo.YES;
+import static uk.gov.hmcts.reform.civil.ga.service.flowstate.GaFlowPredicate.isDefendantVaryApplication;
 import static com.google.common.collect.Lists.newArrayList;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.isNull;
@@ -38,6 +41,7 @@ import static uk.gov.hmcts.reform.civil.utils.ElementUtils.wrapElements;
 @RequiredArgsConstructor
 public class MoveToJudicialDecisionStateEventCallbackHandler extends CallbackHandler implements GeneralApplicationCallbackHandler {
 
+    private final VaryJudgmentTaskService varyJudgmentTaskService;
     private final ParentCaseUpdateHelper parentCaseUpdateHelper;
     private final GeneralApplicationDraftGenerator gaDraftGenerator;
     private final AssignCategoryId assignCategoryId;
@@ -94,6 +98,12 @@ public class MoveToJudicialDecisionStateEventCallbackHandler extends CallbackHan
             APPLICATION_SUBMITTED_AWAITING_JUDICIAL_DECISION.getDisplayedValue()
         );
 
+        if (isDefendantVaryApplication(caseData) && caseData.getGeneralAppInformOtherParty() != null
+            && YES.equals(caseData.getGeneralAppInformOtherParty().getIsWithNotice())) {
+            varyJudgmentTaskService.triggerForApplication(
+                caseData.getGeneralAppParentCaseLink().getCaseReference(), caseData.getCcdCaseReference().toString()
+            );
+        }
         return SubmittedCallbackResponse.builder().build();
     }
 }
