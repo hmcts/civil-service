@@ -70,6 +70,10 @@ java:
     DOCUMENT_MANAGEMENT_URL: http://dm-store-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal
     SPRING_CLOUD_BOOTSTRAP_ENABLED: true
     MANAGEMENT_HEALTH_FEES_ENABLED: false
+    # OCCC-842 G1 POC: applicant1OrganisationPolicy needs a real PRD org for case assignment / PBA.
+    # AAT org used by e2e bulk claim solicitor (hmcts.civil+organisation.1.solicitor.2@gmail.com).
+    BULK_CLAIM_DEFAULT_ORG_ID: Q1KOKP2
+    BULK_CLAIM_DEFAULT_SOLICITOR_EMAIL: hmcts.civil+organisation.1.solicitor.2@gmail.com
   keyVaults:
     civil:
       resourceGroup: civil

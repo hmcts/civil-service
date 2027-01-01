@@ -9,7 +9,7 @@
           "caseworker-civil-admin",
           "judge-profile",
           "legal-adviser"
-          ],
+        ],
         "CRUD": "R"
       }
     ]
@@ -291,7 +291,8 @@
     "AccessControl": [
       {
         "UserRoles": [
-          "caseworker-civil-solicitor"
+          "caseworker-civil-solicitor",
+          "caseworker-civil-systemupdate"
         ],
         "CRUD": "CRU"
       },
@@ -431,7 +432,6 @@
       }
     ]
   },
-
   {
     "CaseTypeID": "CIVIL",
     "CaseEventID": "NOTIFY_APPLICANT_SOLICITOR1_FOR_RESPONDENT_LITIGANT_IN_PERSON_SPEC",

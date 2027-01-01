@@ -398,14 +398,14 @@
     "AccessControl": [
       {
         "UserRoles": [
-          "caseworker-civil-solicitor"
+          "caseworker-civil-solicitor",
+          "caseworker-civil-systemupdate"
         ],
         "CRUD": "CRU"
       },
       {
         "UserRoles": [
-          "caseworker-civil-admin",
-          "caseworker-civil-systemupdate"
+          "caseworker-civil-admin"
         ],
         "CRUD": "R"
       }
@@ -943,10 +943,10 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "specResponselistYourEvidenceList",
     "UserRoles": [
-       "caseworker-civil-solicitor",
-       "CITIZEN-DEFENDANT-PROFILE"
-      ],
-      "CRUD": "CUR"
+      "caseworker-civil-solicitor",
+      "CITIZEN-DEFENDANT-PROFILE"
+    ],
+    "CRUD": "CUR"
   },
   {
     "CaseTypeID": "CIVIL",
@@ -1289,10 +1289,9 @@
     "CaseTypeID": "CIVIL",
     "CaseFieldID": "respondToClaimAdmitPartEmploymentTypeLRspecGeneric",
     "UserRoles": [
-        "caseworker-civil-solicitor",
-        "CITIZEN-DEFENDANT-PROFILE"
+      "caseworker-civil-solicitor",
+      "CITIZEN-DEFENDANT-PROFILE"
     ],
-
     "CRUD": "CRUD"
   },
   {
